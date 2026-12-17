@@ -1,0 +1,186 @@
+"""What OpenShell stopped, posted under the agent's reply in the newsroom thread.
+
+The agent works inside a sandbox with no network, so it cannot see what its jailer refused.
+This runs on the gateway host after the agent replies: it reads OpenShell's OCSF log for the
+desk's sandboxes, matches each denied connection to the file `unburnt` was rendering at that
+moment (from the workspace's .unburnt/activity.jsonl), and posts one table in the thread.
+
+  blocklog.py --since 2026-12-17T11:37:18+00:00           print the table for a window
+  blocklog.py --post-id <mattermost post id>              post it under that post's thread
+"""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+WORKSPACE = HOME / "unburnt-desk"
+CREDS = HOME / "unburnt-bin" / "mm.json"          # bot token, base url; never printed
+STATE = HOME / ".openclaw" / "unburnt-blocklog"
+
+LINE = re.compile(r"^\[(?P<t>\d+(?:\.\d+)?)\] \[sandbox\] \[OCSF \] \[ocsf\] (?P<cls>[A-Z]+:[A-Z]+) \[\w+\] DENIED (?P<rest>.*)$")
+OPEN = re.compile(r"^(?P<proc>\S+?)\((?P<pid>\d+)\) -> (?P<host>[^\s:]+):(?P<port>\d+)")
+REFUSE = re.compile(r"^(?P<host>\S+)")
+REASON = re.compile(r"\[reason:(?P<r>[^\]]+)\]")
+
+PROGRAMS = {"soffice.bin": "LibreOffice", "python3": "Python", "python3.12": "Python", "curl": "curl",
+            "wget": "wget", "pdftoppm": "Poppler", "exiftool": "ExifTool", "gs": "Ghostscript"}
+
+
+def sandboxes() -> list[str]:
+    out = subprocess.run(["openshell", "sandbox", "list"], capture_output=True, text=True, timeout=60).stdout
+    return [ln.split()[0] for ln in out.splitlines() if ln.split() and ln.split()[0].startswith("oc-")]
+
+
+def denials(since: float) -> list[dict]:
+    minutes = max(5, int((time.time() - since) / 60) + 5)
+    rows = []
+    for sb in sandboxes():
+        out = subprocess.run(["openshell", "logs", sb, "--since", f"{minutes}m", "-n", "50000"],
+                             capture_output=True, text=True, timeout=120).stdout
+        for ln in out.splitlines():
+            m = LINE.match(ln.strip())
+            if not m or float(m["t"]) < since:
+                continue
+            row = {"t": float(m["t"]), "cls": m["cls"], "sandbox": sb, "raw": ln.strip()}
+            reason = REASON.search(m["rest"])
+            row["reason"] = reason["r"] if reason else ""
+            if m["cls"] == "NET:OPEN" and (o := OPEN.match(m["rest"])):
+                row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"])
+            elif m["cls"] == "NET:REFUSE" and (o := REFUSE.match(m["rest"])):
+                row.update(proc="", host=o["host"], port="dns")
+            else:
+                row.update(proc="", host=m["rest"][:80], port="")
+            rows.append(row)
+    return sorted(rows, key=lambda r: r["t"])
+
+
+def windows(since: float) -> list[tuple[float, float, str]]:
+    p = WORKSPACE / ".unburnt" / "activity.jsonl"
+    if not p.exists():
+        return []
+    open_: dict[str, float] = {}
+    out = []
+    for ln in p.read_text(encoding="utf-8").splitlines():
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        if e.get("t", 0) < since - 60:
+            continue
+        if e.get("event") == "render_start":
+            open_[e["file"]] = e["t"]
+        elif e.get("event") == "render_end" and e["file"] in open_:
+            out.append((open_.pop(e["file"]), e["t"], e["file"]))
+    out += [(t, t + 600, f) for f, t in open_.items()]
+    return out
+
+
+def which_file(t: float, wins: list[tuple[float, float, str]]) -> str:
+    for a, b, f in wins:
+        if a - 1 <= t <= b + 2:
+            return f
+    return "(not during a render)"
+
+
+def table(since: float) -> tuple[str, int, list[str]]:
+    rows = denials(since)
+    wins = windows(since)
+    if not rows and not wins:
+        return "", 0, []
+    groups: dict[tuple[str, str], dict] = defaultdict(lambda: {"procs": set(), "dns": 0, "conn": 0, "ports": set()})
+    for r in rows:
+        g = groups[(which_file(r["t"], wins), r["host"])]
+        if r["proc"]:
+            g["procs"].add(PROGRAMS.get(r["proc"], r["proc"]))
+        if r["port"] == "dns":
+            g["dns"] += 1
+        else:
+            g["conn"] += 1
+            if r["port"]:
+                g["ports"].add(r["port"])
+    rendered = len({f for _, _, f in wins})
+    n = len(rows)
+    lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
+    if not rows:
+        lines.append(f"Nothing tried to reach out while {rendered} files were opened and rendered. Zero blocks.")
+    else:
+        attempts = sum(g["conn"] for g in groups.values())
+        lookups = sum(g["dns"] for g in groups.values())
+        lines.append(f"{rendered} files opened and rendered inside the sandbox. OpenShell refused {attempts} connection "
+                     f"attempt{'s' if attempts != 1 else ''} and {lookups} DNS lookup{'s' if lookups != 1 else ''}. Nothing left the sandbox.")
+        lines += ["", "| File being opened | Program | Tried to reach | OpenShell |", "|---|---|---|---|"]
+        for (f, host), g in sorted(groups.items()):
+            prog = ", ".join(sorted(g["procs"])) or "name lookup"
+            where = host + (":" + ",".join(sorted(g["ports"])) if g["ports"] else "")
+            did = []
+            if g["dns"]:
+                did.append(f"refused {g['dns']} DNS lookup{'s' if g['dns'] != 1 else ''}")
+            if g["conn"]:
+                did.append(f"denied {g['conn']} connection{'s' if g['conn'] != 1 else ''}")
+            lines.append(f"| `{f}` | {prog} | {where} | {', '.join(did)} |")
+    lines += ["", "_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._"]
+    keys = [r["raw"] for r in rows]
+    return "\n".join(lines), n, keys
+
+
+def mm(method: str, path: str, body: dict | None = None) -> dict:
+    c = json.loads(CREDS.read_text())
+    req = urllib.request.Request(c["base_url"].rstrip("/") + "/api/v4" + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Authorization": "Bearer " + c["bot_token"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def post_under(post_id: str, wait: float) -> int:
+    time.sleep(wait)  # let the rest of the reply (chunks, attachments) land first
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "lock").open("w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        p = mm("GET", f"/posts/{post_id}")
+        root = p.get("root_id") or p["id"]
+        rp = mm("GET", f"/posts/{root}")
+        since = rp["create_at"] / 1000 - 5
+        sf = STATE / f"{root}.json"
+        done = set(json.loads(sf.read_text())) if sf.exists() else set()
+        text, n, keys = table(since)
+        new = [k for k in keys if k not in done]
+        first = not sf.exists()
+        if not text or (not new and not first):
+            return 0
+        mm("POST", "/posts", {"channel_id": p["channel_id"], "root_id": root, "message": text})
+        sf.write_text(json.dumps(sorted(done | set(keys))))
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--since", help="ISO time; print the table for the window from here to now")
+    ap.add_argument("--post-id", help="Mattermost post id the agent just sent; post the table in its thread")
+    ap.add_argument("--wait", type=float, default=12.0)
+    ap.add_argument("--session", default="")
+    a = ap.parse_args()
+    if a.post_id:
+        try:
+            return post_under(a.post_id, a.wait)
+        except Exception as e:  # noqa: BLE001
+            (STATE / "errors.log").open("a").write(f"{datetime.utcnow().isoformat()} {a.post_id} {type(e).__name__}: {e}\n")
+            return 1
+    since = datetime.fromisoformat(a.since).timestamp() if a.since else time.time() - 3600
+    text, n, _ = table(since)
+    print(text or "no denials and no renders in the window")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -9,10 +9,12 @@ strip:  keep the file's own format and layout and remove metadata with MAT2. Onl
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pymupdf as fitz
@@ -21,6 +23,19 @@ from PIL import Image
 from . import dots
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}
+
+
+def activity(event: str, src: Path, **kw) -> None:
+    """One line per step in .unburnt/activity.jsonl under the working folder. OpenShell's own
+    log names the process it stopped, not the file; these timestamps let the desk match a
+    blocked connection to the file that was being rendered at that moment."""
+    try:
+        p = Path(os.environ.get("UNBURNT_ACTIVITY", ".unburnt/activity.jsonl"))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"t": round(time.time(), 3), "event": event, "file": src.name, **kw}) + "\n")
+    except OSError:
+        pass
 
 
 def _soffice_pdf(src: Path, work: Path) -> Path:
@@ -46,21 +61,90 @@ def to_pdf(src: Path, work: Path) -> Path:
     return _soffice_pdf(src, work)
 
 
-def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = False, dpi: int = 150) -> dict:
+def _qr_boxes(pg: Path) -> list[tuple[int, int, int, int]]:
+    """Every QR code on a rendered page that a phone could read, as boxes. Only codes a decoder
+    actually reads are kept: OpenCV's bare detector also fires on blocks of text."""
+    import cv2  # in the sandbox venv
+    import re
+    boxes: list[tuple[int, int, int, int]] = []
+    im = cv2.imread(str(pg))
+    det = cv2.QRCodeDetector()
+    found = []
+    try:
+        ok, texts, pts, _ = det.detectAndDecodeMulti(im)
+        if ok and pts is not None:
+            found = [p for t, p in zip(texts, pts) if t]
+    except cv2.error:
+        pass
+    for p in found:
+        p = p.reshape(-1, 2)
+        w, h = p[:, 0].max() - p[:, 0].min(), p[:, 1].max() - p[:, 1].min()
+        if h and 0.7 <= w / h <= 1.4:
+            boxes.append((int(p[:, 0].min()), int(p[:, 1].min()), int(p[:, 0].max()), int(p[:, 1].max())))
+    res = subprocess.run(["zbarimg", "--quiet", "--xml", str(pg)], capture_output=True, timeout=60, check=False)
+    for poly in re.findall(r"points='([^']+)'", res.stdout.decode("utf-8", "replace")):
+        xy = [tuple(int(v) for v in pt.lstrip("+").split(",")) for pt in poly.split()]
+        if xy:
+            xs, ys = [x for x, _ in xy], [y for _, y in xy]
+            boxes.append((min(xs), min(ys), max(xs), max(ys)))
+    # Both detectors usually find the same code: keep one box per code.
+    merged: list[tuple[int, int, int, int]] = []
+    for b in boxes:
+        for i, m in enumerate(merged):
+            if b[0] < m[2] and m[0] < b[2] and b[1] < m[3] and m[1] < b[3]:
+                merged[i] = (min(b[0], m[0]), min(b[1], m[1]), max(b[2], m[2]), max(b[3], m[3]))
+                break
+        else:
+            merged.append(b)
+    return merged
+
+
+def mask_qr(pg: Path) -> int:
+    """Cover each QR code with a labelled grey box. The code is a link the reader's phone
+    would open; the label tells them one was there."""
+    from PIL import ImageDraw, ImageFont
+    boxes = _qr_boxes(pg)
+    if not boxes:
+        return 0
+    im = Image.open(pg).convert("RGB")
+    d = ImageDraw.Draw(im)
+    for x0, y0, x1, y1 in boxes:
+        m = max(8, (x1 - x0) // 6)  # the quiet zone around the code
+        box = (max(0, x0 - m), max(0, y0 - m), min(im.width, x1 + m), min(im.height, y1 + m))
+        d.rectangle(box, fill=(232, 232, 232), outline=(150, 150, 150), width=2)
+        try:
+            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", max(12, (box[2] - box[0]) // 11))
+        except OSError:
+            font = ImageFont.load_default()
+        d.multiline_text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), "QR code\nremoved by\nUnburnt",
+                         fill=(90, 90, 90), font=font, anchor="mm", align="center")
+    im.save(pg)
+    return len(boxes)
+
+
+def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = False, dpi: int = 150,
+           keep_qr: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
+    activity("render_start", src, mode="pixels")
     with tempfile.TemporaryDirectory() as td:
         work = Path(td)
-        pdf = to_pdf(src, work)
+        try:
+            pdf = to_pdf(src, work)
+        finally:
+            activity("render_end", src, mode="pixels")
         subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(work / "pg")],
                        capture_output=True, timeout=600, check=True)
         pages = sorted(work.glob("pg-*.png"))
         if not pages:
             raise RuntimeError("no pages rendered")
         masked = 0
+        qr = 0
         doc = fitz.open()
         for pg in pages:
             if mask_dots:
                 masked += dots.mask(pg, pg)
+            if not keep_qr:
+                qr += mask_qr(pg)
             im = Image.open(pg)
             if grayscale:
                 im.convert("L").save(pg)
@@ -74,7 +158,7 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
         doc.save(out, garbage=4, deflate=True)
         doc.close()
     return {"mode": "pixels", "output": str(out), "pages": len(pages), "dpi": dpi,
-            "dot_pixels_masked": masked, "grayscale": grayscale,
+            "dot_pixels_masked": masked, "qr_codes_masked": qr, "grayscale": grayscale,
             "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
 
 
@@ -83,7 +167,9 @@ def strip(src: Path, out_dir: Path) -> dict:
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / src.name
         shutil.copy2(src, tmp)
+        activity("render_start", src, mode="strip")
         res = subprocess.run(["mat2", "--lightweight", str(tmp)], capture_output=True, timeout=300)
+        activity("render_end", src, mode="strip")
         cleaned = tmp.with_name(f"{tmp.stem}.cleaned{tmp.suffix}")
         if not cleaned.exists():
             raise RuntimeError("mat2 could not clean this file: " + res.stderr.decode("utf-8", "replace")[:200])

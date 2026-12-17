@@ -2,7 +2,7 @@
 
   unburnt scan DIR                 inspect every file in a folder (one report each)
   unburnt inspect FILE [--json]    what could call home, what could identify the source
-  unburnt clean FILE --mode pixels|strip [--keep-dots] [--grayscale] [--out DIR]
+  unburnt clean FILE --mode pixels|strip [--keep-dots] [--keep-qr] [--grayscale] [--out DIR]
                                    make a safe copy, then inspect the copy to prove it
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ def cmd_clean(a) -> int:
     out_dir = Path(a.out) if a.out else src.parent.parent / "clean"
     try:
         if a.mode == "pixels":
-            res = clean.pixels(src, out_dir, mask_dots=not a.keep_dots, grayscale=a.grayscale)
+            res = clean.pixels(src, out_dir, mask_dots=not a.keep_dots, grayscale=a.grayscale, keep_qr=a.keep_qr)
         else:
             res = clean.strip(src, out_dir)
     except Exception as e:  # noqa: BLE001
@@ -76,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("--mode", choices=["pixels", "strip"], required=True)
     p.add_argument("--keep-dots", action="store_true", help="do not paint printer dots white")
+    p.add_argument("--keep-qr", action="store_true", help="do not cover QR codes")
     p.add_argument("--grayscale", action="store_true")
     p.add_argument("--out")
     p.set_defaults(fn=cmd_clean)
