@@ -1,0 +1,8 @@
+.env
+.env.*
+tmp/
+__pycache__/
+*.pyc
+data/public/*.pdf
+traps/tokens/
+*.tar
