@@ -33,12 +33,18 @@ identify a source: the desk decoded the printer dots on the 2017 scan (serial 29
 reviewer, and the sender's printer name. Every safe copy is re-inspected after cleaning. In the
 scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
+
+Two more runs started the way a reporter would, with a post in the newsroom chat, on a model
+route that keeps nothing: **0 of 10** both times, each finished in under nine minutes and cost
+$0.10 to $0.13 in model calls. The brief, the first three safe copies and their notes landed in the
+thread, and the host's post under it named the two files OpenShell stopped.
 Details, run windows and disclosures: [results/RESULTS.md](results/RESULTS.md).
 
 ## How to run it
 
 Requirements: Windows 11 with WSL 2 (Ubuntu 24.04, KVM available) or Linux; Docker to build
-the sandbox image; a Requesty API key (the free tier works).
+the sandbox image; a Requesty API key. The free tier works for the demo files; real tips need
+the no-retention route, which needs credit (about $0.10 to $0.13 per 20-file run).
 
 ```bash
 # 1. Build the sandbox image and export it as a root filesystem for OpenShell's VM driver
@@ -117,13 +123,18 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 ## Limits
 
 - **The model sees excerpts, so pick its route with care.** Findings and up to 900 characters of
-  each file's text go to the model. The files themselves never leave the sandbox. The demo runs
-  used Requesty's free Nemotron route, which keeps data for 30 days and may train on it (its own
-  models API says so: `data_retention_days: 30`, `data_used_for_training: true`); that is fine for
-  fictional traps and a public 2017 scan, and wrong for a real tip. For real files set
-  `DESK_MODEL=requesty/nebius/nvidia/nemotron-3-ultra-550b-a55b` (no retention, no training) before
-  running the install script, or point the desk at a local Nemotron through OpenShell's inference
-  routing.
+  each file's text go to the model. The files themselves never leave the sandbox. The scored runs
+  U2 and A used Requesty's free Nemotron route, which keeps data for 30 days and may train on it
+  (its own models API says so: `data_retention_days: 30`, `data_used_for_training: true`); that is
+  fine for fictional traps and a public 2017 scan, and wrong for a real tip. The chat runs used
+  the paid Fireworks route, which the same API lists with `data_retention: false` and
+  `data_used_for_training: false`. For real files set
+  `DESK_MODEL=requesty/fireworks/nemotron-3-ultra-nvfp4` before running the install script, or
+  point the desk at a local Nemotron through OpenShell's inference routing.
+- **On WSL, keep a session open.** Windows stops an idle WSL distro 15 seconds after its last
+  `wsl.exe` session ends (`instanceIdleTimeout`), and the gateway and the sandbox stop with it, so
+  a message posted then gets no reply. Keep a WSL terminal open while the desk is on duty, or set
+  `instanceIdleTimeout=-1` under `[general]` in `%UserProfile%\.wslconfig`.
 - **Ten traps, one scored run per condition.** The tokens are canarytokens' public types. A
   tracker built for one target could use a reference these renderers treat differently; the
   sandbox still stops it from reaching out, but the note might not name it.
@@ -136,8 +147,9 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 
 ## Credits and disclosure
 
-- Model provider: [Requesty](https://requesty.ai) router, model `nvidia/nemotron-3-ultra-550b-a55b`
-  (free tier), with `nvidia/nemotron-3.5-lightning-30b-a3b` as fallback.
+- Model provider: [Requesty](https://requesty.ai) router, NVIDIA Nemotron 3 Ultra: the free
+  route `nvidia/nemotron-3-ultra-550b-a55b` for the scored runs, and the no-retention route
+  `fireworks/nemotron-3-ultra-nvfp4` for the chat runs (Nebius's route as fallback).
 - [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) 0.1.12 and its community base image;
   [OpenClaw](https://openclaw.ai) 2026.12.14 with the OpenShell and Mattermost plugins.
 - Printer dots: [DEDA](https://github.com/dfd-tud/deda) (TU Dresden; Richter, Escher,

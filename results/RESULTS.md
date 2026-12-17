@@ -45,6 +45,18 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
 | U2 | 11:37:18 to 11:49:58 | 32 | finished: 20 safe copies, 20 notes, a brief ([run-U2/reply.md](run-U2/reply.md)) |
 | A | 11:51:15 to 12:06:25 | 47 | stopped by hand after the free model tier hit its daily limit: all 20 files had been rendered (so every call-home had happened), 4 of 20 notes written ([run-A/](run-A/)) |
 | N | 12:07:07 to 12:20:36 | none | first attempt stopped at a Windows sign-in prompt for `d.docs.live.net` (Word maps files in a OneDrive folder to their cloud address); 01 to 03 had already fired. Rerun from local copies at 12:18:11 ([open-normally-log.json](open-normally-log.json)) |
+| C1 | 17:07:09 to 17:15:34 | 39 | started from the newsroom chat (a reporter's post in Mattermost #tips-desk), on the no-retention Fireworks route, $0.13. Brief and the first three safe copies and notes in the thread, then the host's block log. 0 of 10 ([history-C1.json](history-C1.json), [run-C1/](run-C1/)). Strip mode failed inside the sandbox, so all 20 copies were pixels copies; fixed before C2. |
+| C2 | 17:25:18 to 17:31:14 | 31 | the same, after the strip fix: 14 pixels copies, 6 strip copies, $0.10. 0 of 10 ([history-C2.json](history-C2.json), [run-C2/](run-C2/)). The block-log post credited the wrong files (see Limits); fixed after the run. |
+
+## The chat runs
+
+C1 and C2 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
+the reply lands in the same thread. Both read the same OpenShell denials as U2, on the same two
+files: LibreOffice reaching for `canarytokens.com:80` while rendering `02-payroll-q3.xlsx` and
+`05-intranet-page.html`, refused at the DNS answer and at the connection, each within 0.2 seconds
+of that file's render ending ([run-C2/activity.jsonl](run-C2/activity.jsonl),
+[run-C2/ocsf-denials.log](run-C2/ocsf-denials.log)). The token histories show nothing reached
+canarytokens.org in either run.
 
 ## Limits
 
@@ -54,7 +66,16 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
   downloaded from email or a browser would open in Protected View until the reader clicks
   Enable Editing.
 - In U2 the safe copy of 10 kept its QR code: the inspector flagged it, and the agent handed the
-  decision to the reporter. The cleaner now covers any QR code a decoder can read; the next run
-  verifies that inside the sandbox.
+  decision to the reporter. The cleaner now covers any QR code a decoder can read, and in C1 and
+  C2 the copy of 10 came back with its QR code covered.
+- Until C2, strip mode could not run inside the sandbox: the `mat2` command starts a process
+  pool, and OpenShell's sandbox refuses the POSIX semaphores that needs (`PermissionError` on
+  `SemLock`). The cleaner now calls MAT2's library in-process.
+- The C2 block-log post named `01-board-minutes.docx` and `04-fwd-sampling-results.eml`. The
+  matcher gave each render a 2-second tail and took the first window that fit; renders ran back to
+  back, so a file's tail covered the next file's denial. It now takes the render that started most
+  recently, and rebuilt from the saved logs it names 02 and 05 in both C1 and C2
+  (`python3 desk/blocklog_replay.py results/run-C2` reproduces it).
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
-  never leave the sandbox.
+  never leave the sandbox. U2 and A used the free route (kept 30 days, may be used for training);
+  C1 and C2 used Fireworks' route, listed with no retention and no training.

@@ -11,8 +11,10 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 ROOTFS=${ROOTFS:-$REPO/unburnt-rootfs.tar}
 OPENCLAW_VERSION=${OPENCLAW_VERSION:-2026.12.14}
 # The free route keeps prompts 30 days and may train on them: fine for the demo traps, wrong for
-# real tips. For real files use DESK_MODEL=requesty/nebius/nvidia/nemotron-3-ultra-550b-a55b
-# (paid, no retention, no training per Requesty's models API).
+# real tips. For real files use the paid routes, which Requesty's models API lists with no
+# retention and no training:
+#   DESK_MODEL=requesty/fireworks/nemotron-3-ultra-nvfp4
+#   DESK_FALLBACK=requesty/nebius/nvidia/nemotron-3-ultra-550b-a55b
 DESK_MODEL=${DESK_MODEL:-requesty/nvidia/nemotron-3-ultra-550b-a55b}
 DESK_FALLBACK=${DESK_FALLBACK:-requesty/nvidia/nemotron-3.5-lightning-30b-a3b}
 case "$DESK_MODEL" in requesty/nvidia/*) echo "note: $DESK_MODEL is Requesty's free route (30-day retention, may train). Demo files only.";; esac

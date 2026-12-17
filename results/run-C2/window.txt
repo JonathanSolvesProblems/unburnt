@@ -1,0 +1,6 @@
+start_utc=2026-12-17T17:25:18+00:00 trigger=mattermost #tips-desk post 1wiz8hi4dfd6mby8kr1uj87teo (reporter, 17:25:18Z) mode=sandbox
+model=requesty/fireworks/nemotron-3-ultra-nvfp4 (no retention, no training per Requesty's models API) fallback_used=no
+reply_utc=2026-12-17T17:31:02+00:00 (brief + 6 attachments) blocklog_utc=2026-12-17T17:31:14+00:00 (posted by the desk host)
+model_requests=31 429s=0 input_tokens=36752 cached_input_tokens=510301 output_tokens=7538 cost_usd=0.101
+clean=20 (14 pixels, 6 strip) notes=20 renders=20
+known_issue=the block-log post in thread.txt credits 01-board-minutes.docx and 04-fwd-sampling-results.eml: renders ran back to back, each render's 2-second tail overlapped the next file's denial, and the first window matched. The denials (ocsf-denials.log) fall 0.2 s after 02-payroll-q3.xlsx and 05-intranet-page.html finished rendering (activity.jsonl). Fixed after this run (latest-started render wins); the fixed matcher credits 02 and 05 in both C1 and C2.

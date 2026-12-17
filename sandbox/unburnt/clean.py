@@ -163,16 +163,30 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
 
 
 def strip(src: Path, out_dir: Path) -> dict:
+    """MAT2's library, in this process. The mat2 command starts a process pool, which needs
+    POSIX semaphores, and OpenShell's sandbox refuses them (PermissionError on SemLock)."""
+    from libmat2 import parser_factory
+
     out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{src.stem}.unburnt{src.suffix}"
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / src.name
-        shutil.copy2(src, tmp)
+        shutil.copyfile(src, tmp)  # contents only: no timestamps or owner carried over
         activity("render_start", src, mode="strip")
-        res = subprocess.run(["mat2", "--lightweight", str(tmp)], capture_output=True, timeout=300)
-        activity("render_end", src, mode="strip")
-        cleaned = tmp.with_name(f"{tmp.stem}.cleaned{tmp.suffix}")
-        if not cleaned.exists():
-            raise RuntimeError("mat2 could not clean this file: " + res.stderr.decode("utf-8", "replace")[:200])
-        out = out_dir / f"{src.stem}.unburnt{src.suffix}"
-        shutil.move(cleaned, out)
-    return {"mode": "strip", "output": str(out), "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
+        try:
+            parser, mime = parser_factory.get_parser(str(tmp))
+            if parser is None:
+                if not (mime or "").startswith("text/"):
+                    raise RuntimeError(f"mat2 has no cleaner for this file type ({mime})")
+                shutil.copyfile(tmp, out)  # plain text has no metadata container to strip
+                how = f"plain text ({mime}): no metadata container, contents copied"
+            else:
+                parser.lightweight_cleaning = True
+                if not parser.remove_all() or not Path(parser.output_filename).exists():
+                    raise RuntimeError(f"mat2 could not clean this file ({mime})")
+                shutil.move(parser.output_filename, out)
+                how = f"mat2 {type(parser).__name__}"
+        finally:
+            activity("render_end", src, mode="strip")
+    return {"mode": "strip", "output": str(out), "cleaner": how,
+            "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}

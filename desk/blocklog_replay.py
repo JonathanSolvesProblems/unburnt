@@ -1,0 +1,44 @@
+"""Rebuild the block-log table for a saved run from its activity log and its denial lines.
+Usage (Linux or WSL): python3 desk/blocklog_replay.py results/run-C2
+(RUN_DIR holds activity.jsonl and the OpenShell lines in ocsf*.log). Writes a scratch copy of the
+activity log to RUN_DIR/../_ws, which it removes again."""
+import glob
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blocklog  # noqa: E402
+
+run = Path(sys.argv[1])
+lines = set()  # a run folder may hold the full log and its DENIED lines: count each line once
+for f in glob.glob(str(run / "ocsf*.log")):
+    lines |= {l.strip() for l in open(f, encoding="utf-8") if "DENIED" in l}
+
+
+def denials(since):
+    rows = []
+    for ln in lines:
+        m = blocklog.LINE.match(ln)
+        if not m or float(m["t"]) < since:
+            continue
+        row = {"t": float(m["t"]), "cls": m["cls"], "sandbox": "saved", "raw": ln}
+        if m["cls"] == "NET:OPEN" and (o := blocklog.OPEN.match(m["rest"])):
+            row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"])
+        elif m["cls"] == "NET:REFUSE" and (o := blocklog.REFUSE.match(m["rest"])):
+            row.update(proc="", host=o["host"], port="dns")
+        else:
+            row.update(proc="", host=m["rest"][:80], port="")
+        rows.append(row)
+    return sorted(rows, key=lambda r: r["t"])
+
+
+blocklog.denials = denials
+blocklog.WORKSPACE = run.parent / "_ws"
+(blocklog.WORKSPACE / ".unburnt").mkdir(parents=True, exist_ok=True)
+(blocklog.WORKSPACE / ".unburnt" / "activity.jsonl").write_text((run / "activity.jsonl").read_text())
+since = min(float(blocklog.LINE.match(l)["t"]) for l in lines) - 300
+try:
+    print(blocklog.table(since)[0])
+finally:
+    import shutil
+    shutil.rmtree(blocklog.WORKSPACE, ignore_errors=True)

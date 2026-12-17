@@ -86,10 +86,12 @@ def windows(since: float) -> list[tuple[float, float, str]]:
 
 
 def which_file(t: float, wins: list[tuple[float, float, str]]) -> str:
-    for a, b, f in wins:
-        if a - 1 <= t <= b + 2:
-            return f
-    return "(not during a render)"
+    """The render that had most recently started when OpenShell logged the event. LibreOffice's
+    fetch is often logged a fraction of a second after the render returns, so a render keeps a
+    2-second tail; when renders run back to back the tails overlap, and the latest start wins.
+    Both clocks are the sandbox VM's own (the activity log is written inside it)."""
+    hits = [(a, f) for a, b, f in wins if a <= t <= b + 2]
+    return max(hits)[1] if hits else "(not during a render)"
 
 
 def table(since: float) -> tuple[str, int, list[str]]:

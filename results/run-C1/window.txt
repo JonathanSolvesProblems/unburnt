@@ -1,0 +1,7 @@
+start_utc=2026-12-17T17:07:09+00:00 trigger=mattermost #tips-desk post 9mmesn936pbcdxu5c46qjzpaow (reporter, 17:07:10Z) mode=sandbox
+model=requesty/fireworks/nemotron-3-ultra-nvfp4 (no retention, no training per Requesty's models API) fallback_used=no
+reply_utc=2026-12-17T17:15:21+00:00 (brief + 6 attachments) blocklog_utc=2026-12-17T17:15:34+00:00 (posted by the desk host)
+model_requests=39 429s=0 input_tokens=33886 cached_input_tokens=698026 output_tokens=8795 cost_usd=0.125
+clean=20 notes=20 renders=21 (20 pixels + 1 failed strip attempt)
+known_issue=strip mode failed in the sandbox (mat2 CLI needs POSIX semaphores, which the sandbox refuses), so the 6 harmless files got pixels copies; fixed after this run
+after_run=WSL stopped the idle distro at 17:16:33Z and the sandbox went with it; ocsf-denials.log holds the lines the block-log hook read from OpenShell's log at 17:15:34Z
