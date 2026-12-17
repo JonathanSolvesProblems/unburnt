@@ -10,6 +10,12 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 ROOTFS=${ROOTFS:-$REPO/unburnt-rootfs.tar}
 OPENCLAW_VERSION=${OPENCLAW_VERSION:-2026.12.14}
+# The free route keeps prompts 30 days and may train on them: fine for the demo traps, wrong for
+# real tips. For real files use DESK_MODEL=requesty/nebius/nvidia/nemotron-3-ultra-550b-a55b
+# (paid, no retention, no training per Requesty's models API).
+DESK_MODEL=${DESK_MODEL:-requesty/nvidia/nemotron-3-ultra-550b-a55b}
+DESK_FALLBACK=${DESK_FALLBACK:-requesty/nvidia/nemotron-3.5-lightning-30b-a3b}
+case "$DESK_MODEL" in requesty/nvidia/*) echo "note: $DESK_MODEL is Requesty's free route (30-day retention, may train). Demo files only.";; esac
 [ -n "${REQUESTY_API_KEY:-}" ] || { echo "set REQUESTY_API_KEY (a free Requesty key works)"; exit 1; }
 [ -f "$ROOTFS" ] || { echo "no rootfs at $ROOTFS: build it first (README, step 1)"; exit 1; }
 export PATH="$HOME/.local/node/bin:$PATH"
@@ -73,7 +79,7 @@ cp "$ROOTFS" ~/.openclaw/images/unburnt-rootfs.tar && chmod 644 ~/.openclaw/imag
 cp "$REPO/policies/sealed.yaml" ~/.openclaw/policies/sealed.yaml && chmod 600 ~/.openclaw/policies/sealed.yaml
 cp "$REPO/skill/unburnt/SKILL.md" ~/unburnt-desk/skills/unburnt/SKILL.md
 openclaw agents list 2>/dev/null | grep -q "^- desk" || \
-  openclaw agents add desk --workspace "$HOME/unburnt-desk" --model requesty/nvidia/nemotron-3-ultra-550b-a55b --non-interactive | tail -1
+  openclaw agents add desk --workspace "$HOME/unburnt-desk" --model "$DESK_MODEL" --non-interactive | tail -1
 oc() { openclaw config set "$@" >/dev/null; }
 oc agents.defaults.sandbox.mode all
 oc agents.defaults.sandbox.backend openshell
@@ -85,8 +91,9 @@ oc plugins.entries.openshell.config.from "$HOME/.openclaw/images/unburnt-rootfs.
 oc plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/sealed.yaml"
 oc plugins.entries.openshell.config.timeoutSeconds 600
 oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls","write","edit","view_image"]'
-oc agents.entries.desk.model '{"primary":"requesty/nvidia/nemotron-3-ultra-550b-a55b","fallbacks":["requesty/nvidia/nemotron-3.5-lightning-30b-a3b"]}'
-oc 'agents.defaults.models["requesty/nvidia/nemotron-3.5-lightning-30b-a3b"]' '{}'
+oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}"
+oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
+oc "agents.defaults.models[\"$DESK_FALLBACK\"]" '{}'
 oc tools.elevated.enabled false
 oc models.providers.requesty.baseUrl "http://127.0.0.1:18790/v1/"
 openclaw config validate | tail -1

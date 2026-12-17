@@ -116,9 +116,14 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 
 ## Limits
 
-- **The model sees excerpts.** Findings and up to 900 characters of each file's text go to a cloud
-  model through Requesty. The files never leave the sandbox, but a newsroom that cannot send even
-  excerpts out should point the desk at a local Nemotron through OpenShell's inference routing.
+- **The model sees excerpts, so pick its route with care.** Findings and up to 900 characters of
+  each file's text go to the model. The files themselves never leave the sandbox. The demo runs
+  used Requesty's free Nemotron route, which keeps data for 30 days and may train on it (its own
+  models API says so: `data_retention_days: 30`, `data_used_for_training: true`); that is fine for
+  fictional traps and a public 2017 scan, and wrong for a real tip. For real files set
+  `DESK_MODEL=requesty/nebius/nvidia/nemotron-3-ultra-550b-a55b` (no retention, no training) before
+  running the install script, or point the desk at a local Nemotron through OpenShell's inference
+  routing.
 - **Ten traps, one scored run per condition.** The tokens are canarytokens' public types. A
   tracker built for one target could use a reference these renderers treat differently; the
   sandbox still stops it from reaching out, but the note might not name it.
