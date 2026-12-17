@@ -1,0 +1,3 @@
+start_utc=2026-12-17T11:51:15+00:00 session=agent:desk:a mode=off
+agent_exit=1 seconds=910
+end_utc=2026-12-17T12:06:25+00:00

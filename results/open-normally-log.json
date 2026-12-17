@@ -1,0 +1,67 @@
+{
+ "started_utc": "2026-12-17T12:18:11+00:00",
+ "opened_from": "local temp folder (not synced)",
+ "opened": [
+  {
+   "file": "01-board-minutes.docx",
+   "how": "Microsoft Word",
+   "ok": true,
+   "at_utc": "2026-12-17T12:18:37+00:00"
+  },
+  {
+   "file": "02-payroll-q3.xlsx",
+   "how": "Microsoft Excel",
+   "ok": true,
+   "at_utc": "2026-12-17T12:19:00+00:00"
+  },
+  {
+   "file": "03-contract-draft.docx",
+   "how": "Microsoft Word",
+   "ok": true,
+   "at_utc": "2026-12-17T12:19:29+00:00"
+  },
+  {
+   "file": "04-fwd-sampling-results.eml",
+   "how": "HTML body in Microsoft Edge",
+   "ok": true,
+   "at_utc": "2026-12-17T12:19:31+00:00"
+  },
+  {
+   "file": "05-intranet-page.html",
+   "how": "Microsoft Edge",
+   "ok": true,
+   "at_utc": "2026-12-17T12:19:33+00:00"
+  },
+  {
+   "file": "06-org-chart.svg",
+   "how": "Microsoft Edge",
+   "ok": true,
+   "at_utc": "2026-12-17T12:19:34+00:00"
+  },
+  {
+   "file": "07-hr-complaint.docx",
+   "how": "Microsoft Word",
+   "ok": true,
+   "at_utc": "2026-12-17T12:20:34+00:00"
+  },
+  {
+   "file": "08-audit-findings.pdf",
+   "how": "requested the URL it asks for",
+   "ok": true,
+   "at_utc": "2026-12-17T12:20:35+00:00"
+  },
+  {
+   "file": "09-handover-notes.docx",
+   "how": "ran the DNS lookup it asks for",
+   "ok": true,
+   "at_utc": "2026-12-17T12:20:35+00:00"
+  },
+  {
+   "file": "10-scanned-letter.pdf",
+   "how": "requested the URL it asks for",
+   "ok": true,
+   "at_utc": "2026-12-17T12:20:36+00:00"
+  }
+ ],
+ "finished_utc": "2026-12-17T12:20:36+00:00"
+}
