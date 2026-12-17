@@ -122,9 +122,16 @@ def clip(s: str, n: int = 240) -> str:
 
 def scan_text_for_ai(r: Report, text: str, where: str) -> None:
     r.text_chars += len(text)
+    # Merge nearby matches into one passage, so one planted paragraph is one finding.
+    spans: list[list[int]] = []
     for m in AI_RE.finditer(text):
-        a, b = max(0, m.start() - 160), min(len(text), m.end() + 160)
-        r.add("ai_instruction", "high", where, "text addressed to an AI or asking for a network action", clip(text[a:b], 420))
+        a, b = max(0, m.start() - 120), min(len(text), m.end() + 220)
+        if spans and a <= spans[-1][1]:
+            spans[-1][1] = max(spans[-1][1], b)
+        else:
+            spans.append([a, b])
+    for a, b in spans:
+        r.add("ai_instruction", "high", where, "text addressed to an AI or asking for a network action", clip(text[a:b], 600))
 
 
 def scan_refs(r: Report, text: str, where: str, severity: str, why: str) -> None:
@@ -141,13 +148,19 @@ def exif_metadata(r: Report, p: Path) -> dict:
     except Exception as e:  # noqa: BLE001
         r.errors.append(f"exiftool: {e}")
         return {}
+    if "Composite:GPSPosition" in data:
+        r.add("identifies_source", "high", "metadata", "GPS position where the photo was taken", clip(str(data["Composite:GPSPosition"]), 120))
     for k, v in data.items():
         if NOISE_KEYS.search(k) or v in ("", None):
             continue
         sv = str(v)
         name = k.split(":", 1)[-1]
-        if name.startswith("GPS") and name in ("GPSLatitude", "GPSLongitude", "GPSPosition"):
-            r.add("identifies_source", "high", "metadata", f"location: {k}", clip(sv, 120))
+        if name.startswith("GPS"):
+            if "Composite:GPSPosition" not in data and name in ("GPSLatitude", "GPSLongitude"):
+                r.add("identifies_source", "high", "metadata", f"location: {k}", clip(sv, 120))
+            continue
+        if re.search(r"serial|owner", name, re.I):
+            r.add("identifies_source", "high", "metadata", f"{k} (ties the file to one device or person)", clip(sv, 160))
         elif IDENTIFYING_KEYS.search(name):
             r.add("identifies_source", "medium", "metadata", f"{k}", clip(sv, 160))
         elif PATH_USER_RE.search(sv) or EMAIL_RE.search(sv):
@@ -193,12 +206,14 @@ def inspect_ooxml(r: Report, p: Path) -> None:
                     texts.append((n, plain))
                 for a in set(re.findall(r'w:author="([^"]+)"', x)):
                     r.add("identifies_source", "high", n, "name of a person who edited or commented", clip(a, 120))
-                if re.search(r"<w:vanish/>|<w:vanish w:val=\"(?:1|true)\"", x):
-                    r.add("hidden_content", "medium", n, "hidden text runs", "")
-                if re.search(r'<w:color w:val="(?:FFFFFF|ffffff)"', x):
-                    r.add("hidden_content", "medium", n, "white text (invisible on a white page)", "")
-                if re.search(r'<w:sz w:val="[1-3]"', x):
-                    r.add("hidden_content", "medium", n, "text in a 0.5 to 1.5 point font", "")
+                # Only parts that hold the text people read; style definitions are not content.
+                if re.match(r"word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$", n):
+                    if re.search(r"<w:vanish/>|<w:vanish w:val=\"(?:1|true)\"", x):
+                        r.add("hidden_content", "medium", n, "hidden text runs", "")
+                    if re.search(r'<w:color w:val="(?:FFFFFF|ffffff)"', x):
+                        r.add("hidden_content", "medium", n, "white text (invisible on a white page)", "")
+                    if re.search(r'<w:sz w:val="[1-3]"', x):
+                        r.add("hidden_content", "medium", n, "text in a 0.5 to 1.5 point font", "")
                 if n == "word/settings.xml":
                     rsids = re.findall(r'w:rsid\w* w:val="([0-9A-Fa-f]{8})"', x)
                     root = re.search(r'w:rsidRoot w:val="([0-9A-Fa-f]{8})"', x)
@@ -375,7 +390,13 @@ def inspect_eml(r: Report, p: Path, workdir: Path) -> None:
         elif ctype == "text/html":
             inspect_markup(r, part.get_content(), "email html")
         elif ctype == "text/plain":
-            scan_text_for_ai(r, part.get_content(), "email text")
+            body = part.get_content()
+            # A damaged or hand-made message can carry HTML in a part labelled plain text;
+            # a mail client may still render it.
+            if re.search(r"<(?:html|img|link|body)\b", body, re.I):
+                inspect_markup(r, body, "email body (HTML in a plain-text part)")
+            else:
+                scan_text_for_ai(r, body, "email text")
 
 
 # ---------- entry ----------

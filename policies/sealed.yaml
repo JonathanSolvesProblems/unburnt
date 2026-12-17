@@ -1,0 +1,24 @@
+# Unburnt's sandbox policy: the box where a source's files are opened.
+#
+# No network_policies section at all, so every connection out of the sandbox is denied, and
+# OpenShell's policy DNS answers every hostname with a synthetic address without asking any
+# upstream resolver: a tracker cannot even make a DNS lookup reach its owner.
+# The system is read-only; the agent writes only to its workspace (/sandbox) and /tmp.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /bin
+    - /usr
+    - /lib
+    - /opt
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+    - /var/cache
+  read_write:
+    - /tmp
+    - /dev/null
+landlock:
+  compatibility: best_effort
