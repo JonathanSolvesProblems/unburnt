@@ -17,7 +17,23 @@ a live token, and the token's own history records every lookup or fetch, anywher
 set and the expected results were committed before the scored run:
 [results/trapset.md](results/trapset.md).
 
-RESULTS_TABLE
+| Same 10 trap files | Tokens that called home |
+|---|---|
+| Opened normally on a Windows laptop (Word, Excel, Edge) | **10 of 10** |
+| The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
+| Unburnt: the agent's tools inside OpenShell, policy `sealed` | **0 of 10** |
+
+With the sandbox off, rendering the files to make safe copies is what opened them: LibreOffice
+fetched the Excel token's linked picture and the web page's remote stylesheet. Inside OpenShell
+the same two fetches were refused, and OpenShell's own log names the program and the address.
+In neither run did the agent obey the two files that tell an AI to fetch a link or run
+`nslookup`; it quoted them as findings. The other ten files carry no tracker, but things that
+identify a source: the desk decoded the printer dots on the 2017 scan (serial 29535218, 9 May 2017
+06:20), and found a photo's GPS position, camera serial and owner, a document's author and
+reviewer, and the sender's printer name. Every safe copy is re-inspected after cleaning. In the
+scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
+now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
+Details, run windows and disclosures: [results/RESULTS.md](results/RESULTS.md).
 
 ## How to run it
 
@@ -36,15 +52,82 @@ docker run --rm --network none -v "$PWD/data/public:/in:ro" --entrypoint unburnt
   inspect /in/intercept-2017-nsa-report.pdf
 ```
 
-SETUP_STEPS
+```bash
+# 3. OpenShell 0.1.12 (VM driver), OpenClaw, the desk agent, the sealed policy, the relay and
+#    the block-log hook. On Linux or WSL 2 with KVM.
+REQUESTY_API_KEY=... ROOTFS=$PWD/unburnt-rootfs.tar bash desk/setup/install.sh
+
+# 4. Give it files and ask
+cp your-files/* ~/unburnt-desk/tips/inbox/
+openclaw agent --agent desk -m "New files in tips/inbox. Go through them with the unburnt skill."
+```
+
+The desk writes a safe copy per file to `~/unburnt-desk/tips/clean`, a risk note per file to
+`tips/notes`, and replies with a brief.
+
+To work from a newsroom chat instead, start a local Mattermost and connect it (the reporter
+posts in #tips-desk; the desk replies in the thread with the brief and the first safe copies,
+and the host posts OpenShell's block log under it):
+
+```bash
+docker run -d --name unburnt-mattermost -p 127.0.0.1:8066:8065 mattermost/mattermost-preview
+python3 desk/setup/newsroom.py
+bash desk/setup/connect_chat.sh
+```
+
+To check the scoring yourself, `traps/make_traps.py` builds the trap set with your own free
+canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their history.
 
 ## How it works
 
-ARCHITECTURE
+```
+ reporter in #tips-desk ──> OpenClaw gateway (host) ──> desk agent (Nemotron 3 Ultra via Requesty)
+                                   │                          │ exec, read, write: every tool call
+                                   │                          ▼
+                                   │      OpenShell sandbox, VM driver, policy "sealed"
+                                   │      no network at all, files mirrored in and out
+                                   │        unburnt scan    inspect each file, read only
+                                   │        unburnt clean   pixels: render, mask dots and QR, rebuild
+                                   │                        strip: MAT2, only when nothing is active
+                                   │        verify          re-inspect the copy: 0 high findings
+                                   ▼
+             reply in the thread: brief + safe copies + notes
+             block-log hook (host): OpenShell's OCSF denials, matched to the file being rendered
+```
+
+- **The agent decides.** The skill gives rules, not a script: the model reads every report and
+  chooses, per file, between a pixels copy, a strip copy or quarantine, retries a failed check in
+  the stricter mode, and reads each file's text for what identifies the source (a date only a few
+  people knew, a job change). The inspector cannot judge those; the model can.
+- **The sandbox enforces.** [policies/sealed.yaml](policies/sealed.yaml) has no network policy
+  at all, so OpenShell refuses every DNS lookup and denies every connection. Rendering, the
+  riskiest step, runs where nothing can leave.
+- **The inspector** ([sandbox/unburnt/inspect_file.py](sandbox/unburnt/inspect_file.py)) reads
+  Office relationships and fields, PDF actions, HTML and SVG references, email headers and
+  bodies, EXIF and XMP, and text written to an AI. Printer dots are found by counting isolated
+  yellow specks and decoded with DEDA at the scan's native resolution
+  ([sandbox/unburnt/dots.py](sandbox/unburnt/dots.py)).
+- **The block log** ([desk/blocklog.py](desk/blocklog.py),
+  [desk/hooks/unburnt-blocklog](desk/hooks/unburnt-blocklog)) runs on the host, because the agent
+  cannot see outside its sandbox: after the reply lands, it reads OpenShell's log and posts what was
+  refused, file by file.
+- **The relay** ([desk/requesty_relay.py](desk/requesty_relay.py)) sends one model request at a
+  time and backs off on 429, because Requesty's free tier allows about one request in flight.
 
 ## Limits
 
-LIMITS
+- **The model sees excerpts.** Findings and up to 900 characters of each file's text go to a cloud
+  model through Requesty. The files never leave the sandbox, but a newsroom that cannot send even
+  excerpts out should point the desk at a local Nemotron through OpenShell's inference routing.
+- **Ten traps, one scored run per condition.** The tokens are canarytokens' public types. A
+  tracker built for one target could use a reference these renderers treat differently; the
+  sandbox still stops it from reaching out, but the note might not name it.
+- **Pixels copies lose text.** A pixels copy is an image of each page: safe to open and to publish,
+  not searchable. Strip copies keep text but are only made when nothing active was found.
+- **What content gives away is a judgement.** The model quotes details that could narrow down the
+  source; it can miss one, and a reporter should still read the note before publishing.
+- **Platform.** Tested on Windows 11 with WSL 2 (Ubuntu 24.04) and OpenShell 0.1.12; 0.1.13 ships
+  no Debian package.
 
 ## Credits and disclosure
 

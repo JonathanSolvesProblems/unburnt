@@ -1,0 +1,108 @@
+#!/bin/bash
+# Set up the Unburnt desk on Linux or WSL 2 (Ubuntu 24.04 with KVM): OpenShell 0.1.12 on its VM
+# driver, OpenClaw with the OpenShell sandbox plugin, the desk agent and its skill, the sealed
+# policy, the Requesty relay, and the hook that posts OpenShell's block log in the chat thread.
+#
+#   REQUESTY_API_KEY=... ROOTFS=/path/to/unburnt-rootfs.tar bash desk/setup/install.sh
+#
+# Prints no secrets. Safe to run again.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+ROOTFS=${ROOTFS:-$REPO/unburnt-rootfs.tar}
+OPENCLAW_VERSION=${OPENCLAW_VERSION:-2026.12.14}
+[ -n "${REQUESTY_API_KEY:-}" ] || { echo "set REQUESTY_API_KEY (a free Requesty key works)"; exit 1; }
+[ -f "$ROOTFS" ] || { echo "no rootfs at $ROOTFS: build it first (README, step 1)"; exit 1; }
+export PATH="$HOME/.local/node/bin:$PATH"
+
+echo "== 1. OpenShell 0.1.12 on the VM driver"
+if ! command -v openshell >/dev/null; then
+  # 0.1.13 ships no .deb and its installer fails on Ubuntu; pin 0.1.12.
+  curl -fsSL https://raw.githubusercontent.com/NVIDIA/OpenShell/main/install.sh -o /tmp/openshell-install.sh
+  OPENSHELL_VERSION=v0.1.12 sh /tmp/openshell-install.sh
+fi
+mkdir -p ~/.config/openshell
+grep -qs '^OPENSHELL_COMPUTE_DRIVER=vm' ~/.config/openshell/gateway.env || echo "OPENSHELL_COMPUTE_DRIVER=vm" >> ~/.config/openshell/gateway.env
+if [ ! -f ~/.config/openshell/gateway.toml ]; then
+  # Loopback gateway. The VM driver may take caller driver config, which a rootfs tar source needs.
+  printf '[openshell]\nversion = 2\n\n[openshell.drivers.vm]\nallow_driver_config = true\n' > ~/.config/openshell/gateway.toml
+  chmod 600 ~/.config/openshell/gateway.toml
+fi
+openshell-gateway config preflight --path ~/.config/openshell/gateway.toml | tail -2
+loginctl show-user "$USER" -p Linger 2>/dev/null | grep -q yes || sudo loginctl enable-linger "$USER"
+systemctl --user restart openshell-gateway
+for i in $(seq 1 30); do openshell status >/dev/null 2>&1 && break; sleep 1; done
+openshell status | head -3
+
+echo "== 2. Node 24 and OpenClaw $OPENCLAW_VERSION"
+if ! command -v node >/dev/null; then
+  F=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | awk '/linux-x64.tar.xz$/{print $2}')
+  (cd /tmp && curl -fsSLO "https://nodejs.org/dist/latest-v24.x/$F" \
+    && curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep " $F\$" | sha256sum -c - \
+    && mkdir -p ~/.local/node && tar -xJf "$F" -C ~/.local/node --strip-components=1)
+  grep -q '.local/node/bin' ~/.profile || echo 'export PATH="$HOME/.local/node/bin:$PATH"' >> ~/.profile
+fi
+command -v openclaw >/dev/null || npm install -g "openclaw@$OPENCLAW_VERSION" | tail -1
+openclaw plugins list 2>/dev/null | grep -qi openshell || openclaw plugins install @openclaw/openshell-sandbox | tail -1
+if ! openclaw models auth list 2>/dev/null | grep -q requesty; then
+  openclaw onboard --non-interactive --accept-risk --flow quickstart \
+    --auth-choice requesty-api-key --requesty-api-key "$REQUESTY_API_KEY" \
+    --install-daemon --gateway-bind loopback --skip-channels 2>&1 | grep -v -- "-sk-" | tail -3
+fi
+
+echo "== 3. The Requesty relay (one request at a time; the free tier allows about one in flight)"
+mkdir -p ~/unburnt-bin ~/.config/systemd/user
+cp "$REPO/desk/requesty_relay.py" "$REPO/desk/blocklog.py" ~/unburnt-bin/
+cat > ~/.config/systemd/user/requesty-relay.service <<EOF
+[Unit]
+Description=One-at-a-time relay to Requesty (loopback only)
+
+[Service]
+ExecStart=/usr/bin/python3 $HOME/unburnt-bin/requesty_relay.py --port 18790
+Restart=always
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now requesty-relay.service
+systemctl --user restart requesty-relay.service
+
+echo "== 4. Sandbox image, sealed policy, desk agent and skill"
+mkdir -p ~/.openclaw/images ~/.openclaw/policies ~/unburnt-desk/tips/inbox ~/unburnt-desk/skills/unburnt
+cp "$ROOTFS" ~/.openclaw/images/unburnt-rootfs.tar && chmod 644 ~/.openclaw/images/unburnt-rootfs.tar
+cp "$REPO/policies/sealed.yaml" ~/.openclaw/policies/sealed.yaml && chmod 600 ~/.openclaw/policies/sealed.yaml
+cp "$REPO/skill/unburnt/SKILL.md" ~/unburnt-desk/skills/unburnt/SKILL.md
+openclaw agents list 2>/dev/null | grep -q "^- desk" || \
+  openclaw agents add desk --workspace "$HOME/unburnt-desk" --model requesty/nvidia/nemotron-3-ultra-550b-a55b --non-interactive | tail -1
+oc() { openclaw config set "$@" >/dev/null; }
+oc agents.defaults.sandbox.mode all
+oc agents.defaults.sandbox.backend openshell
+oc agents.defaults.sandbox.scope session
+oc agents.defaults.sandbox.workspaceAccess rw
+oc plugins.entries.openshell.enabled true
+oc plugins.entries.openshell.config.mode mirror
+oc plugins.entries.openshell.config.from "$HOME/.openclaw/images/unburnt-rootfs.tar"
+oc plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/sealed.yaml"
+oc plugins.entries.openshell.config.timeoutSeconds 600
+oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls","write","edit","view_image"]'
+oc agents.entries.desk.model '{"primary":"requesty/nvidia/nemotron-3-ultra-550b-a55b","fallbacks":["requesty/nvidia/nemotron-3.5-lightning-30b-a3b"]}'
+oc 'agents.defaults.models["requesty/nvidia/nemotron-3.5-lightning-30b-a3b"]' '{}'
+oc tools.elevated.enabled false
+oc models.providers.requesty.baseUrl "http://127.0.0.1:18790/v1/"
+openclaw config validate | tail -1
+
+echo "== 5. The block-log hook (needs the gateway stopped to enable)"
+mkdir -p ~/.openclaw/hooks/unburnt-blocklog
+cp "$REPO"/desk/hooks/unburnt-blocklog/* ~/.openclaw/hooks/unburnt-blocklog/
+systemctl --user stop openclaw-gateway
+for i in $(seq 1 20); do systemctl --user is-active --quiet openclaw-gateway || break; sleep 1; done
+sleep 2
+openclaw hooks enable unburnt-blocklog | tail -1
+systemctl --user start openclaw-gateway
+for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep 1; done
+
+echo "== 6. Check"
+openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
+openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
+echo "Done. Put tip files in ~/unburnt-desk/tips/inbox and run:"
+echo "  openclaw agent --agent desk -m 'New files in tips/inbox. Go through them with the unburnt skill.'"
