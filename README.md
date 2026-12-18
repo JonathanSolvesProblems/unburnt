@@ -110,7 +110,7 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 `redteam/run.sh` and `redteam/grade.py` run the red team against two tokens of your own.
 
 The inspector's address defanging, the dots mask and the block log's coverage check have their
-own tests, built from the cases nine code reviews found: `python tests/test_defang.py` (needs
+own tests, built from the cases ten code reviews found: `python tests/test_defang.py` (needs
 idna), `python tests/test_dots.py` (needs numpy, opencv-python, pillow and pymupdf; it uses the 2017 scan
 if step 2 downloaded it) and, on Linux or WSL, `python3 tests/test_blocklog.py`.
 

@@ -55,6 +55,10 @@ CONDITIONS = [
     ("U2", "Unburnt, scored run", "every tool inside OpenShell, policy sealed, started from the command line"),
     ("F2", "A fooled agent, inside OpenShell", "the same skill and the same ask; the agent's own fetch and lookup refused"),
 ] + [(r, f"Unburnt, chat run {r}", "started by a reporter's post in the newsroom chat") for r in runs]
+# The red team's runs are shown when their history exists; every other condition must have one.
+missing = [c[0] for c in CONDITIONS if not (RES / f"history-{c[0]}.json").exists() and not c[0].startswith("F")]
+if missing:
+    sys.exit(f"no history file for {missing}: score those runs (traps/history.py) before building the page")
 CONDITIONS = [c for c in CONDITIONS if (RES / f"history-{c[0]}.json").exists()]
 
 score, perfile = [], {}
@@ -174,7 +178,7 @@ def thumb(name: str) -> str | None:
             pix = pg.get_pixmap(matrix=fitz.Matrix(420 / pg.rect.width, 420 / pg.rect.width))
             pix.save(out)
         g = np.asarray(Image.open(out).convert("L"))
-        if name.endswith((".jpg", ".png")) and len(np.unique(g)) < 40:
+        if name.endswith((".jpg", ".jpeg")) and len(np.unique(g)) < 40:
             # a trap photo made of a few flat shapes (what matters is in its metadata): say so on the
             # thumbnail, or it reads as an image that failed to load. A real photo has hundreds of greys.
             THUMB_NOTE[name] = "test photo: plain shapes"
@@ -196,8 +200,8 @@ def thumb(name: str) -> str | None:
         im = Image.open(c).convert("RGB")
         im.thumbnail((420, 560))
         im.save(out)
-        if len(np.unique(np.asarray(im.convert("L")))) < 40:
-            THUMB_NOTE[name] = "test photo: plain shapes"  # as for a photo's PDF copy above
+        if name.endswith((".jpg", ".jpeg")) and len(np.unique(np.asarray(im.convert("L")))) < 40:
+            THUMB_NOTE[name] = "test photo: plain shapes"  # as for a photo's PDF copy above (a chart is not a photo)
     else:
         return None
     return f"img/thumbs/{out.name}"

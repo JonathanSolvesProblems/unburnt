@@ -76,7 +76,10 @@ def log_lines() -> dict[str, list[str]]:
                 if not ln.startswith("#"):
                     per[f.stem][ln] = None
     for sb in sandboxes():
-        out = subprocess.run(["openshell", "logs", sb, "-n", "2000"], capture_output=True, text=True, timeout=120).stdout
+        # sandbox lines only, as the keeper reads them: a gateway line about this sandbox would
+        # count as the sandbox logging, and covered() and the "no record" test would trust it
+        out = subprocess.run(["openshell", "logs", sb, "-n", "2000", "--source", "sandbox"],
+                             capture_output=True, text=True, timeout=120).stdout
         lines = [ln.strip() for ln in out.splitlines()]
         SEGMENTS.setdefault(sb, []).extend(segments(lines))
         for ln in lines:
@@ -219,9 +222,12 @@ def table(since: float) -> tuple[str, int, list[str]]:
     partial = first is not None and not covered(first, last_end)
     # No line at all from any sandbox while the files were opened: OpenShell never saw them. The
     # desk's sandbox was off (the files were opened on the host), or every log line was lost. A
-    # render inside a sandbox always logs (each process it starts is a line), so this is not a
-    # quiet run, and saying "opened inside the sandbox" here would be a false all-clear.
-    unseen = first is not None and not any(s0 <= last_end and s1 >= first for segs in SEGMENTS.values() for s0, s1 in segs)
+    # run inside a sandbox always logs (every command the agent runs there starts with an SSH
+    # relay line), so this is not a quiet run, and saying "opened inside the sandbox" here would be
+    # a false all-clear. The span is the renders' own, not clamped like last_end above: a log that
+    # covers only the later renders still saw the run.
+    span_end = max(min(w[1], time.time()) for w in wins) if wins else 0
+    unseen = first is not None and not any(s0 <= span_end and s1 >= first for segs in SEGMENTS.values() for s0, s1 in segs)
     files = f"{rendered} file{'s' if rendered != 1 else ''}"
     if not rows and unseen:
         were = "were" if rendered != 1 else "was"

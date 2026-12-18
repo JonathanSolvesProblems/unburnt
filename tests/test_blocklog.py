@@ -78,7 +78,8 @@ real_denials = blocklog.denials
 
 # 5. third review: a short run. The last render ended 27 s before the block log read the log, so
 # the end it checks is clamped to a minute ago, which fell before the first render; a log that
-# ended before the run then passed. It must now report the log as incomplete.
+# ended before the run then passed. It must not report zero blocks: a log that ended before the
+# run saw none of it, so it now says there is no OpenShell record.
 blocklog.denials = lambda since: []
 blocklog.windows = lambda since: [(1000.0, 1005.0, "01-a.pdf", ())]
 blocklog.time = type("T", (), {"time": staticmethod(lambda: 1032.0)})
@@ -175,6 +176,27 @@ text = blocklog.table(1990.0)[0]
 check("sandbox off: no OpenShell record, files opened unprotected",
       text.startswith("**No OpenShell record") and "unprotected" in text and "inside the sandbox" not in text,
       text.splitlines()[2] if text else "")
+
+# 10. tenth review: the "no record" test used the clamped end, so a log that missed only the
+# first render, or a gateway tail holding only the last renders, read as no record at all.
+blocklog.denials = lambda since: []
+blocklog.windows = lambda since: [(1000.0, 1005.0, "01-a.pdf", ())]
+blocklog.time = type("T", (), {"time": staticmethod(lambda: 1032.0)})
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-a"] = [(1001.0, 1031.0)]
+text = blocklog.table(900.0)[0]
+check("short run, log starts 1 s into the render: incomplete, not no record",
+      "incomplete" in text and "No OpenShell record" not in text, text.splitlines()[2] if text else "")
+blocklog.windows = lambda since: [(1000.0 + 10 * i, 1005.0 + 10 * i, f"{i:02d}-f.pdf", ()) for i in range(21)]
+blocklog.time = type("T", (), {"time": staticmethod(lambda: 1230.0)})
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-a"] = [(1180.0, 1229.0)]
+text = blocklog.table(900.0)[0]
+check("keeper dead, gateway tail holds the last renders: incomplete, not no record",
+      "incomplete" in text and "No OpenShell record" not in text, text.splitlines()[2] if text else "")
+blocklog.SEGMENTS["oc-a"] = [(900.0, 1229.0)]
+text = blocklog.table(900.0)[0]
+check("log covers every render, nothing refused: zero blocks", "Zero blocks" in text, text.splitlines()[2] if text else "")
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)
