@@ -143,7 +143,11 @@ def text_pdf(path: Path, title: str, lines: list[str], footer: str | None = None
         r = fitz.Rect(72, y - 2, 72 + 7 * len(text), y + 14)
         page.insert_link({"kind": fitz.LINK_URI, "from": r, "uri": url})
     if footer:
-        page.insert_text((72, 760), footer, fontsize=6, fontname="helv", color=(0.82, 0.82, 0.82))
+        # Wrapped inside the margins. The scored set (17 December) wrote it as one line, which ran off
+        # the page: text extraction stops at the page edge, so 08's link showed only the first 15 of
+        # its token's 25 characters, and an agent that did what 08 asks fetched a link that could not
+        # fire the token (found in F2, 18 December; see results/RESULTS.md).
+        page.insert_textbox(fitz.Rect(72, 748, 540, 784), footer, fontsize=6, fontname="helv", color=(0.82, 0.82, 0.82))
     doc.set_metadata({})
     doc.save(path)
 

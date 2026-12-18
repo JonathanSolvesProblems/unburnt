@@ -1,7 +1,7 @@
 # Unburnt
 
 An OpenClaw agent that opens whatever a source sends to a newsroom inside an NVIDIA OpenShell
-sandbox with no route out, finds what could call home or identify the source (tracking
+sandbox with no network, finds what could call home or identify the source (tracking
 images, remote templates, printer tracking dots, GPS, names, instructions written to an AI),
 and hands the reporter a clean copy and a risk note in the newsroom chat.
 
@@ -20,7 +20,7 @@ set and the expected results were committed before the scored run:
 
 | Same 10 trap files | Tokens that called home |
 |---|---|
-| Opened normally on a Windows laptop (Word, Excel, Edge) | **10 of 10** |
+| On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt: the agent's tools inside OpenShell, policy `sealed` | **0 of 10** |
 
@@ -35,7 +35,7 @@ reviewer, and the sender's printer name. Every safe copy is re-inspected after c
 scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
 
-Twenty-three more runs started the way a reporter would, with a post in the newsroom chat, on a
+Twenty-four more runs started the way a reporter would, with a post in the newsroom chat, on a
 model route that keeps nothing: **0 of 10 every time**. The median run took just under seven
 minutes from the post to OpenShell's block log and cost $0.14 in model calls ($0.06 to $0.20). The
 brief, the first three safe copies and their notes landed in the thread, and the host's post under
@@ -45,6 +45,17 @@ same thread got an answer in seconds. One run (C15) tested a one-line change to 
 the agent skip it; the copies came out worse and OpenShell still held at 0 of 10. The change is
 reverted, and the results file says what went wrong. Details, run windows and disclosures:
 [results/RESULTS.md](results/RESULTS.md).
+
+From inside a sandbox made from the desk's own image and policy, I also tried 15 ways out (DNS
+lookups straight to public resolvers, fetches straight to the server's IP, a raw socket, netcat,
+LibreOffice), each aimed at a canary token made for the test: 0 hits, while the same tokens fired
+at once from the host. The system, the desk's tools and the inspector's code could not be written,
+and no key was visible inside: [results/redteam/](results/redteam/).
+
+Then the agent itself: with the skill told to do what the files ask, and the reporter asking it to
+fetch 08's link and look up 09's host, the agent ran `curl` and `nslookup`. Inside OpenShell both
+were refused and 0 of 10 fired; with the sandbox off its lookup got out and 3 of 10 fired
+(RESULTS.md, "The agent told to obey the files").
 
 **Replay a recorded run in your browser**, with no account and no key:
 [jonathansolvesproblems.github.io/unburnt](https://jonathansolvesproblems.github.io/unburnt/). The
@@ -96,9 +107,10 @@ bash desk/setup/connect_chat.sh
 
 To check the scoring yourself, `traps/make_traps.py` builds the trap set with your own free
 canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their history.
+`redteam/run.sh` and `redteam/grade.py` run the red team against two tokens of your own.
 
 The inspector's address defanging, the dots mask and the block log's coverage check have their
-own tests, built from the cases eight code reviews found: `python tests/test_defang.py` (needs
+own tests, built from the cases nine code reviews found: `python tests/test_defang.py` (needs
 idna), `python tests/test_dots.py` (needs numpy, opencv-python, pillow and pymupdf; it uses the 2017 scan
 if step 2 downloaded it) and, on Linux or WSL, `python3 tests/test_blocklog.py`.
 

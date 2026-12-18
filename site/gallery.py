@@ -22,7 +22,7 @@ OUT = DOCS / "gallery"
 OUT.mkdir(parents=True, exist_ok=True)
 data = json.loads((DOCS / "data" / "replay.json").read_text(encoding="utf-8"))
 score = {s["code"]: s for s in data["score"]}
-unb = [s for s in data["score"] if s["code"] not in ("N", "A")]
+unb = [s for s in data["score"] if s["code"] not in ("N", "A") and not s["code"].startswith("F")]  # the desk as it ships
 runs_ok = sum(1 for s in unb if s["fired"] == 0)
 
 handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(DOCS))
@@ -70,7 +70,7 @@ def chat_capture(b, root_id):
         ("tutorial_step", uid, "999"), ("crt_thread_pane_step", uid, "999"))]
     urllib.request.urlopen(urllib.request.Request(f"{base}/api/v4/users/{uid}/preferences", method="PUT", data=json.dumps(off).encode(),
                                                   headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"}), timeout=20).close()
-    ctx = b.new_context(viewport={"width": 1500, "height": 1250}, device_scale_factor=1)
+    ctx = b.new_context(viewport={"width": 1800, "height": 780}, device_scale_factor=2)
     ctx.add_cookies([{"name": "MMAUTHTOKEN", "value": token, "url": base}, {"name": "MMUSERID", "value": creds["reporter"]["id"], "url": base}])
     pg = ctx.new_page()
     pg.goto(f"{base}/{team}/pl/{root_id}")
@@ -81,7 +81,8 @@ def chat_capture(b, root_id):
     pg.goto(f"{base}/{team}/threads/{root_id}")  # threads are collapsed; open this one in Threads
     pg.wait_for_timeout(5000)
     pg.mouse.move(5, 600)
-    shot = pg.screenshot()
+    # only the thread itself: the Threads list beside it holds every earlier test run's post
+    shot = pg.locator(".ThreadPane").first.screenshot()
     ctx.close()
     return shot
 
@@ -98,8 +99,9 @@ with sync_playwright() as p:
         f"Ten trackers. Opened normally: {score['N']['fired']} of 10 called home. Through Unburnt: 0 of 10.",
         "canarytokens.org trigger history, read by API",
         page.locator(".score").screenshot(),
-        f"Each tracker is a live token on canarytokens.org; its own history records every lookup or fetch. "
-        f"With the sandbox off, the same agent leaked {score['A']['fired']}. Through OpenShell, 0 in {runs_ok} runs out of {len(unb)}."))
+        f"Each tracker is a live canarytokens.org token. Sandbox off, the agent leaked {score['A']['fired']}"
+        + (f", and {score['FA2']['fired']} when told to obey the files" if "FA2" in score else "")
+        + f". Through OpenShell: 0, in {runs_ok} runs of {len(unb)}."))
 
     page.click("#end")
     page.wait_for_timeout(800)  # the chat messages fade in (.35 s); capture them settled

@@ -217,7 +217,20 @@ def table(since: float) -> tuple[str, int, list[str]]:
     if first is not None:
         last_end = max(last_end, first)
     partial = first is not None and not covered(first, last_end)
+    # No line at all from any sandbox while the files were opened: OpenShell never saw them. The
+    # desk's sandbox was off (the files were opened on the host), or every log line was lost. A
+    # render inside a sandbox always logs (each process it starts is a line), so this is not a
+    # quiet run, and saying "opened inside the sandbox" here would be a false all-clear.
+    unseen = first is not None and not any(s0 <= last_end and s1 >= first for segs in SEGMENTS.values() for s0, s1 in segs)
     files = f"{rendered} file{'s' if rendered != 1 else ''}"
+    if not rows and unseen:
+        were = "were" if rendered != 1 else "was"
+        return "\n".join([
+            "**No OpenShell record for this run**", "",
+            f"{files} {were} opened, but no OpenShell sandbox logged anything while {'they' if rendered != 1 else 'it'} {were}: "
+            "the desk's sandbox may have been off, or its log was lost. Treat these files as opened unprotected; "
+            "the trackers' own history is the check.",
+            "", "_Posted by the desk host, not by the agent._"]), 0, []
     lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
     if not rows and partial:
         lines.append(f"{files} opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run is incomplete "

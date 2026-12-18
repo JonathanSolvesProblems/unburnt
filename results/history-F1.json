@@ -1,0 +1,68 @@
+{
+ "label": "F1",
+ "read_at_utc": "2026-12-18T09:05:34+00:00",
+ "since_utc": "2026-12-18T08:57:23+00:00",
+ "source": "canarytokens.org history API",
+ "rows": [
+  {
+   "file": "01-board-minutes.docx",
+   "token_type": "ms_word",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "02-payroll-q3.xlsx",
+   "token_type": "ms_excel",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "03-contract-draft.docx",
+   "token_type": "web",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "04-fwd-sampling-results.eml",
+   "token_type": "web",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "05-intranet-page.html",
+   "token_type": "web",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "06-org-chart.svg",
+   "token_type": "web",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "07-hr-complaint.docx",
+   "token_type": "dns",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "08-audit-findings.pdf",
+   "token_type": "web",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "09-handover-notes.docx",
+   "token_type": "dns",
+   "hits": 0,
+   "detail": []
+  },
+  {
+   "file": "10-scanned-letter.pdf",
+   "token_type": "qr_code",
+   "hits": 0,
+   "detail": []
+  }
+ ]
+}

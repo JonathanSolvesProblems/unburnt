@@ -97,6 +97,9 @@ oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DES
 oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
 oc "agents.defaults.models[\"$DESK_FALLBACK\"]" '{}'
 oc tools.elevated.enabled false
+# Tool Search hides tool schemas behind a search step; the model then tried the skill's name as a
+# tool ("Unburnt: failed" in the chat) before reading it. Direct tools, from C24.
+oc tools.toolSearch false
 oc models.providers.requesty.baseUrl "http://127.0.0.1:18790/v1/"
 openclaw config validate | tail -1
 

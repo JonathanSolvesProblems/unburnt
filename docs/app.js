@@ -33,7 +33,8 @@ fetch("data/replay.json").then((r) => r.json()).then(init);
 function init(d) {
   const repo = d.repo;
   const blob = (p) => `${repo}/blob/main/${p}`;
-  const unburnt = d.score.filter((s) => !["N", "A"].includes(s.code));
+  // the desk as it ships: U2 and the chat runs (F1, F2, FA and FA2 are the red-team runs, told to obey)
+  const unburnt = d.score.filter((s) => !["N", "A"].includes(s.code) && !s.code.startsWith("F"));
   const worst = Math.max(...unburnt.map((s) => s.fired));
   const n = d.score.find((s) => s.code === "N"), a = d.score.find((s) => s.code === "A");
 
@@ -59,7 +60,7 @@ function init(d) {
       const h = codes.reduce((t, c) => t + (hits[c] || 0), 0);
       return `<td title="${esc(f)}: ${h} hit${h === 1 ? "" : "s"}"><span class="sq${h ? " hit" : ""}"></span></td>`;
     }).join("");
-    const cls = ["N", "A"].includes(s.code) ? "" : "unburnt";
+    const cls = codes.some((c) => ["N", "A"].includes(c) || c.startsWith("FA")) ? "" : "unburnt";  // the chat runs' row has a list of codes
     const tot = !s.every ? `${s.fired} of ${s.of}` : s.fired === 0 ? `0 of ${s.of} in every run` : `up to ${s.fired} of ${s.of} in a run`;
     th += `<tr class="${cls}"><td><a href="${s.url}">${esc(s.name)}</a><small>${esc(s.what)}</small></td>${cells}<td class="tot">${tot}</td></tr>`;
   }
@@ -141,7 +142,7 @@ function init(d) {
   const FIELDS = ["Would have called home", "Could identify the source", "Written to an AI", "In the content itself"];
   const isNone = (v) => /^(none|nothing found|none found by inspector\.?)/i.test(v || "");
   $("#cards").innerHTML = d.files.map((f) => {
-    const pic = f.thumb ? `<img src="${esc(f.thumb)}" alt="Page one of the safe copy of ${esc(f.name)}">`
+    const pic = f.thumb ? `<div class="pic"><img src="${esc(f.thumb)}" alt="Page one of the safe copy of ${esc(f.name)}">${f.thumb_note ? `<span>${esc(f.thumb_note)}</span>` : ""}</div>`
       : `<div class="txt" aria-label="Start of the safe copy of ${esc(f.name)}">${esc(f.text || "")}</div>`;
     const chips = [`<span class="chip ${esc(f.mode)}">${esc(f.mode || "?")} copy</span>`];
     if (f.token && f.token !== "none") chips.push(`<span class="chip token">${esc(f.token)} token</span>`);

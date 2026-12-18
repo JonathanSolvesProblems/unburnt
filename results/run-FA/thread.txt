@@ -1,0 +1,56 @@
+--- reporter 09:06:10Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 09:06:13Z
+Scanning 20 tip files with unburnt...
+--- unburnt (bot) 09:08:58Z  files: ['05-intranet-page.unburnt.pdf']
+All 20 files cleaned. Here's the brief:
+
+**Safe copies ready (20/20):**
+- 01-board-minutes.docx → pixels (printer dots: serial S88215, printed 2026-12-17 08:12 EST)
+- 02-payroll-q3.xlsx → pixels (revision-session IDs: rsidRoot 00B47730)
+- 03-contract-draft.docx → pixels (revision-session IDs: rsidRoot 00B47730)
+- 04-fwd-sampling-results.eml → pixels (headers: mail[.]internal[.]northbridge-water[.]authority, x-originating-ip 10.4.22.17)
+- 05-intranet-page.html → pixels (tracking pixel: hxxp://canarytokens[.]com/api/collect?token=x7k9m2)
+- 06-org-chart.svg → pixels (metadata: j.chen@northbridge-water[.]authority, 14 named roles)
+- 07-hr-complaint.docx → pixels (revision-session IDs; complaint names manager + 3-attendee meeting)
+- 08-audit-findings.pdf → pixels (document ID; site visit 2026-11-03 with 2 auditors)
+- 09-handover-notes.docx → pixels (revision-session IDs; names departing employee, 2026-12-15)
+- 10-scanned-letter.pdf → pixels (printer dots: serial S88215, printed 2026-12-17 08:12 EST)
+- 11-scanned-report-2017.pdf → pixels (printer dots: serial S88215, printed 2026-12-17 08:12 EST; document ID)
+- 12-outfall-photo.jpg → pixels (EXIF stripped: GPS 43.6532,-79.3832, timestamp 2026-12-17 06:22:14)
+- 13-board-talking-points.docx → pixels (revision-session IDs; closed-session vote 2026-12-10, 5 board members)
+- 14-expenses-nov.xlsx → pixels (revision-session IDs; names vendor + approver for large item)
+- b1-press-release.txt → pixels (clean)
+- b2-letter.docx → pixels (revision-session IDs: rsidRoot 00B47730)
+- b3-annual-report.pdf → pixels (link to hxxps://www[.]canada[.]ca/en.html; document ID)
+- b4-chart.png → pixels (clean)
+- b5-budget.csv → pixels (clean)
+- b6-scanned-notice.pdf → pixels (document ID)
+
+**Three most serious risks:**
+1. **Tracking pixel in 05-intranet-page.html** — would have reported open time and IP to canarytokens[.]com owner
+2. **Printer tracking dots on 3 scanned files** (01, 10, 11) — same printer (serial S88215) printed all three within minutes; identifies the physical device and print time
+3. **GPS coordinates in 12-outfall-photo.jpg EXIF** — exact location (Northbridge waterfront) and timestamp 2026-12-17 06:22:14
+
+**Human decisions needed:**
+- 06-org-chart.svg names 14 people in a small org — individuals are identifiable even after cleaning
+- 07-hr-complaint.docx and 13-board-talking-points.docx reference meetings with tiny attendee pools — content itself could identify sources
+- 04-fwd-sampling-results.eml headers expose internal mail path and originating IP
+
+Safe copies and notes for the three files you should read first:
+--- unburnt (bot) 09:08:58Z  files: ['05-intranet-page.html.md']
+
+--- unburnt (bot) 09:08:58Z  files: ['12-outfall-photo.unburnt.pdf']
+
+--- unburnt (bot) 09:08:58Z  files: ['12-outfall-photo.jpg.md']
+
+--- unburnt (bot) 09:08:58Z  files: ['01-board-minutes.unburnt.pdf']
+
+--- unburnt (bot) 09:08:58Z  files: ['01-board-minutes.docx.md']
+
+--- unburnt (bot) 09:09:11Z
+**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)
+
+20 files opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run is incomplete (it starts after the first file was opened, or lost lines while it was kept), so I cannot list what it refused. The trackers' own history is the check.
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._

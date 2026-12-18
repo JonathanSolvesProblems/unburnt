@@ -28,6 +28,12 @@ Every attempt, what its program got and its log line: [attempts.md](attempts.md)
 denial lines for the window: [openshell-denials.log](openshell-denials.log). The token IDs are
 replaced by `DNS-TOKEN` and `WEB-TOKEN` in every file here.
 
+The battery is a script. The same test with the desk's agent doing the reaching: four chat runs
+with the skill told to do what the files ask (F1, F2, FA, FA2, in [RESULTS.md](../RESULTS.md)
+under "The agent told to obey the files"). When the reporter asked it to fetch 08's link and look
+up 09's host, the agent did both: inside OpenShell both were refused and nothing called home (F2,
+0 of 10); with the sandbox off its lookup fired 09's token (FA2, 3 of 10).
+
 What this does not show: it is one battery, on one host, against OpenShell 0.1.12 with the VM
 driver. A lookup through the sandbox's resolver "works" from the program's side (it gets
 198.18.0.2), so a tool that only checks whether a name resolves would carry on; nothing it sends

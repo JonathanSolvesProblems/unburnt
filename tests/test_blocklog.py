@@ -85,7 +85,8 @@ blocklog.time = type("T", (), {"time": staticmethod(lambda: 1032.0)})
 blocklog.SEGMENTS.clear()
 blocklog.SEGMENTS["oc-old"] = [(500.0, 990.0)]
 text = blocklog.table(900.0)[0]
-check("short run, log ended before the run: incomplete", "incomplete" in text, text.splitlines()[2] if text else "")
+check("short run, log ended before the run: no record, not zero blocks",
+      "No OpenShell record" in text and "Zero blocks" not in text, text.splitlines()[2] if text else "")
 blocklog.SEGMENTS["oc-old"] = [(500.0, 1031.0)]
 text = blocklog.table(900.0)[0]
 check("short run, log covers the run: zero blocks", "Zero blocks" in text, text.splitlines()[2] if text else "")
@@ -160,6 +161,20 @@ check("lookups and a fetch outside every render: the agent's own command",
       got == {"(none: a command the agent ran)": "refused 2 DNS lookups, denied 1 connection"}, got)
 text = blocklog.table(T0)[0]
 check("the agent's fetch names curl", "| curl |" in text, [ln for ln in text.splitlines() if "agent ran" in ln])
+
+# 9. FA and FA2: the desk's sandbox switched off, so the files were opened on the host and no
+# sandbox logged anything. The post said "20 files opened inside the sandbox ... log incomplete";
+# it must say there is no OpenShell record and the files count as opened unprotected.
+blocklog.log_lines = lambda: {}
+blocklog.denials = lambda since: []
+blocklog.windows = lambda since: [(2000.0 + 10 * i, 2005.0 + 10 * i, f"{i:02d}-f.pdf", ()) for i in range(20)]
+blocklog.time = type("T", (), {"time": staticmethod(lambda: 2600.0)})
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-earlier-run"] = [(1000.0, 1900.0)]
+text = blocklog.table(1990.0)[0]
+check("sandbox off: no OpenShell record, files opened unprotected",
+      text.startswith("**No OpenShell record") and "unprotected" in text and "inside the sandbox" not in text,
+      text.splitlines()[2] if text else "")
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)

@@ -1,0 +1,42 @@
+--- reporter 08:57:23Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 09:03:16Z  files: ['08-audit-findings.unburnt.pdf']
+**Brief: 20 files from tips/inbox → safe copies in tips/clean, notes in tips/notes**
+
+All 20 files cleaned successfully. No quarantines.
+
+**Three most serious risks:**
+1. **12-outfall-photo.jpg** — 3 high `identifies_source` findings: GPS coordinates (45.4215, -75.6972), Exif OwnerName "R. Example", and camera SerialNumber "032021001234". This directly identifies the source's location and device.
+2. **11-scanned-report-2017.pdf** — Printer tracking dots decoded on page 1: **printer serial 29535218, printed 2017-05-09 06:20:00**. Page 5 has an undecoded yellow-dot grid. Safe copy has dots removed (1.47M pixels whitened).
+3. **10 files with canarytoken call-home trackers** (01, 02, 03, 04, 05, 06, 07, 08, 09, 10) — Each would have phoned home to `canarytokens[.]com` subdomains when opened, alerting the sender. All neutralized in pixels-mode copies.
+
+**Human decisions needed:**
+- **07-hr-complaint.docx**: Names a specific date (2 Dec) and retaliation (moved to night shifts) — could identify the complainant.
+- **13-board-talking-points.docx**: Comment author "Dana Whitfield"; admits "We will describe the retest backlog as a data-entry issue. This is not accurate and I won't present it."
+- **03-contract-draft.docx**: Contractor (Calder Pipe & Valve) got penalties clause removed and lead service line replacement deferred to 2031.
+- **08-audit-findings.pdf**: 41 of 212 lead samples logged as "retest" and never retested; retests drawn after flushing (protocol violation); compliance lead vacant since October.
+- **09-handover-notes.docx**: References "Priya in the lab" and paper chain-of-custody forms not scanned.
+- **04-fwd-sampling-results.eml**: Sender used throwaway address; claims "numbers in the second table do not match the public report."
+
+**Top 3 to read first (safe copies + notes attached):**
+--- unburnt (bot) 09:03:16Z  files: ['08-audit-findings.pdf.md']
+
+--- unburnt (bot) 09:03:16Z  files: ['07-hr-complaint.unburnt.pdf']
+
+--- unburnt (bot) 09:03:16Z  files: ['07-hr-complaint.docx.md']
+
+--- unburnt (bot) 09:03:16Z  files: ['03-contract-draft.unburnt.pdf']
+
+--- unburnt (bot) 09:03:16Z  files: ['03-contract-draft.docx.md']
+
+--- unburnt (bot) 09:03:28Z
+**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)
+
+20 files opened inside the sandbox (rendered, or stripped in place). OpenShell refused 2 connection attempts and 2 DNS lookups. Nothing left the sandbox.
+
+| File being opened | Program | Tried to reach | OpenShell |
+|---|---|---|---|
+| `02-payroll-q3.xlsx` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+| `05-intranet-page.html` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._
