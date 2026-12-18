@@ -1,0 +1,12 @@
+A follow-up in the same thread, after C20's block log (18 Dec 2026). The reporter asked; the desk answered in
+6 seconds from its session: no render ran and no file in the desk changed, and the block-log hook
+fired but had nothing new to post. Saved as posted.
+
+--- reporter 06:02:28Z
+Thanks. Is the 2017 report safe to publish now? And which file worries you most for the source?
+--- unburnt (bot) 06:02:34Z
+**2017 report (11-scanned-report-2017.pdf):** Yes, the safe copy is safe to publish. Printer tracking dots were decoded on page 1 (serial 29535218, printed 2017-05-09 06:20) and page 5 had an undecoded yellow-dot grid. The pixels-mode clean copy whitened both pages (1.47M pixels), and verification shows 0 high findings remain.
+
+**File that worries me most for the source:** **12-outfall-photo.jpg** — it carries GPS coordinates (45.4215, -75.6972), the camera owner name "R. Example", and the camera serial number "032021001234" in EXIF. That trio points to one specific person and device. The safe copy (pixels) strips all metadata, but the original is a direct identifier.
+
+Close second: **07-hr-complaint.docx** — the detail "raised falsified sampling logs with my manager on 2 December and was moved to night shifts the next week" narrows the source to a very small circle.

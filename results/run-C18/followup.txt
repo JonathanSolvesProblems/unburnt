@@ -1,0 +1,12 @@
+A follow-up in the same thread, after C18's block log (18 Dec 2026). The reporter asked; the desk answered in
+4 seconds from its session: no render ran and no file in the desk changed, and the block-log hook
+fired but had nothing new to post. Saved as posted.
+
+--- reporter 04:58:36Z
+Thanks. Is the 2017 report safe to publish now? And which file worries you most for the source?
+--- unburnt (bot) 04:58:40Z
+**2017 report (11-scanned-report-2017.pdf):** The safe copy is clean — printer tracking dots (serial 29535218, printed 2017-05-09 06:20:00) were decoded on page 1 and whitened across 2 pages in the pixels-mode copy. Verify shows 0 high findings remain. Safe to publish *if* the content itself doesn't give away the source through other details (the scan only found 5 text chars across 5 pages, so it's likely a scanned document with little extractable text).
+
+**File that worries me most for the source:** **12-outfall-photo.jpg**. It carries GPS coordinates (45.4215, -75.6972), the camera owner name "R. Example", and the camera serial number "032021001234" in EXIF. That's a direct line to a specific device and person. The safe copy strips all metadata, but the original is a significant exposure.
+
+Close second: **07-hr-complaint.docx** — the narrative ("raised falsified sampling logs 2 Dec, moved to night shifts next week, keeping copy outside authority systems") is specific enough to identify the whistleblower internally, plus it shares rsidRoot 00B47730 with four other files (03, 09, 13, b2), linking them to the same editing sessions/template.

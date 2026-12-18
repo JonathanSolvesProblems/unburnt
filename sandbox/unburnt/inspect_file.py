@@ -482,14 +482,17 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
 
 # Defanging. Any dotted name whose last label has a letter and two or more characters counts as a
 # host (labels may hold _, non-ASCII letters and combining marks: resolvers accept them). A browser
-# also reads the fullwidth and ideographic full stops as dots and drops zero-width and other
-# invisible characters, so those count as a dot and as part of a label. A name may start right
+# also reads the fullwidth and ideographic full stops as dots, drops zero-width and other
+# invisible characters, and maps compatibility forms to plain letters (fullwidth "ｃｏｍ", circled
+# "ⓔⓥⓘⓛ", "㏌"), so those count as a dot and as part of a label, and a label is judged the way
+# the browser reads it (NFKC, lower case, invisible characters dropped). A name may start right
 # after a dot or a hyphen ("call...beacon.evil.com", "domain=.evil.com"), and a last label that
 # cannot be a domain ending ("evil.com.x", "evil.com." plus an invisible character) is set aside so
 # that it never hides the host before it. Exceptions keep the agent's text readable:
 # - a name ending in a file extension ("payroll-q3.xlsx", "word/_rels/settings.xml.rels"), unless
-#   something around it marks an address (a scheme, a leading \\ or www., a following / or \, a
-#   following ? or # with more after it, or :port), since some extensions are also TLDs (.zip,
+#   something around it marks an address (a scheme, a leading \\ or www., a following / or \,
+#   :port, or, for the extensions that are also TLDs, a following ? or # with more after it:
+#   "evil.zip?id=1" but not "report.pdf#page=2"), since some extensions are also TLDs (.zip,
 #   .pl, .sh, .md). A bare name on such a TLD ("beacon.evil.sh") is left as written: it cannot be
 #   told from a file name;
 # - a name on a reserved ending that never reaches the internet (.local, .test, .example,
@@ -497,8 +500,11 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
 # - a name joined by fullwidth or ideographic dots whose ending is not ASCII (Chinese or Japanese
 #   sentences: "会议通知。请查收");
 # - the part of an email address before the @, when a real domain follows the @.
-# IPv4 addresses are defanged in every form a browser reads: four numbers, hex or octal parts
-# (0x7f.0.0.1, 0177.0.0.1), fullwidth digits or ideographic dots.
+# IPv4 addresses are defanged in the forms a browser reads as an address: four numbers, or two to
+# four with a hex part (0x7f.1), in any of those dots or digits, each part in the range the
+# browser's parser accepts. A version number ("Chrome/120.0.6099.109"), a date ("２０２６．１２．１７")
+# or a short number ("3.2", "127.1") stays readable, as do octal shorthands ("0177.1", which a
+# browser reads as 127.0.0.1, a loopback address).
 FILE_EXTS = set((
     "pdf doc docx docm dot dotx dotm xls xlsx xlsm xlsb xlt xltx xltm ppt pptx pptm pot potx potm pps "
     "ppsx ppsm odt ods odp odg odf odm ott ots otp fodt rtf txt wpd wps pub xps oxps epub one onepkg "
@@ -507,6 +513,7 @@ FILE_EXTS = set((
     "ogg webm zip gz tgz tar 7z rar bz2 xz bin dat log ini cfg conf yaml yml toml py js mjs cjs ts mts "
     "cts jsx tsx css sh ps1 bat cmd exe dll msi hta vbs vba lnk iso img pages numbers key unburnt aspx "
     "asp php jsp cgi pl rb java c h cpp").split())
+EXT_TLDS = {"dot", "java", "md", "mov", "one", "ott", "pl", "pub", "py", "sh", "zip"}  # in IANA's list, 2026-12-17
 RESERVED = {"local", "localhost", "test", "invalid", "example", "internal"}
 
 
@@ -525,13 +532,29 @@ def _class(pred) -> str:
     return "".join(chr(a) if a == b else f"{chr(a)}-{chr(b)}" for a, b in out)
 
 
-def _ignored(cp: int) -> bool:  # dropped by a browser's IDNA mapping: format characters, variation selectors
-    return (unicodedata.category(chr(cp)) == "Cf" or cp in (0x034F, 0x180B, 0x180C, 0x180D, 0x180F)
+def _ignored(cp: int) -> bool:  # dropped by a browser's IDNA mapping: format characters, variation
+    # selectors, Hangul fillers, two Khmer vowels
+    return (unicodedata.category(chr(cp)) == "Cf"
+            or cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x3164, 0xFFA0)
             or 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF)
 
 
+def _wordy(c: str) -> bool:  # what \w takes, a hyphen, or a combining mark
+    return c.isalnum() or c in "_-" or unicodedata.category(c)[0] == "M"
+
+
+def _compat(cp: int) -> bool:
+    """Not a word character, but NFKC turns it into word characters: circled and parenthesised
+    letters, "\u33cc", "\u2122", "\u2121", the fullwidth hyphen. A browser reads "\u24d4\u24e5\u24d8\u24db.com" as evil.com."""
+    c = chr(cp)
+    if _wordy(c):
+        return False
+    f = unicodedata.normalize("NFKC", c)
+    return f != c and f != "" and all(_wordy(x) for x in f)
+
+
 IGN = _class(_ignored)
-MARKS = _class(lambda cp: unicodedata.category(chr(cp))[0] == "M" or _ignored(cp))  # part of a label
+MARKS = _class(lambda cp: unicodedata.category(chr(cp))[0] == "M" or _ignored(cp) or _compat(cp))  # part of a label
 IGN_RE = re.compile(f"[{IGN}]")
 DOTS = ".\u3002\uff0e\uff61"  # read as "." by IDNA mapping
 DOT_RE = re.compile(f"[{DOTS}]")
@@ -539,7 +562,26 @@ DOT_RE = re.compile(f"[{DOTS}]")
 # to start a name after any dot rescans the rest of the run from every dot: "a." * 50000 took
 # minutes.)
 NAME_RUN = re.compile(rf"[\w{MARKS}{DOTS}-]+")
-NUM = re.compile(r"0x[0-9a-f]*|\d+", re.I)  # \d takes fullwidth digits too
+NUM = re.compile(r"0x[0-9a-f]*|[0-9]+")  # on a folded label: fullwidth digits are ASCII by then
+
+
+def _fold(t: str) -> str:
+    """A label as a browser's IDNA mapping reads it, near enough: compatibility forms to plain
+    letters and digits ("\uff43\uff4f\uff4d", "\u217dom", "\uff11\uff12\uff17"), lower case, invisible characters dropped."""
+    return IGN_RE.sub("", unicodedata.normalize("NFKC", IGN_RE.sub("", t))).lower()
+
+
+def _ipv4(parts: list[str]) -> bool:
+    """Do these folded numeric labels parse as an IPv4 address, by the browser's rules? Each part
+    before the last at most 255, the last filling the bytes that remain."""
+    vals = []
+    for p in parts:
+        base, digits = (16, p[2:]) if p.startswith("0x") else (8, p[1:]) if len(p) > 1 and p[0] == "0" else (10, p)
+        digits = digits.lstrip("0") or "0"
+        if len(digits) > 11 or (base == 8 and not set(digits) <= set("01234567")):
+            return False  # far too big, or "08": not a number to a browser, and not a host either
+        vals.append(int(digits, base))
+    return all(x <= 255 for x in vals[:-1]) and vals[-1] < 256 ** (5 - len(vals))
 EMAIL_DOMAIN = re.compile(r"@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}")
 IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 SCHEME_RE = re.compile(r"([a-z][a-z0-9+.-]{0,30})://", re.I)
@@ -582,13 +624,13 @@ def _names(s: str, r0: int, r1: int):
     i = r0
     for j in [m.start() for m in DOT_RE.finditer(s, r0, r1)] + [r1]:
         a = i
-        core = IGN_RE.sub("", s[a:j])
+        core = _fold(s[a:j])
         if not core or core[0] == "-":
             if len(seq) >= 2:
                 yield seq
-            while a < j and (s[a] == "-" or IGN_RE.match(s[a])):
+            while a < j and _fold(s[a]) in ("-", ""):
                 a += 1
-            seq = [(a, j)] if IGN_RE.sub("", s[a:j]) else []
+            seq = [(a, j)] if _fold(s[a:j]) else []
         else:
             seq.append((a, j))
         i = j + 1
@@ -599,11 +641,10 @@ def _names(s: str, r0: int, r1: int):
 def _host(s: str, seq: list[tuple[int, int]]) -> str:
     """What to write for the dotted name made of these labels."""
     a, end = seq[0][0], seq[-1][1]
-    parts = [IGN_RE.sub("", s[x:y]) for x, y in seq]
-    v = ".".join(parts)
+    parts = [_fold(s[x:y]) for x, y in seq]
     dead = lambda labs: "[.]".join(s[x:y] for x, y in labs)  # noqa: E731
     if len(parts) <= 4 and all(NUM.fullmatch(p) for p in parts) and (
-            len(parts) == 4 or "x" in v.lower() or not (v.isascii() and all(s[y] == "." for _, y in seq[:-1]))):
+            len(parts) == 4 or any("x" in p for p in parts)) and _ipv4(parts):
         return dead(seq)  # an IPv4 address as a browser reads it; "1.2.3" and "45.4215" stay
     if s[end:end + 1] == "@" and EMAIL_DOMAIN.match(s, end):  # name.surname.2026@example.org
         return s[a:end]
@@ -613,8 +654,7 @@ def _host(s: str, seq: list[tuple[int, int]]) -> str:
     if k < 2:
         return s[a:end]
     seq, parts = seq[:k], parts[:k]
-    b, last = seq[-1][1], parts[-1].lower()
-    name = s[a:b]
+    b, last = seq[-1][1], parts[-1]
     rest = s[b:end]
     if any(s[y] != "." for _, y in seq[:-1]) and not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]+", last):
         return s[a:end]  # 会议通知。请查收
@@ -637,8 +677,8 @@ def _host(s: str, seq: list[tuple[int, int]]) -> str:
             pb = q
         addressy = (s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
                     or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I)
-                    or re.match(r"www$", parts[0], re.I)
-                    or s[pb:pb + 1] in ("/", "\\") or re.match(r"[?#][\w=&%/-]", s[pb:pb + 2])
+                    or parts[0] == "www" or s[pb:pb + 1] in ("/", "\\")
+                    or (last in EXT_TLDS and re.match(r"[?#][\w=&%/-]", s[pb:pb + 2]))
                     or re.match(r":\d", s[pb:pb + 2]))
         if not addressy:
             return s[a:end]

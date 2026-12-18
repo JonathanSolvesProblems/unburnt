@@ -74,11 +74,13 @@ blocklog.SEGMENTS.clear()
 blocklog.SEGMENTS["oc-a"] = blocklog.segments(lines)
 check("a repeated line mid-stream is not an overlap", not blocklog.covered(150, 400), blocklog.SEGMENTS["oc-a"])
 
+real_denials = blocklog.denials
+
 # 5. third review: a short run. The last render ended 27 s before the block log read the log, so
 # the end it checks is clamped to a minute ago, which fell before the first render; a log that
 # ended before the run then passed. It must now report the log as incomplete.
 blocklog.denials = lambda since: []
-blocklog.windows = lambda since: [(1000.0, 1005.0, "01-a.pdf")]
+blocklog.windows = lambda since: [(1000.0, 1005.0, "01-a.pdf", ())]
 blocklog.time = type("T", (), {"time": staticmethod(lambda: 1032.0)})
 blocklog.SEGMENTS.clear()
 blocklog.SEGMENTS["oc-old"] = [(500.0, 990.0)]
@@ -87,6 +89,29 @@ check("short run, log ended before the run: incomplete", "incomplete" in text, t
 blocklog.SEGMENTS["oc-old"] = [(500.0, 1031.0)]
 text = blocklog.table(900.0)[0]
 check("short run, log covers the run: zero blocks", "Zero blocks" in text, text.splitlines()[2] if text else "")
+
+# 6. C19: OpenShell stamped 05's refused fetch (LibreOffice, process 1143) 1.1 s after 05's render
+# returned and 0.1 s into 06's. By time alone the latest render to start wins, and the post named
+# 06. With the process IDs the cleaner now records, it names 05. The lines are C19's own.
+T0 = 1797572000.0
+c19 = [f"[{T0 + 90.881:.3f}] [sandbox] [OCSF ] [ocsf] NET:REFUSE [MED] DENIED canarytokens.com [reason:policy_dns_ineligible]",
+       f"[{T0 + 90.892:.3f}] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/lib/libreoffice/program/soffice.bin(994) -> canarytokens.com:80 [policy:- engine:opa] [reason:transparent_tcp_policy_denied]",
+       f"[{T0 + 98.710:.3f}] [sandbox] [OCSF ] [ocsf] NET:REFUSE [MED] DENIED canarytokens.com [reason:policy_dns_ineligible]",
+       f"[{T0 + 98.712:.3f}] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/lib/libreoffice/program/soffice.bin(1143) -> canarytokens.com:80 [policy:- engine:opa] [reason:transparent_tcp_policy_denied]"]
+blocklog.denials = real_denials
+blocklog.log_lines = lambda: {"oc-c19": c19}
+blocklog.time = type("T", (), {"time": staticmethod(lambda: T0 + 300)})
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-c19"] = [(T0, T0 + 250)]
+for name, pids, want in [("C19 by process ID: 02 and 05", ((994,), (1143,), (1190,)), {"02-payroll-q3.xlsx", "05-intranet-page.html"}),
+                         ("C19 by time alone (no IDs saved): 02 and 06, the old fault", ((), (), ()), {"02-payroll-q3.xlsx", "06-org-chart.svg"})]:
+    blocklog.windows = lambda since, p=pids: [(T0 + 89.809, T0 + 90.715, "02-payroll-q3.xlsx", p[0]),
+                                              (T0 + 96.040, T0 + 97.577, "05-intranet-page.html", p[1]),
+                                              (T0 + 98.612, T0 + 99.414, "06-org-chart.svg", p[2])]
+    text = blocklog.table(T0)[0]
+    named = {ln.split("`")[1] for ln in text.splitlines() if ln.startswith("| `")}
+    dns_ok = all("refused 1 DNS lookup, denied 1 connection" in ln for ln in text.splitlines() if ln.startswith("| `"))
+    check(name, named == want and dns_ok, sorted(named))
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)

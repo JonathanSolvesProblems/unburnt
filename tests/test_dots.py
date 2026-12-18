@@ -159,5 +159,18 @@ c, s = dots.specks(dots.dot_mask(im), im)
 n, out = run(im)
 check("noisy cream paper", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
 
+# 11. fifth review: a grid on cream paper yellow enough to pass a fixed bar of 25 (scores 26 and
+# 33) must still be found and removed
+for paper in ((252, 248, 224), (250, 244, 214)):
+    im = np.full((H, W, 3), paper, np.uint8)
+    for y in range(140, H - 100, 26):
+        cv2.putText(im, "The board agreed to proceed with the sampling programme on 4 October 2026", (110, y), FONT, 0.55, (25, 25, 25), 1, cv2.LINE_AA)
+    grid(im, halo=paper)
+    c, s = dots.specks(dots.dot_mask(im), im)
+    n, out = run(im)
+    c2 = left(out)
+    check(f"grid on cream paper {paper}", dots.dotted(c, s) and c2 == 0 and n > 0,
+          f"{c} specks on paper, share {s:.2f}, {n} pixels changed, specks left {c2}")
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)

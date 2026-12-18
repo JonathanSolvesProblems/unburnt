@@ -1,0 +1,6 @@
+# 14-expenses-nov.xlsx.md
+Safe copy: tips/clean/14-expenses-nov.unburnt.pdf (pixels)
+Would have called home: none
+Could identify the source: printer name "HP LaserJet M507 - Finance 4F" in printer settings
+Written to an AI: none
+In the content itself: none

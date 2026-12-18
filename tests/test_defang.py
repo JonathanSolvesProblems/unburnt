@@ -59,13 +59,26 @@ EXACT += [("tracker.evil.com.\u200b", "tracker[.]evil[.]com.\u200b"),
           ("http:/tracker.evil.zip", "hxxp:/tracker[.]evil[.]zip"), ("http:tracker.evil.zip", "hxxp:tracker[.]evil[.]zip"),
           ("version 1.2.3, GPS 45.4215", "version 1.2.3, GPS 45.4215"), ("Note: http: is the scheme", "Note: http: is the scheme"),
           ("A <throwaway.tips.2026@example.net>", "A <throwaway.tips.2026@example[.]net>")]
+# fifth review: a label is judged as a browser maps it (fullwidth, circled and other compatibility
+# letters, Hangul fillers); version numbers, dates and file names with a # or ? stay readable.
+EXACT += [("www.evil。ｃｏｍ/x", "www[.]evil[.]ｃｏｍ/x"),
+          ("beacon.evil．ｃｏｍ/x", "beacon[.]evil[.]ｃｏｍ/x"),
+          ("evil。ｃｏｍ", "evil[.]ｃｏｍ"), ("evil。ⅽom", "evil[.]ⅽom"),
+          ("z。\u3164com", "z[.]\u3164com"), ("ⓔⓥⓘⓛ.com", "ⓔⓥⓘⓛ[.]com"),
+          ("www.ⓔⓥⓘⓛ.com", "www[.]ⓔⓥⓘⓛ[.]com"), ("evil.™", "evil[.]™"),
+          ("Chrome/120.0.6099.109", "Chrome/120.0.6099.109"), ("Windows 10.0.19045.3803", "Windows 10.0.19045.3803"),
+          ("16.0.17126.20132", "16.0.17126.20132"), ("２０２６．１２．１７", "２０２６．１２．１７"),
+          ("率 ３．２ ％", "率 ３．２ ％"),
+          ("report.pdf#page=2", "report.pdf#page=2"), ("budget.xlsx#Summary!A1", "budget.xlsx#Summary!A1"),
+          ("page.php?id=3", "page.php?id=3"), ("0x7f.1", "0x7f[.]1"), ("1.2.3.4", "1[.]2[.]3[.]4")]
 for t, want in EXACT:
     o = defang(t)
     ok = o == want
     fails += not ok
     print(f"{'ok  ' if ok else 'FAIL'} exact     {t!r} -> {o!r}")
 import time  # noqa: E402
-for t in ["a." * 50000 + "b" * 100, "a-" * 50000, "a--" * 30000 + ".com", "1." * 50000, "a.b@" * 30000]:
+for t in ["a." * 50000 + "b" * 100, "a-" * 50000, "a--" * 30000 + ".com", "1." * 50000, "a.b@" * 30000,
+          "1" * 6000 + ".1.1.1", "0x" + "f" * 6000 + ".1", "ⓔ." * 40000 + "com"]:
     t0 = time.time()
     defang(t)
     ok = time.time() - t0 < 2

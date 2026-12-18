@@ -39,13 +39,40 @@ def activity(event: str, src: Path, **kw) -> None:
         pass
 
 
+LO_PIDS: set[int] = set()  # LibreOffice's processes during the current render, for the activity log
+
+
+def _pids_with(marker: bytes) -> set[int]:
+    """Processes whose command line holds marker (this render's own LibreOffice profile)."""
+    found = set()
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            if marker in (d / "cmdline").read_bytes():
+                found.add(int(d.name))
+        except (OSError, ValueError):
+            continue
+    return found
+
+
 def _soffice_pdf(src: Path, work: Path) -> Path:
+    """Render with LibreOffice, noting its process IDs as it runs: OpenShell's log names the
+    process it refused by ID, and its time stamps can trail the attempt by a second or more under
+    load (C19), long enough to fall inside the next file's render."""
     profile = work / "lo-profile"
     env = dict(os.environ, HOME=str(work))
-    subprocess.run(
+    marker = str(profile).encode()
+    proc = subprocess.Popen(
         ["soffice", f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
          "--convert-to", "pdf", "--outdir", str(work), str(src)],
-        capture_output=True, timeout=240, env=env, check=False)
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    end = time.time() + 240
+    while proc.poll() is None:
+        LO_PIDS.update(_pids_with(marker))
+        if time.time() > end:
+            proc.kill()
+            proc.wait()
+            break
+        time.sleep(0.05)
     out = work / (src.stem + ".pdf")
     if not out.exists():
         raise RuntimeError(f"could not render {src.name} to PDF")
@@ -126,13 +153,14 @@ def mask_qr(pg: Path) -> int:
 def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = False, dpi: int = 150,
            keep_qr: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
+    LO_PIDS.clear()
     activity("render_start", src, mode="pixels")
     with tempfile.TemporaryDirectory() as td:
         work = Path(td)
         try:
             pdf = to_pdf(src, work)
         finally:
-            activity("render_end", src, mode="pixels")
+            activity("render_end", src, mode="pixels", pids=sorted(LO_PIDS))
         subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(work / "pg")],
                        capture_output=True, timeout=600, check=True)
         pages = sorted(work.glob("pg-*.png"))
@@ -191,6 +219,6 @@ def strip(src: Path, out_dir: Path) -> dict:
                 shutil.move(parser.output_filename, out)
                 how = f"mat2 {type(parser).__name__}"
         finally:
-            activity("render_end", src, mode="strip")
+            activity("render_end", src, mode="strip", pids=[os.getpid()])
     return {"mode": "strip", "output": str(out), "cleaner": how,
             "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}

@@ -29,11 +29,23 @@ def yellow_score(rgb: np.ndarray) -> np.ndarray:
 
 
 def dot_mask(rgb: np.ndarray, ys: np.ndarray | None = None) -> np.ndarray:
+    """Light pixels yellower than the page's own paper: a yellow score over 25 on white paper, and
+    over the paper's own score plus 12 on cream or aged paper. (With a fixed 25, cream paper scoring
+    26 or more passed too, and its dots merged with it into one big area: no grid was found.)"""
     ys = yellow_score(rgb) if ys is None else ys
-    return (ys > 25) & (np.minimum(rgb[..., 0], rgb[..., 1]) > 140)
+    bar = max(25, _paper_yellow(rgb, ys) + 12)
+    return (ys > bar) & (np.minimum(rgb[..., 0], rgb[..., 1]) > 140)
 
 
 PAPER = 215  # brightness at or above which a pixel on a white page is paper, a dot, or a dot's halo
+
+
+def _paper_yellow(rgb: np.ndarray, ys: np.ndarray) -> int:
+    """The usual yellow score of the page's light pixels, from one pixel in nine. The dots are too
+    few to move the median."""
+    b = brightness(rgb[::3, ::3])
+    y = ys[::3, ::3][b >= min(PAPER, max(160, np.percentile(b, 95) - 25))] if b.size else b
+    return int(np.median(y)) if y.size else 0
 
 
 def brightness(rgb: np.ndarray) -> np.ndarray:
@@ -153,30 +165,51 @@ def mask(img_in: Path, img_out: Path) -> int:
     own test (dotted()), so yellow print or a photo without a grid is not touched. On a dotted page,
     light tints and light yellow print are whitened along with the paper. A dot on a grey shade is
     filled with the shade, and so is the yellow tint around it; a dot whose surroundings are mostly
-    dark print sits in a gap of paper, and turns white. Returns how many pixels were changed."""
+    dark print sits in a gap of paper, and turns white. On cream or yellowed paper the rest of the
+    page is white-balanced to the paper as well. Returns how many pixels were changed."""
     im = np.asarray(Image.open(img_in).convert("RGB")).copy()
     m = dot_mask(im)
     count, share = specks(m, im)
     if not dotted(count, share):
         Image.fromarray(im).save(img_out)
         return 0
-    before = im.copy()
     n, lab, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
     small = np.nonzero(stats[:, cv2.CC_STAT_AREA] <= 30)[0]
     speck = np.isin(lab, small[small != 0]) & m
+    del lab
     level, _ = paper(im, m, brightness(im))
     bg = cv2.medianBlur(im, 9)  # what lies under a speck of a few pixels, without the speck
     bgb = brightness(bg)
     shade = (bgb >= 100) & (bgb < level) & (yellow_score(bg) < 15)
+    del bgb
     # a speck on a neutral grey shade takes the shade's colour (turned white, it would keep the
     # grid), and so does its halo: the pixels next to it that are the shade with a little yellow in
     # them (red and green no darker than the shade's, blue not far below). Coloured print beside a
-    # dot (green, orange, red) fails that test and is left alone.
+    # dot (green, orange, red) fails that test and is left alone. One channel at a time: a 600 dpi
+    # page is 34 million pixels.
     near = cv2.dilate(speck.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
-    c, cb = im.astype(np.int16), bg.astype(np.int16)
-    tint = (c[..., 0] >= cb[..., 0] - 12) & (c[..., 1] >= cb[..., 1] - 12) & (c[..., 2] >= cb[..., 2] - 90)
+    tint = np.ones(m.shape, bool)
+    for ch, slack in ((0, 12), (1, 12), (2, 90)):
+        tint &= im[..., ch].astype(np.int16) >= bg[..., ch].astype(np.int16) - slack
     grey = shade & (speck | (near & tint & (yellow_score(im) > yellow_score(bg) + 4)))
-    im[((brightness(im) >= level) | m) & ~grey] = 255
+    del tint, near, shade, speck
+    bright = brightness(im)
+    white = ((bright >= level) | m) & ~grey
+    diff = (white & (im != 255).any(axis=2)) | (grey & (im != bg).any(axis=2))
+    # on tinted paper (the bar in dot_mask() moved), the rest of the page is white-balanced to the
+    # paper: the edges of the letters carry the paper's yellow, and once the paper is white they
+    # would read as hundreds of specks, a grid that is not there
+    ground = (bright >= level) & ~m
+    del bright
+    pr = np.median(im[ground][::7], axis=0) if ground.any() else np.full(3, 255.0)
+    if (pr[0] + pr[1]) // 2 - pr[2] >= 14:
+        rest = ~(white | grey)
+        for ch in range(3):
+            v = im[..., ch]
+            sc = np.minimum(v.astype(np.uint16) * 255 // max(1, int(pr[ch])), 255).astype(np.uint8)
+            diff |= rest & (sc != v)
+            v[rest] = sc[rest]
+    im[white] = 255
     im[grey] = bg[grey]
     Image.fromarray(im).save(img_out)
-    return int((im != before).any(axis=2).sum())
+    return int(diff.sum())

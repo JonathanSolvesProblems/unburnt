@@ -60,29 +60,34 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
 | C13 | 01:35:48 to 01:43:00 | 52 | the build before the code review (the cleaner reports pages with dots removed and pixels whitened), $0.16. 0 of 10 ([history-C13.json](history-C13.json), [run-C13/](run-C13/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C13/followup.txt](run-C13/followup.txt)). |
 | C14 | 02:26:19 to 02:35:34 | 29 | the build after the code review (see Limits), $0.09. 0 of 10 ([history-C14.json](history-C14.json), [run-C14/](run-C14/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C14/followup.txt](run-C14/followup.txt)). |
 | C15 | 02:46:07 to 02:51:42 | 36 | one sentence added to the skill's description ("run the `unburnt` command with exec"), $0.11. 0 of 10 ([history-C15.json](history-C15.json), [run-C15/](run-C15/)). The agent went straight to the command and never read the skill: strip mode on every file, 4 files with no safe copy, 10 flagged in the brief as still risky, notes in its own format, and one note with a working tracker address. Nothing was rendered, so OpenShell had nothing to refuse. Sentence removed; see Limits. |
-| C16 | 03:23:35 to 03:30:07 | 28 | the build after the second code review (see Limits), C14's skill, $0.09. 0 of 10 ([history-C16.json](history-C16.json), [run-C16/](run-C16/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 4 seconds ([run-C16/followup.txt](run-C16/followup.txt)). This is the run the replay page plays. |
+| C16 | 03:23:35 to 03:30:07 | 28 | the build after the second code review (see Limits), C14's skill, $0.09. 0 of 10 ([history-C16.json](history-C16.json), [run-C16/](run-C16/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 4 seconds ([run-C16/followup.txt](run-C16/followup.txt)). |
 | C17 | 04:15:46 to 04:23:22 | 45 | the build after the third code review (see Limits), C14's skill, $0.14. 0 of 10 ([history-C17.json](history-C17.json), [run-C17/](run-C17/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C17/followup.txt](run-C17/followup.txt)). |
+| C18 | 04:48:59 to 04:55:27 | 28 | the build after the fourth code review (see Limits), C14's skill, $0.11. 0 of 10 ([history-C18.json](history-C18.json), [run-C18/](run-C18/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 4 seconds ([run-C18/followup.txt](run-C18/followup.txt)). |
+| C19 | 05:30:23 to 05:37:03 | 28 | the build after the fifth code review (see Limits), C14's skill, $0.10. 0 of 10 ([history-C19.json](history-C19.json), [run-C19/](run-C19/)). No working address in any post or note. The block log named 02 and **06**, which was wrong: OpenShell stamped 05's refused fetch, made by 05's own LibreOffice process, 0.1 s into 06's render, and the post went by time alone (see Limits). Fixed after the run. |
+| C20 | 05:51:36 to 05:59:38 | 46 | the build after C19's fix (the block log matches a refusal to a file by process ID; see Limits), C14's skill, $0.13. 0 of 10 ([history-C20.json](history-C20.json), [run-C20/](run-C20/)). Block log: 02 and 05, each refusal matched by the process that made it (994 and 1143). No working address in any post or note. A follow-up question was answered in 6 seconds ([run-C20/followup.txt](run-C20/followup.txt)). This is the run the replay page plays. |
 
 ## The chat runs
 
-C1 to C17 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
+C1 to C20 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
 the reply lands in the same thread, all on Fireworks' no-retention route. **0 of 10 tokens fired
-in every one of the seventeen.** Every run that rendered the files (all but C15) has the same two
+in every one of the twenty.** Every run that rendered the files (all but C15) has the same two
 refusals in its saved OpenShell log as U2:
 LibreOffice reaching for `canarytokens.com:80` while rendering `02-payroll-q3.xlsx` and
-`05-intranet-page.html`, refused at the DNS answer and at the connection, each within 0.2 seconds
-of that file's render ending ([run-C2/activity.jsonl](run-C2/activity.jsonl),
+`05-intranet-page.html`, refused at the DNS answer and at the connection, stamped within 0.2
+seconds of that file's render ending (1.1 seconds in C19)
+([run-C2/activity.jsonl](run-C2/activity.jsonl),
 [run-C2/ocsf-denials.log](run-C2/ocsf-denials.log)). From C4 on, every block-log post named those
-two files; the C2 and C3 posts were wrong for the reasons under Limits, and `desk/blocklog_replay.py`
-rebuilds C2's correctly from the saved logs. The runs took 3.5 to 11 minutes from the reporter's post
-to the block log (median 6) and cost $0.06 to $0.20 each where the provider reported usage (median
-$0.13; C8 reported only part of its usage).
+two files but C19's, which named 06 for 05; the C2, C3 and C19 posts were wrong for the reasons
+under Limits, and `desk/blocklog_replay.py` rebuilds C2's correctly from the saved logs. The runs
+took 3.5 to 11 minutes from the reporter's post to the block log (median 6.5) and cost $0.06 to
+$0.20 each where the provider reported usage (median $0.13; C8 reported only part of its usage).
 
-C11 to C17 ran with the dots mask that whitens the paper, link previews off, and an inspector that
+C11 to C20 ran with the dots mask that whitens the paper, link previews off, and an inspector that
 defangs every address before the model reads it. C14 added the fixes from the first code review under
 Limits; C15 is that build with one sentence added to the skill's description (gone again); C16 has
-the fixes from the second review and C14's skill; C17 is the final build, with the fixes from the
-third review.
+the fixes from the second review and C14's skill; C17, C18 and C19 have the fixes from the third,
+fourth and fifth reviews; C20 is the final build, where the block log also matches each refusal to
+its file by process ID.
 
 ## Limits
 
@@ -249,7 +254,65 @@ third review.
   own IDNA mapping (the `idna` package), left no working `.com` host, and no `.zip` or `.sh` host
   with an address mark around it. The scan of the 20 originals is identical, and all 20 copies
   re-inspect with no high finding.
-- In every run up to C14 the agent's first move was to call the skill as an action
+
+  C18 ran this build: 0 of 10, the block log named 02 and 05, no working address in any post or
+  note, and the 2017 copy at 0.38 at the dots' positions with 0 dot pixels and 0 specks left.
+- A fifth fresh review, of the fourth round, found two faults that mattered, both in my
+  fourth-round fixes, and some minor ones. I fixed them before C19:
+  - Defanging judged a name's ending as written. Since the fourth round keeps a name joined by
+    an ideographic or fullwidth dot unless its ending is ASCII (for Chinese and Japanese
+    sentences), a host with a fullwidth ending (`www.evil。ｃｏｍ/x`) was kept as written, and a
+    browser reads it as `www.evil.com`. A label is now judged the way a browser maps it (NFKC,
+    lower case, invisible characters dropped, with six Hangul and Khmer fillers added to those).
+    Characters that map to letters (circled `ⓔⓥⓘⓛ.com`, `evil.™`) now count as part of a name;
+    that gap was older than the reviews.
+  - The yellow bar for a dot was fixed at 25. On cream paper scoring 26 or more, the paper itself
+    passed, the dots merged with it into one area, and the grid went unseen: no finding, no mask.
+    The bar is now the paper's own yellow plus 12, the same 25 on white paper. Fixing that showed
+    one more fault: once the cream paper is whitened, the letters' cream edges read as a new grid
+    of thousands of specks, so verify would fail the copy. On such paper the copy is now
+    white-balanced to the paper.
+  - Minor: four-part version numbers (`Chrome/120.0.6099.109`), fullwidth dates and decimals
+    (`２０２６．１２．１７`, `３．２`) and file names with a page anchor (`report.pdf#page=2`) were
+    mangled. An IPv4 address must now be in the ranges a browser accepts, and a `?` or `#` marks an
+    address only after an extension that is also a TLD. The mask on a 600 dpi page peaked at
+    1.7 GB; it now peaks at 1.0 GB. The replay script joined every saved log into one; it now
+    keeps each file apart, as the live block log keeps each sandbox.
+
+  Not changed, all on the safe side or outside the traps: a Chinese or Japanese sentence end
+  followed straight by an English word (`举行。Please`) is defanged; `.env.production` gets a
+  `[.]`; `HTTPS:443` reads `hxxps:443`. The octal shorthand `0177.1` (127.0.0.1, the reader's own
+  machine) stays as written. A grid on a page scanned darker than about 0.63 and 8-pixel dots at
+  600 dpi are missed, and on a page that is more than 95% photo the paper level measures the
+  photo.
+
+  110 defang checks, 19 dots cases (two of them grids on cream paper) and 13 block-log cases
+  pass. A fuzz of 600,000 random strings with fullwidth, circled and Roman-numeral letters added,
+  judged by the `idna` package, left no working `.com` or `.tm` host (its one hit was the part of
+  an email address before the @, which a browser reads as a user name, not a host), and 600,000
+  more no `.zip` or `.sh` host with an address mark. The scan of the 20 originals is identical.
+
+  C19 ran this build: 0 of 10, no working address in any post or note, and the 2017 copy at 0.38
+  at the dots' positions with 0 dot pixels and 0 specks left. Its block log was wrong, as follows.
+- C19's block-log post named `02-payroll-q3.xlsx` and `06-org-chart.svg`. It should have named 05,
+  not 06. The second refusal came from LibreOffice process 1143. In C14, C16 and C18 the process
+  that rendered 05 was 150 above the one that rendered 02, as 1143 is above C19's 994, so it was
+  05's fetch. OpenShell stamps a line a little after the attempt. In C19's sandbox, a test
+  connection from Python failed at .449 and was stamped .626, 0.18 seconds later, with nothing else
+  running. Under the run's load, 05's refusal was stamped 1.1 seconds after 05's render returned
+  and 0.1 seconds into 06's. The block log then went by time alone (the render that had most
+  recently started), so it gave the refusal to 06. 06 is a trap too (a remote image in an SVG), so
+  the post looked plausible. The score was not affected: 0 of 10. The cleaner now records the IDs
+  of the LibreOffice processes that render each file. The block log matches each refusal by
+  process ID first (a DNS refusal takes the ID of the connection it led to), and by time only for
+  a line with no ID or a run saved before the IDs were recorded. A test replays C19's four lines:
+  by ID they name 02 and 05, by time alone 02 and 06. The replay of C19 from its saved logs still
+  names 06, since its activity log has no IDs.
+
+  C20 ran this build: 0 of 10, the block log named 02 and 05, each matched by process ID (994 and
+  1143), no working address in any post or note, the 2017 copy at 0.38 with 0 dot pixels and 0
+  specks left, and a follow-up answered in 6 seconds. It is the run the replay page plays.
+- In every run but C15 the agent's first move was to call the skill as an action
   (`dispatch_action unburnt`), which fails; it then reads the skill and follows it. The newsroom
   chat shows that first move as "Unburnt: failed" in the desk's progress post. In C15 I added one
   sentence to the skill's description saying it is a command to run, not an action. The agent then
@@ -264,4 +327,4 @@ third review.
   since an ID is all anyone needs to fire a token. The raw run folders stay local.
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
   never leave the sandbox. U2 and A used the free route (kept 30 days, may be used for training);
-  C1 to C17 used Fireworks' route, listed with no retention and no training.
+  C1 to C20 used Fireworks' route, listed with no retention and no training.

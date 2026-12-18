@@ -13,12 +13,12 @@ import blocklog  # noqa: E402
 
 run = Path(sys.argv[1])
 lines = set()  # a run folder may hold the full log and its DENIED lines: count each line once
-segs = []
+segs = {}  # per full log file, as the live block log keeps them per sandbox
 for f in glob.glob(str(run / "ocsf*.log")):
     text = open(f, encoding="utf-8").read().splitlines()
     lines |= {l.strip() for l in text if "DENIED" in l}
     if "denials" not in Path(f).name:  # a full log: its stretches say whether it is complete
-        segs += blocklog.segments([l.strip() for l in text])
+        segs[Path(f).stem] = blocklog.segments([l.strip() for l in text])
 
 
 def denials(since):
@@ -26,7 +26,7 @@ def denials(since):
     # The saved logs' stretches, split at the keeper's "# attach" markers as the live block log
     # splits them. Only the DENIED lines were kept for the earliest runs: the check cannot be made,
     # and the output says so below instead of warning or vouching.
-    blocklog.SEGMENTS["saved"] = segs or [(0.0, float("inf"))]
+    blocklog.SEGMENTS.update(segs or {"saved": [(0.0, float("inf"))]})
     rows = []
     for ln in lines:
         m = blocklog.LINE.match(ln)
@@ -34,7 +34,7 @@ def denials(since):
             continue
         row = {"t": float(m["t"]), "cls": m["cls"], "sandbox": "saved", "raw": ln}
         if m["cls"] == "NET:OPEN" and (o := blocklog.OPEN.match(m["rest"])):
-            row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"])
+            row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"], pid=int(o["pid"]))
         elif m["cls"] == "NET:REFUSE" and (o := blocklog.REFUSE.match(m["rest"])):
             row.update(proc="", host=o["host"], port="dns")
         else:

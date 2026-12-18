@@ -120,7 +120,7 @@ def denials(since: float) -> list[dict]:
             reason = REASON.search(m["rest"])
             row["reason"] = reason["r"] if reason else ""
             if m["cls"] == "NET:OPEN" and (o := OPEN.match(m["rest"])):
-                row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"])
+                row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"], pid=int(o["pid"]))
             elif m["cls"] == "NET:REFUSE" and (o := REFUSE.match(m["rest"])):
                 row.update(proc="", host=o["host"], port="dns")
             else:
@@ -129,7 +129,8 @@ def denials(since: float) -> list[dict]:
     return sorted(rows, key=lambda r: r["t"])
 
 
-def windows(since: float) -> list[tuple[float, float, str]]:
+def windows(since: float) -> list[tuple[float, float, str, tuple[int, ...]]]:
+    """Each render as (start, end, file, the process IDs that rendered it), from the activity log."""
     p = WORKSPACE / ".unburnt" / "activity.jsonl"
     if not p.exists():
         return []
@@ -145,17 +146,25 @@ def windows(since: float) -> list[tuple[float, float, str]]:
         if e.get("event") == "render_start":
             open_[e["file"]] = e["t"]
         elif e.get("event") == "render_end" and e["file"] in open_:
-            out.append((open_.pop(e["file"]), e["t"], e["file"]))
-    out += [(t, t + 600, f) for f, t in open_.items()]
+            out.append((open_.pop(e["file"]), e["t"], e["file"], tuple(e.get("pids") or ())))
+    out += [(t, t + 600, f, ()) for f, t in open_.items()]
     return out
 
 
-def which_file(t: float, wins: list[tuple[float, float, str]]) -> str:
-    """The render that had most recently started when OpenShell logged the event. LibreOffice's
-    fetch is often logged a fraction of a second after the render returns, so a render keeps a
-    2-second tail; when renders run back to back the tails overlap, and the latest start wins.
-    Both clocks are the sandbox VM's own (the activity log is written inside it)."""
-    hits = [(a, f) for a, b, f in wins if a <= t <= b + 2]
+def which_file(t: float, wins: list[tuple[float, float, str, tuple[int, ...]]], pid: int | None = None) -> str:
+    """The file whose render the event came from. First by process ID: the cleaner records the
+    IDs of the LibreOffice processes that rendered each file, and OpenShell names the process it
+    refused. Then by time, for a line with no ID (a DNS refusal) or a saved run from before the
+    IDs were recorded: the render that had most recently started. OpenShell stamps a line a
+    little after the attempt (0.2 s on an idle sandbox, 1.1 s under load in C19, where 05's
+    refused fetch was stamped 0.1 s into 06's render), so a render keeps a 2-second tail; when
+    renders run back to back the tails overlap, and time alone can name the wrong file. Both
+    clocks are the sandbox VM's own (the activity log is written inside it)."""
+    if pid is not None:
+        owner = [f for _, _, f, pids in wins if pid in pids]
+        if owner:
+            return owner[-1]
+    hits = [(a, f) for a, b, f, _ in wins if a <= t <= b + 2]
     return max(hits)[1] if hits else "(not during a render)"
 
 
@@ -165,8 +174,12 @@ def table(since: float) -> tuple[str, int, list[str]]:
     if not rows and not wins:
         return "", 0, []
     groups: dict[tuple[str, str], dict] = defaultdict(lambda: {"procs": set(), "dns": 0, "conn": 0, "ports": set()})
-    for r in rows:
-        g = groups[(which_file(r["t"], wins), r["host"])]
+    for i, r in enumerate(rows):
+        pid = r.get("pid")
+        if pid is None and r["port"] == "dns":  # a DNS refusal is stamped with the connection it led to
+            pid = next((q.get("pid") for q in rows[i + 1:i + 4] if q["host"] == r["host"] and q.get("pid") is not None
+                        and q["t"] - r["t"] <= 0.05), None)
+        g = groups[(which_file(r["t"], wins, pid), r["host"])]
         if r["proc"]:
             g["procs"].add(PROGRAMS.get(r["proc"], r["proc"]))
         if r["port"] == "dns":
@@ -175,13 +188,13 @@ def table(since: float) -> tuple[str, int, list[str]]:
             g["conn"] += 1
             if r["port"]:
                 g["ports"].add(r["port"])
-    rendered = len({f for _, _, f in wins})
+    rendered = len({w[2] for w in wins})
     n = len(rows)
-    first = min((a for a, _, _ in wins), default=None)
+    first = min((w[0] for w in wins), default=None)
     # the run's last render ends before the agent's reply, so a live sandbox's log reaches past it
     # (a render that never logged its end counts until a minute ago, not to the 600 s placeholder;
     # never before the first render, or a log that ended before the run would pass)
-    last_end = min(max((b for _, b, _ in wins), default=first or 0), time.time() - 60)
+    last_end = min(max((w[1] for w in wins), default=first or 0), time.time() - 60)
     if first is not None:
         last_end = max(last_end, first)
     partial = first is not None and not covered(first, last_end)
