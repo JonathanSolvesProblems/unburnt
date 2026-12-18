@@ -160,13 +160,15 @@ def which_file(t: float, wins: list[tuple[float, float, str, tuple[int, ...]]], 
     refused fetch was stamped 0.1 s into 06's render), so a render keeps a 2-second tail; when
     renders run back to back the tails overlap, and time alone can name the wrong file. Both
     clocks are the sandbox VM's own (the activity log is written inside it). If an ID was used by
-    more than one render, the one that started latest before the line counts."""
+    more than one render, the one that started latest before the line counts. Outside every
+    render, the line came from a command the agent ran itself: every process in the sandbox is
+    started by one of its tool calls."""
     if pid is not None:
         owner = [(a, f) for a, _, f, pids in wins if pid in pids and a <= t]
         if owner:
             return max(owner)[1]
     hits = [(a, f) for a, b, f, _ in wins if a <= t <= b + 2]
-    return max(hits)[1] if hits else "(not during a render)"
+    return max(hits)[1] if hits else "(none: a command the agent ran)"
 
 
 def dns_pid(rows: list[dict], i: int) -> int | None:

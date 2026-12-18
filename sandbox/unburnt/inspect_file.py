@@ -745,7 +745,9 @@ def _marked(s: str, a: int, b: int, first: str, query: bool, before_only: bool =
     an @ before it, www. as its first label, a following / or \\ or :port, or, when query is set, a
     following ? or # with more after it. With before_only, only what comes before the name and
     www. count. Dots, hyphens and invisible characters on either side are looked past
-    ("hxxp://。evil.zip", "evil.zip./x"): a browser skips them too."""
+    ("hxxp://。evil.zip", "evil.zip./x"): a browser skips them too. Chinese and Japanese write an
+    address with no space before it, so www. glued to the end of non-ASCII text counts as well
+    (请访问www.evil。中国), but not after an ASCII letter (awww.evil.zip)."""
     pa, pb = a, b
     while pa > 0 and (s[pa - 1] in DOTS or s[pa - 1] == "-" or IGN_RE.match(s[pa - 1])):
         pa -= 1
@@ -757,7 +759,8 @@ def _marked(s: str, a: int, b: int, first: str, query: bool, before_only: bool =
     if q > pb and s[q:q + 1] in ("/", "\\"):
         pb = q
     if (s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
-            or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I) or first == "www"):
+            or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I)
+            or first == "www" or (first[-3:] == "www" and not first[-4].isascii())):
         return True
     if before_only:
         return False

@@ -93,6 +93,11 @@ EXACT += [("i↔.ws", "i↔[.]ws"), ("www.i↔.ws/x", "www[.]i↔[.]ws/x"), ("i�
 EXACT += [("👍🏽.ws", "👍🏽[.]ws"), ("https://👍🏽.ws/x", "hxxps://👍🏽[.]ws/x"), ("evil🏽.ws", "evil🏽[.]ws"),
           ("公司发布报告。政府/企业", "公司发布报告。政府/企业"), ("会议在北京。中国:2026年", "会议在北京。中国:2026年"),
           ("evil。рф/x", "evil。рф/x"), ("//evil。中国", "//evil[.]中国"), ("user@evil。中国", "user@evil[.]中国")]
+# ninth review: Chinese and Japanese glue www. to the text before it
+EXACT += [("请访问www.evil。中国/x", "请访问www[.]evil[.]中国/x"), ("详见www.evil。рф/путь", "详见www[.]evil[.]рф/путь"),
+          ("詳細はwww.evil。みんな/x", "詳細はwww[.]evil[.]みんな/x"), ("请访问www.evil。中国", "请访问www[.]evil[.]中国"),
+          ("请下载www.evil.zip", "请下载www[.]evil[.]zip"), ("请访问ｗｗｗ.evil。中国", "请访问ｗｗｗ[.]evil[.]中国"),
+          ("awww.evil.zip", "awww.evil.zip"), ("下载 www.evil.zip", "下载 www[.]evil[.]zip")]
 for t, want in EXACT:
     o = defang(t)
     ok = o == want

@@ -71,6 +71,11 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
     def stop(signum, _frame):
         raise SystemExit(128 + signum)  # so that the finally below runs
 
+    held: list[int] = []
+
+    def hold(signum, _frame):
+        held.append(signum)
+
     old: dict = {}
     proc = None
     try:
@@ -90,8 +95,12 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
             LO_PIDS.update(_pids_with(marker))
             time.sleep(0.05)
     finally:
-        for sig in old:  # a second signal must not cut the clean-up short
-            signal.signal(sig, signal.SIG_IGN)
+        # A signal that arrives during the clean-up must not cut it short, and must not be lost
+        # either: it is noted, and raised again once the old handlers are back. (Blocking it does
+        # not work here: OpenCV and NumPy start threads that would take it instead, and ignoring
+        # it would throw it away.)
+        for sig in old:
+            signal.signal(sig, hold)
         left = _pids_with(marker)
         LO_PIDS.update(left)
         if proc is not None and proc.poll() is None:
@@ -105,6 +114,8 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
             proc.wait()
         for sig, h in old.items():
             signal.signal(sig, h)
+        if held:
+            signal.raise_signal(held[0])
     out = work / (src.stem + ".pdf")
     if not out.exists():
         raise RuntimeError(f"could not render {src.name} to PDF")

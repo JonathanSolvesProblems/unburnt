@@ -151,5 +151,15 @@ check("process 994 in 02's and 05's renders, line during 02's: 02",
 got = run([opened(98.712, 994)], ((994,), (994,), (1190,)))
 check("process 994 in 02's and 05's renders, line after 05's start: 05", got == {"05-intranet-page.html": "denied 1 connection"}, got)
 
+# 8. A refusal outside every render (the agent running nslookup or curl itself, as a file asked)
+# is put down to the agent's own command, with the program OpenShell names.
+curl = (f"[{T0 + 120.5:.3f}] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/bin/curl(2201)"
+        " -> canarytokens.com:80 [policy:- engine:opa] [reason:transparent_tcp_policy_denied]")
+got = run([refuse(80.0), refuse(120.49), curl], ((994,), (1143,), (1190,)))
+check("lookups and a fetch outside every render: the agent's own command",
+      got == {"(none: a command the agent ran)": "refused 2 DNS lookups, denied 1 connection"}, got)
+text = blocklog.table(T0)[0]
+check("the agent's fetch names curl", "| curl |" in text, [ln for ln in text.splitlines() if "agent ran" in ln])
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)
