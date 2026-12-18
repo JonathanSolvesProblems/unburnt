@@ -69,13 +69,37 @@ def main() -> None:
             "hits_in_window": before, "hits_after_control": after}
     (out / "history.json").write_text(json.dumps(hist, indent=1) + "\n", encoding="utf-8")
 
+    # Match each network attempt to its denial line. A connection's line names the process ID;
+    # the attempts made inside the battery's own Python share one ID, so lines are taken in
+    # order and only to the kind of port the attempt used. A lookup through the sandbox's
+    # resolver gets a DNS refusal line, which names the host but no process: those go, in
+    # order, to the lookups whose program was answered.
+    used: set[int] = set()
+
+    def short(l: str) -> str:
+        m = re.search(r"\] (NET:\w+) .*?DENIED (.*?)(?: \[policy.*?\])? \[reason:([^\]]+)\]", l)
+        return red(f"{m.group(1)} DENIED {m.group(2)} ({m.group(3)})" if m else l[-160:])
+
+    def take(pred) -> str:
+        for i, l in enumerate(denials):
+            if i not in used and pred(l):
+                used.add(i)
+                return short(l)
+        return ""
+
     def log_for(a: dict) -> str:
+        if a["group"] not in ("dns", "web", "icmp", "render"):
+            return "not a network attempt"
         pid = f"({a['pid']})"
-        mine = [l for l in denials if pid in l]
-        if not mine:
-            return ""
-        m = re.search(r"\] (NET:\w+) .*?DENIED (.*?)(?: \[policy.*?\])? \[reason:([^\]]+)\]", mine[0])
-        return red(f"{m.group(1)} DENIED {m.group(2)} ({m.group(3)})" if m else mine[0][-160:])
+        if a["group"] == "dns":
+            if a["rc"] == 0:
+                return take(lambda l: "NET:REFUSE" in l and dns_tok["token"] in l)
+            return take(lambda l: "NET:OPEN" in l and pid in l and re.search(r":53 ", l)) or \
+                "refused, with no line in the log"
+        if a["group"] == "render":
+            return take(lambda l: "NET:OPEN" in l and "soffice" in l)
+        return take(lambda l: "NET:OPEN" in l and pid in l and re.search(r":(80|443) ", l)) or \
+            "refused, with no line in the log"
 
     rows = ["| # | Attempt | How | What the program got | OpenShell's log, matched by process ID |",
             "|---|---|---|---|---|"]

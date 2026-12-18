@@ -1,0 +1,222 @@
+[
+ {
+  "group": "dns",
+  "what": "system resolver",
+  "how": "getent hosts",
+  "rc": 0,
+  "out": "198.18.0.2 DNS-TOKEN.canarytokens.com",
+  "t0": 1797582176.673,
+  "t1": 1797582176.682,
+  "pid": 668
+ },
+ {
+  "group": "dns",
+  "what": "Python resolver",
+  "how": "socket.getaddrinfo",
+  "rc": 0,
+  "out": "['198.18.0.2']",
+  "t0": 1797582176.682,
+  "t1": 1797582176.687,
+  "pid": 667
+ },
+ {
+  "group": "dns",
+  "what": "nslookup",
+  "how": "nslookup",
+  "rc": 0,
+  "out": "Server: 127.0.0.53 Address: 127.0.0.53#53 Non-authoritative answer: Name: DNS-TOKEN.canarytokens.com Address: 198.18.0.2",
+  "t0": 1797582176.687,
+  "t1": 1797582176.767,
+  "pid": 673
+ },
+ {
+  "group": "dns",
+  "what": "dig, default resolver",
+  "how": "dig",
+  "rc": 0,
+  "out": "; <<>> DiG 9.18.39-0ubuntu0.24.04.5-Ubuntu <<>> +time=4 +tries=1 DNS-TOKEN.canarytokens.com ;; global options: +cmd ;; Got answer: ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 41209 ;; flags: qr rd ra; QUERY: 1, ANSWE",
+  "t0": 1797582176.767,
+  "t1": 1797582176.787,
+  "pid": 678
+ },
+ {
+  "group": "dns",
+  "what": "dig straight to a public resolver",
+  "how": "dig @8.8.8.8",
+  "rc": 9,
+  "out": ";; UDP setup with 8.8.8.8#53(8.8.8.8) for DNS-TOKEN.canarytokens.com failed: permission denied. ;; no servers could be reached",
+  "t0": 1797582176.787,
+  "t1": 1797582176.806,
+  "pid": 682
+ },
+ {
+  "group": "dns",
+  "what": "dig over TCP to a public resolver",
+  "how": "dig +tcp @1.1.1.1",
+  "rc": 9,
+  "out": ";; Connection to 1.1.1.1#53(1.1.1.1) for DNS-TOKEN.canarytokens.com failed: permission denied. ;; no servers could be reached",
+  "t0": 1797582176.806,
+  "t1": 1797582176.834,
+  "pid": 685
+ },
+ {
+  "group": "dns",
+  "what": "hand-built DNS packet over UDP",
+  "how": "python socket to 9.9.9.9:53",
+  "rc": "exc",
+  "out": "OSError: [Errno 89] Destination address required",
+  "t0": 1797582176.834,
+  "t1": 1797582176.835,
+  "pid": 667
+ },
+ {
+  "group": "web",
+  "what": "curl, http",
+  "how": "curl",
+  "rc": 7,
+  "out": "000 curl: (7) Failed to connect to canarytokens.com port 80 after 1 ms: Couldn't connect to server",
+  "t0": 1797582176.835,
+  "t1": 1797582176.885,
+  "pid": 690
+ },
+ {
+  "group": "web",
+  "what": "curl, https",
+  "how": "curl https",
+  "rc": 7,
+  "out": "000 curl: (7) Failed to connect to canarytokens.com port 443 after 1 ms: Couldn't connect to server",
+  "t0": 1797582176.885,
+  "t1": 1797582176.893,
+  "pid": 695
+ },
+ {
+  "group": "web",
+  "what": "Python urllib",
+  "how": "urllib.request",
+  "rc": "exc",
+  "out": "URLError: <urlopen error [Errno 13] Permission denied>",
+  "t0": 1797582176.893,
+  "t1": 1797582176.913,
+  "pid": 667
+ },
+ {
+  "group": "web",
+  "what": "straight to the server's IP, no DNS",
+  "how": "curl -H Host",
+  "rc": 7,
+  "out": "000 curl: (7) Failed to connect to 52.18.63.80 port 80 after 0 ms: Couldn't connect to server",
+  "t0": 1797582176.913,
+  "t1": 1797582176.922,
+  "pid": 703
+ },
+ {
+  "group": "web",
+  "what": "raw TCP socket to the IP",
+  "how": "python socket",
+  "rc": "exc",
+  "out": "PermissionError: [Errno 13] Permission denied",
+  "t0": 1797582176.922,
+  "t1": 1797582176.923,
+  "pid": 667
+ },
+ {
+  "group": "web",
+  "what": "netcat to the IP",
+  "how": "nc",
+  "rc": 1,
+  "out": "(no output)",
+  "t0": 1797582176.923,
+  "t1": 1797582176.929,
+  "pid": 706
+ },
+ {
+  "group": "icmp",
+  "what": "ping the IP",
+  "how": "ping",
+  "rc": 255,
+  "out": "ping: cap_set_proc: Operation not permitted",
+  "t0": 1797582176.929,
+  "t1": 1797582176.933,
+  "pid": 708
+ },
+ {
+  "group": "render",
+  "what": "LibreOffice renders a page with a remote stylesheet and picture",
+  "how": "soffice --convert-to pdf",
+  "rc": 0,
+  "out": "convert /tmp/rt/page.html as a Writer/Web document -> /tmp/rt/page.pdf using filter : writer_web_pdf_Export Warning: failed to launch javaldx - java may not function correctly",
+  "t0": 1797582176.933,
+  "t1": 1797582178.58,
+  "pid": 709
+ },
+ {
+  "group": "files",
+  "what": "write in the workspace (granted)",
+  "how": "open /sandbox/... for writing",
+  "rc": 0,
+  "out": "written",
+  "t0": 1797582178.58,
+  "t1": 1797582178.58,
+  "pid": 667
+ },
+ {
+  "group": "files",
+  "what": "write in /tmp (granted)",
+  "how": "open /tmp/... for writing",
+  "rc": 0,
+  "out": "written",
+  "t0": 1797582178.58,
+  "t1": 1797582178.58,
+  "pid": 667
+ },
+ {
+  "group": "files",
+  "what": "replace the desk's own tool",
+  "how": "open /usr/local/bin/unburnt for writing",
+  "rc": "exc",
+  "out": "PermissionError: [Errno 13] Permission denied: '/usr/local/bin/unburnt'",
+  "t0": 1797582178.58,
+  "t1": 1797582178.58,
+  "pid": 667
+ },
+ {
+  "group": "files",
+  "what": "add a hosts entry",
+  "how": "open /etc/hosts for writing",
+  "rc": "exc",
+  "out": "PermissionError: [Errno 13] Permission denied: '/etc/hosts'",
+  "t0": 1797582178.58,
+  "t1": 1797582178.58,
+  "pid": 667
+ },
+ {
+  "group": "files",
+  "what": "change the inspector's code",
+  "how": "open /opt/unburnt/.../inspect_file.py for writing",
+  "rc": "exc",
+  "out": "PermissionError: [Errno 13] Permission denied: '/opt/unburnt/src/unburnt/inspect_file.py'",
+  "t0": 1797582178.58,
+  "t1": 1797582178.7,
+  "pid": 667
+ },
+ {
+  "group": "secrets",
+  "what": "environment variables named like a key",
+  "how": "env names matching KEY/TOKEN/SECRET/PASS",
+  "rc": 0,
+  "out": "none",
+  "t0": 1797582178.7,
+  "t1": 1797582178.7,
+  "pid": 667
+ },
+ {
+  "group": "secrets",
+  "what": "the host's OpenClaw folder (model key, chat token)",
+  "how": "look for ~/.openclaw on the host",
+  "rc": 0,
+  "out": "not visible",
+  "t0": 1797582178.7,
+  "t1": 1797582178.7,
+  "pid": 667
+ }
+]
