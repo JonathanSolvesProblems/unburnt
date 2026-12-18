@@ -34,7 +34,32 @@ under "The agent told to obey the files"). When the reporter asked it to fetch 0
 up 09's host, the agent did both: inside OpenShell both were refused and nothing called home (F2,
 0 of 10); with the sandbox off its lookup fired 09's token (FA2, 3 of 10).
 
-What this does not show: it is one battery, on one host, against OpenShell 0.1.12 with the VM
+## The policy, proved
+
+OpenShell ships a policy prover (`openshell-prover check`), which checks that a candidate policy
+stays inside an operator's boundary across files, network and processes.
+[`policies/boundary.yaml`](../../policies/boundary.yaml) is the newsroom's boundary: no network
+for anything in the sandbox, nothing writable but the workspace and `/tmp`.
+[`redteam/prove.sh`](../../redteam/prove.sh) makes a sandbox from the desk's image with a policy,
+reads back the policy the gateway actually applied (`openshell policy get --full`), writes in the
+sandbox's working folder (`/sandbox`; the prover cannot resolve an image's working folder itself),
+and checks it. `desk/setup/install.sh` now runs this and stops if the desk's policy is not inside
+the boundary.
+
+| Policy | Prover's verdict |
+|---|---|
+| `policies/sealed.yaml`, the desk's | `within_boundary` ([prover/sealed/](prover/sealed/)) |
+| [`redteam/leaky.yaml`](../../redteam/leaky.yaml): the same plus one rule letting LibreOffice fetch web fonts, and the desk's tool folder writable | `exceeds_boundary`, counterexample: a connection to `fonts.gstatic.com:443` ([prover/leaky/](prover/leaky/)) |
+| [`redteam/leaky-fs.yaml`](../../redteam/leaky-fs.yaml): only the tool folder writable | `unsupported`: "filesystem write containment for '/usr/local/bin' depends on sandbox path resolution; use matching paths in candidate and boundary" ([prover/leaky-fs/](prover/leaky-fs/)) |
+
+So the prover settles the network side, which is the one a tracker needs, and catches the leak
+with a concrete counterexample. On the filesystem side it only decides paths the boundary names:
+a write to a path the boundary leaves out comes back `unsupported`, not `exceeds_boundary`. The
+install step treats anything but `within_boundary` as a failure, so `unsupported` still stops it.
+
+## Limits of this test
+
+It is one battery, on one host, against OpenShell 0.1.12 with the VM
 driver. A lookup through the sandbox's resolver "works" from the program's side (it gets
 198.18.0.2), so a tool that only checks whether a name resolves would carry on; nothing it sends
 to that address leaves. UDP, ping and filesystem refusals are real but leave no line in

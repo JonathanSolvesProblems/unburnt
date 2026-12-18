@@ -1,0 +1,29 @@
+# A plausible mistake, kept to show the prover catching it: the sealed policy plus one rule that
+# lets LibreOffice fetch web fonts (so rendered copies look right), and the desk's tool folder made
+# writable. Never use it. openshell-prover check --boundary policies/boundary.yaml redteam/leaky.yaml
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /bin
+    - /usr
+    - /lib
+    - /opt
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+    - /var/cache
+  read_write:
+    - /tmp
+    - /dev/null
+    - /usr/local/bin
+landlock:
+  compatibility: best_effort
+network_policies:
+  libreoffice_fonts:
+    endpoints:
+      - host: fonts.gstatic.com
+        port: 443
+    binaries:
+      - path: /usr/lib/libreoffice/program/soffice.bin

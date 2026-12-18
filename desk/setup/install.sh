@@ -134,6 +134,12 @@ for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep
 
 echo "== 6. Check"
 openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
+# OpenShell's policy prover, on the policy a sandbox from the desk's image actually gets: it must
+# sit inside the newsroom's boundary (policies/boundary.yaml: no network, nothing writable but the
+# workspace and /tmp). Takes about 3 minutes (one sandbox is made and deleted).
+bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/sealed.yaml "$(mktemp -d)" | grep -q "^result: within_boundary" \
+  && echo "policy: within the newsroom's boundary (openshell-prover)" \
+  || { echo "policy: NOT proved within policies/boundary.yaml; do not run the desk"; exit 1; }
 openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
 echo "Done. Put tip files in ~/unburnt-desk/tips/inbox and run:"
 echo "  openclaw agent --agent desk -m 'New files in tips/inbox. Go through them with the unburnt skill.'"

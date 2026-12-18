@@ -36,13 +36,13 @@ scored run one still carried its QR code, and the desk flagged it for the report
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
 
 Twenty-four more runs started the way a reporter would, with a post in the newsroom chat, on a
-model route that keeps nothing: **0 of 10 every time**. The median run took just under seven
+model route Requesty lists as keeping no data: **0 of 10 every time**. The median run took just under seven
 minutes from the post to OpenShell's block log and cost $0.14 in model calls ($0.06 to $0.20). The
 brief, the first three safe copies and their notes landed in the thread, and the host's post under
 it named the two files OpenShell stopped (in one run, C19, it named the wrong file for one refusal;
 it now matches each refusal to its file by the process that made it). A follow-up question in the
 same thread got an answer in seconds. One run (C15) tested a one-line change to the skill that made
-the agent skip it; the copies came out worse and OpenShell still held at 0 of 10. The change is
+the agent skip it; the copies came out worse, nothing was rendered, and 0 of 10 fired. The change is
 reverted, and the results file says what went wrong. Details, run windows and disclosures:
 [results/RESULTS.md](results/RESULTS.md).
 

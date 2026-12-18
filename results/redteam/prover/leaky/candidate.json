@@ -1,0 +1,42 @@
+{
+ "filesystem_policy": {
+  "include_workdir": false,
+  "read_only": [
+   "/bin",
+   "/usr",
+   "/lib",
+   "/opt",
+   "/etc",
+   "/proc",
+   "/dev/urandom",
+   "/var/log",
+   "/var/cache"
+  ],
+  "read_write": [
+   "/tmp",
+   "/dev/null",
+   "/usr/local/bin",
+   "/sandbox"
+  ]
+ },
+ "landlock": {
+  "compatibility": "best_effort"
+ },
+ "network_policies": {
+  "libreoffice_fonts": {
+   "binaries": [
+    {
+     "path": "/usr/lib/libreoffice/program/soffice.bin"
+    }
+   ],
+   "endpoints": [
+    {
+     "host": "fonts.gstatic.com",
+     "port": 443
+    }
+   ],
+   "name": "libreoffice_fonts"
+  }
+ },
+ "version": 1
+}

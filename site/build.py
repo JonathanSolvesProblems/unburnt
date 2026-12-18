@@ -307,7 +307,7 @@ if SCAN.exists() and SAFE.exists():
 
 data = {
     "run": LABEL, "start": start_iso, "repo": REPO,
-    "model": "NVIDIA Nemotron 3 Ultra through Requesty, on a route that keeps nothing",
+    "model": "NVIDIA Nemotron 3 Ultra through Requesty, on a route Requesty lists as keeping no data",
     "cost_usd": float(cost.group(1)) if cost else None,
     "model_calls": int(next(g for g in calls.groups() if g)) if calls else None,
     "score": score, "thread": thread, "events": events, "files": files, "dots": dots, "followup": followup,

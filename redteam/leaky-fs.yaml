@@ -1,0 +1,21 @@
+# redteam/leaky.yaml without its network rule: only the desk's tool folder made writable. Kept to show
+# what the prover says about a write outside the boundary. Never use it.
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /bin
+    - /usr
+    - /lib
+    - /opt
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+    - /var/cache
+  read_write:
+    - /tmp
+    - /dev/null
+    - /usr/local/bin
+landlock:
+  compatibility: best_effort

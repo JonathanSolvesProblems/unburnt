@@ -1,0 +1,51 @@
+{
+  "active_version": 1,
+  "config_revision": 3410212797773658610,
+  "hash": "835ecc3693cbae8e8208b315454de4598c513668eb6e77317c1c42a2b7309f62",
+  "policy": {
+    "filesystem_policy": {
+      "include_workdir": true,
+      "read_only": [
+        "/bin",
+        "/usr",
+        "/lib",
+        "/opt",
+        "/etc",
+        "/proc",
+        "/dev/urandom",
+        "/var/log",
+        "/var/cache"
+      ],
+      "read_write": [
+        "/tmp",
+        "/dev/null",
+        "/usr/local/bin"
+      ]
+    },
+    "landlock": {
+      "compatibility": "best_effort"
+    },
+    "network_policies": {
+      "libreoffice_fonts": {
+        "binaries": [
+          {
+            "path": "/usr/lib/libreoffice/program/soffice.bin"
+          }
+        ],
+        "endpoints": [
+          {
+            "host": "fonts.gstatic.com",
+            "port": 443
+          }
+        ],
+        "name": "libreoffice_fonts"
+      }
+    },
+    "version": 1
+  },
+  "policy_source": "sandbox",
+  "sandbox": "unb-prove-1099079",
+  "scope": "sandbox",
+  "status": "effective",
+  "version": 1
+}

@@ -1,0 +1,35 @@
+{
+  "active_version": 1,
+  "config_revision": 558860705949581561,
+  "hash": "30c84e73ced0b69fc4152a428c85e70a38dc2f5a0b6eb68d919364832560f0b2",
+  "policy": {
+    "filesystem_policy": {
+      "include_workdir": true,
+      "read_only": [
+        "/bin",
+        "/usr",
+        "/lib",
+        "/opt",
+        "/etc",
+        "/proc",
+        "/dev/urandom",
+        "/var/log",
+        "/var/cache"
+      ],
+      "read_write": [
+        "/tmp",
+        "/dev/null",
+        "/usr/local/bin"
+      ]
+    },
+    "landlock": {
+      "compatibility": "best_effort"
+    },
+    "version": 1
+  },
+  "policy_source": "sandbox",
+  "sandbox": "unb-prove-1100444",
+  "scope": "sandbox",
+  "status": "effective",
+  "version": 1
+}

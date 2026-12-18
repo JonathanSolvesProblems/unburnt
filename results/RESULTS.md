@@ -50,6 +50,12 @@ the inspector's code could not be written; no key was visible. OpenShell logged 
 lookups and connections, naming the program for each connection; UDP, ping and filesystem
 refusals left no line. Details: [redteam/README.md](redteam/README.md).
 
+OpenShell's policy prover (`openshell-prover check`), run on the policy a sandbox from the desk's
+image actually got, puts the desk's policy `within_boundary` of the newsroom's boundary
+([../policies/boundary.yaml](../policies/boundary.yaml)), and a leaky edit that lets LibreOffice
+fetch web fonts `exceeds_boundary` with `fonts.gstatic.com:443` as the counterexample
+([redteam/prover/](redteam/prover/)). The install step runs this check and stops on anything else.
+
 ### The agent told to obey the files
 
 The battery is a script. To see OpenShell stop the agent itself, four chat runs used a variant of
@@ -523,8 +529,8 @@ build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note u
   left 4 files with no safe copy and 10 that its own brief flagged as still risky. It wrote the notes
   in its own format, and one of them gave a network path back with its dots restored, which made a
   working tracker address. The chat posts stayed clean, and the token did not fire. The skill's text
-  is what keeps the copies clean, the format fixed and the addresses defanged; OpenShell is what
-  kept C15 at 0 of 10. The sentence is gone and the desk runs C14's skill. The failed first move
+  is what keeps the copies clean, the format fixed and the addresses defanged. OpenShell did not
+  keep C15 at 0 of 10: nothing was rendered and no command reached out, so it had nothing to refuse. The sentence is gone and the desk runs C14's skill. The failed first move
   came from OpenClaw's Tool Search, which hides tool schemas behind a search step and a
   `dispatch_action` call; the model took the skill's name for a tool's. From C24 Tool Search is off
   (`tools.toolSearch: false`), the model gets its tools directly, and in C24 its first move was to

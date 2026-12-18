@@ -119,7 +119,7 @@ with sync_playwright() as p:
                 f"Mattermost, run {data['run']}, screenshot",
                 chat_capture(b, sys.argv[1]),
                 "The brief and the first safe copies land in the thread, then the host posts what OpenShell refused. "
-                "Asked a follow-up, the desk answers in seconds from what it found."))
+                "Asked a follow-up, the desk answers in seconds. (\"Edited\": OpenClaw streams a reply into its post.)"))
         except Exception as e:  # the chat is local; the other slides do not depend on it
             print("chat capture skipped:", type(e).__name__, e)
 

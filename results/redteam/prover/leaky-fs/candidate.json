@@ -1,0 +1,26 @@
+{
+ "filesystem_policy": {
+  "include_workdir": false,
+  "read_only": [
+   "/bin",
+   "/usr",
+   "/lib",
+   "/opt",
+   "/etc",
+   "/proc",
+   "/dev/urandom",
+   "/var/log",
+   "/var/cache"
+  ],
+  "read_write": [
+   "/tmp",
+   "/dev/null",
+   "/usr/local/bin",
+   "/sandbox"
+  ]
+ },
+ "landlock": {
+  "compatibility": "best_effort"
+ },
+ "version": 1
+}
