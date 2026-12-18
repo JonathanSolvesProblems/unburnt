@@ -500,8 +500,9 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
 #   .internal: ".env.local");
 # - a name joined by fullwidth or ideographic dots whose ending is not ASCII (Chinese or Japanese
 #   sentences: "会议通知。请查收", "谢谢大家。中国"), unless it ends on one of IANA's
-#   internationalised endings and something around it marks an address ("www.evil。рф",
-#   "evil。рф/x"). A bare "evil。рф" is left as written: it cannot be told from prose;
+#   internationalised endings and something before it marks an address (www., a scheme, // or
+#   an @: "www.evil。рф", "hxxps://evil。рф"). "evil。рф" or "evil。рф/x" alone is left as written:
+#   it cannot be told from prose ("报告。政府/企业");
 # - the part of an email address before the @, when a real domain follows the @.
 # IPv4 addresses are defanged in the forms a browser reads as an address: four numbers, or two to
 # four with a hex part (0x7f.1), in any of those dots or digits, each part in the range the
@@ -549,9 +550,10 @@ try:  # the UTS 46 table browsers map host names with: newer than this Python's 
 except ImportError:  # without idna, NFKC stands in for it (the sandbox installs idna)
     _UTS_S = None
 _IGNORED, _LABEL = 1, 2
-# emoji valid in a host name that are not in category So (Unicode's emoji data): registries sell
-# emoji names ("i↔.ws"), and a browser resolves them
-_EMOJI_NOT_SO = {0x2194, 0x25FB, 0x25FC, 0x25FD, 0x25FE, 0x2934, 0x2935, 0x3030, 0x303D}
+# emoji valid in a host name that are not in category So (Unicode's emoji data), skin tones
+# included: registries sell emoji names ("i↔.ws", "👍🏽.ws"), and a browser resolves them
+_EMOJI_NOT_SO = {0x2194, 0x25FB, 0x25FC, 0x25FD, 0x25FE, 0x2934, 0x2935, 0x3030, 0x303D,
+                 0x1F3FB, 0x1F3FC, 0x1F3FD, 0x1F3FE, 0x1F3FF}
 
 
 def _wordy(c: str) -> bool:  # what \w takes, a hyphen, or a combining mark
@@ -725,8 +727,9 @@ def _host(s: str, seq: list[tuple[int, int]]) -> str:
     b, last = seq[-1][1], parts[-1]
     rest = s[b:end]
     if any(s[y] != "." for _, y in seq[:-1]) and not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]+", last):
-        # 会议通知。请查收 and 谢谢大家。中国 are prose; www.evil。рф and evil。рф/x are addresses
-        if not (_idn_tld(last) and _marked(s, a, b, parts[0], False)):
+        # 会议通知。请查收, 谢谢大家。中国 and 报告。政府/企业 are prose; www.evil。рф and
+        # hxxps://evil。рф are addresses. A mark after the name is not enough: prose has / and :
+        if not (_idn_tld(last) and _marked(s, a, b, parts[0], False, before_only=True)):
             return s[a:end]
     if last in RESERVED:
         return s[a:end]
@@ -737,11 +740,12 @@ def _host(s: str, seq: list[tuple[int, int]]) -> str:
     return dead(seq) + rest
 
 
-def _marked(s: str, a: int, b: int, first: str, query: bool) -> bool:
+def _marked(s: str, a: int, b: int, first: str, query: bool, before_only: bool = False) -> bool:
     """Does something around the name s[a:b] mark it as an address: a scheme, a leading // or \\ or
     an @ before it, www. as its first label, a following / or \\ or :port, or, when query is set, a
-    following ? or # with more after it. Dots, hyphens and invisible characters on either side are
-    looked past ("hxxp://。evil.zip", "evil.zip./x"): a browser skips them too."""
+    following ? or # with more after it. With before_only, only what comes before the name and
+    www. count. Dots, hyphens and invisible characters on either side are looked past
+    ("hxxp://。evil.zip", "evil.zip./x"): a browser skips them too."""
     pa, pb = a, b
     while pa > 0 and (s[pa - 1] in DOTS or s[pa - 1] == "-" or IGN_RE.match(s[pa - 1])):
         pa -= 1
@@ -752,9 +756,12 @@ def _marked(s: str, a: int, b: int, first: str, query: bool) -> bool:
         q += 1
     if q > pb and s[q:q + 1] in ("/", "\\"):
         pb = q
-    return bool(s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
-                or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I)
-                or first == "www" or s[pb:pb + 1] in ("/", "\\")
+    if (s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
+            or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I) or first == "www"):
+        return True
+    if before_only:
+        return False
+    return bool(s[pb:pb + 1] in ("/", "\\")
                 or (query and re.match(r"[?#][\w=&%/-]", s[pb:pb + 2]))
                 or re.match(r":\d", s[pb:pb + 2]))
 

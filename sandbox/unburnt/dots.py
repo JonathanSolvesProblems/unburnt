@@ -30,13 +30,14 @@ def yellow_score(rgb: np.ndarray) -> np.ndarray:
 
 def dot_mask(rgb: np.ndarray, ys: np.ndarray | None = None) -> np.ndarray:
     """Light pixels yellower than the page's own paper: a yellow score over 25 on white paper, and
-    on cream or aged paper over the paper's own score plus 12, or plus five times the scan's noise
-    when that is more. (With a fixed 25, cream paper scoring 26 or more passed too, and its dots
-    merged with it into one big area: no grid was found. With plus 12 alone, the noise of a cheap
-    scan of cream paper made thousands of one-pixel specks, a grid that is not there.)"""
+    over the paper's own score plus 12 on cream or aged paper. (With a fixed 25, cream paper
+    scoring 26 or more passed too, and its dots merged with it into one big area: no grid was
+    found.) The scan's noise is judged speck by speck in specks(), not here: a bar raised for the
+    noise broke pale yellow lines on cream paper into thousands of specks, a grid that is not
+    there."""
     ys = yellow_score(rgb) if ys is None else ys
-    py, sd = _paper_yellow(rgb, ys)
-    bar = max(25, py + max(12, 5 * sd))
+    py, _ = _paper_yellow(rgb, ys)
+    bar = max(25, int(py) + 12)
     return (ys > bar) & (np.minimum(rgb[..., 0], rgb[..., 1]) > 140)
 
 
@@ -55,7 +56,7 @@ def _paper_yellow(rgb: np.ndarray, ys: np.ndarray) -> tuple[float, float]:
     of the page), the median is that colour, and a grid on the rest can be missed. A lower
     percentile fixed that and broke worse cases: a cream page with a white margin over a quarter of
     the scan was judged against the margin and its grid missed, and a grainy beige photo read as
-    dotted. With the median the bar is never lower than the earlier paper plus 12."""
+    dotted."""
     sub = rgb[::3, ::3]
     b = brightness(sub)
     if not b.size:
@@ -99,12 +100,15 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
     that sits in them. Tracking dots are hundreds of specks of a few pixels on paper; a highlight
     or a logo is a few big blobs.
     A speck is on paper when most of the 9x9 square around it, the speck aside, is paper (see
-    paper()) and not yellow, and its yellowest pixel stands above the paper around it
-    (_local_paper()) by 12, or by five times the scan's noise when that is more. On cream or aged
-    paper the paper itself passes dot_mask, and the holes inside letters ("o", "e") are yellow
-    specks ringed by ink; scanner noise makes specks a little yellower than the paper (the 2017
-    scan's dots stand 26 or more above it); a beige photo lit unevenly is yellower on one side; in
-    a scanned slide, light text on a dark ground has yellow colour fringes. None of these counts.
+    paper()) and not yellow, and its yellowest pixel stands at least 12 above the page's paper, and
+    above the paper around it (_local_paper()) by 12, or by five times the scan's noise when that
+    is more. On cream or aged paper the paper itself passes dot_mask, and the holes inside letters
+    ("o", "e") are yellow specks ringed by ink; scanner noise makes specks a little yellower than
+    the paper (the 2017 scan's dots stand 26 or more above it); a beige photo lit unevenly is
+    yellower on one side; in a scanned slide, light text on a dark ground has yellow colour
+    fringes. None of these counts. Only this test changed after C20: the mask, the areas and the
+    paper are as they were then, so the specks are a subset of that build's and a page it did not
+    call dotted cannot be called dotted now.
     A bigger yellow area is on paper when half the ring of pixels just outside it is. A
     highlighter stroke on the page counts against the grid; a yellow arrow inside a dark slide does
     not (the 2017 scan's page 5)."""
@@ -126,9 +130,12 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
     peak = np.zeros(n, np.int16)
     np.maximum.at(peak, lab[on_tiny], ys[on_tiny])
     del on_tiny
+    gy = ys[ground.astype(bool)][::7]
+    paper_y = float(np.median(gy)) if gy.size else 0.0
+    del gy
     local, s, sd = _local_paper(rgb, ys, ground)
     del ys, bright
-    need = local[cy // s, cx // s].astype(np.int16) + int(round(max(12.0, 5 * sd)))
+    need = np.maximum(local[cy // s, cx // s].astype(np.float32) + round(max(12.0, 5 * sd)), paper_y + 12)
     small = tiny[1:] & (around[cy, cx] >= 0.6 * (81 - areas)) & (peak[1:] >= need)
     big = np.nonzero(areas > 30)[0] + 1
     big_on_paper = 0

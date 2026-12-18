@@ -66,30 +66,32 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
 | C19 | 05:30:23 to 05:37:03 | 28 | the build after the fifth code review (see Limits), C14's skill, $0.10. 0 of 10 ([history-C19.json](history-C19.json), [run-C19/](run-C19/)). No working address in any post or note. The block log named 02 and **06**, which was wrong: OpenShell stamped 05's refused fetch, made by 05's own LibreOffice process, 0.1 s into 06's render, and the post went by time alone (see Limits). Fixed after the run. |
 | C20 | 05:51:36 to 05:59:38 | 46 | the build after C19's fix (the block log matches a refusal to a file by process ID; see Limits), C14's skill, $0.13. 0 of 10 ([history-C20.json](history-C20.json), [run-C20/](run-C20/)). Block log: 02 and 05, each refusal matched by the process that made it (994 and 1143). No working address in any post or note. A follow-up question was answered in 6 seconds ([run-C20/followup.txt](run-C20/followup.txt)). |
 | C21 | 06:42:52 to 06:51:08 | 53 | the build after the sixth code review (see Limits), C14's skill, $0.19. 0 of 10 ([history-C21.json](history-C21.json), [run-C21/](run-C21/)). Block log: 02 and 05, each refusal matched by the process that made it (1078 and 1484). No working address in any post or note. |
-| C22 | 07:08:56 to 07:16:19 | 50 | the build after the seventh code review (see Limits), C14's skill, $0.17. 0 of 10 ([history-C22.json](history-C22.json), [run-C22/](run-C22/)). Block log: 02 and 05, each refusal matched by the process that made it (1078 and 1482). No working address in any post or note. A follow-up question was answered in 3 seconds ([run-C22/followup.txt](run-C22/followup.txt)). This is the run the replay page plays. |
+| C22 | 07:08:56 to 07:16:19 | 50 | the build after the seventh code review (see Limits), C14's skill, $0.17. 0 of 10 ([history-C22.json](history-C22.json), [run-C22/](run-C22/)). Block log: 02 and 05, each refusal matched by the process that made it (1078 and 1482). No working address in any post or note. A follow-up question was answered in 3 seconds ([run-C22/followup.txt](run-C22/followup.txt)). |
+| C23 | 07:50:26 to 07:58:34 | 46 | the build after the eighth code review (see Limits), C14's skill, $0.14. 0 of 10 ([history-C23.json](history-C23.json), [run-C23/](run-C23/)). Block log: 02 and 05, each refusal matched by the process that made it (1078 and 1485). No working address in any post or note. A follow-up question was answered in 8 seconds ([run-C23/followup.txt](run-C23/followup.txt)). This is the run the replay page plays. |
 
 ## The chat runs
 
-C1 to C22 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
+C1 to C23 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
 the reply lands in the same thread, all on Fireworks' no-retention route. **0 of 10 tokens fired
-in every one of the twenty-two.** Every run that rendered the files (all but C15) has the same two
+in every one of the twenty-three.** Every run that rendered the files (all but C15) has the same two
 refusals in its saved OpenShell log as U2:
 LibreOffice reaching for `canarytokens.com:80` while rendering `02-payroll-q3.xlsx` and
-`05-intranet-page.html`, refused at the DNS answer and at the connection, stamped within 0.3
+`05-intranet-page.html`, refused at the DNS answer and at the connection, stamped within 0.5
 seconds of that file's render ending (1.1 seconds in C19)
 ([run-C2/activity.jsonl](run-C2/activity.jsonl),
 [run-C2/ocsf-denials.log](run-C2/ocsf-denials.log)). From C4 on, every block-log post named those
 two files but C19's, which named 06 for 05; the C2, C3 and C19 posts were wrong for the reasons
 under Limits, and `desk/blocklog_replay.py` rebuilds C2's correctly from the saved logs. The runs
-took 3.5 to 11 minutes from the reporter's post to the block log (median 6.6) and cost $0.06 to
-$0.20 each where the provider reported usage (median $0.13; C8 reported only part of its usage).
+took 3.5 to 11 minutes from the reporter's post to the block log (median 6.7) and cost $0.06 to
+$0.20 each where the provider reported usage (median $0.14; C8 reported only part of its usage).
 
-C11 to C22 ran with the dots mask that whitens the paper, link previews off, and an inspector that
+C11 to C23 ran with the dots mask that whitens the paper, link previews off, and an inspector that
 defangs every address before the model reads it. C14 added the fixes from the first code review under
 Limits; C15 is that build with one sentence added to the skill's description (gone again); C16 has
 the fixes from the second review and C14's skill; C17, C18 and C19 have the fixes from the third,
-fourth and fifth reviews; C20 adds matching each refusal to its file by process ID; C21 has the
-fixes from the sixth review, and C22, the final build, those from the seventh.
+fourth and fifth reviews; C20 adds matching each refusal to its file by process ID; C21 and C22
+have the fixes from the sixth and seventh reviews, and C23, the final build, those from the
+eighth.
 
 ## Limits
 
@@ -351,9 +353,10 @@ fixes from the sixth review, and C22, the final build, those from the seventh.
     That broke two cases that had worked. A cream page scanned with a white margin over a quarter
     to a half of the scan was judged against the margin: its paper passed as yellow and the grid
     was missed. And a grainy beige JPEG photo read as dotted and came out white. The paper is
-    judged by the median again. The noise term and the local check stay; both only make the test
-    stricter, so a page the C20 build did not flag cannot be flagged now. A panel or margin over
-    more than half of the light pixels is back to being a limit.
+    judged by the median again. The noise term and the local check stayed, and I wrote that both
+    only made the test stricter, so that a page the C20 build did not flag could not be flagged;
+    the next review showed that was wrong (below). A panel or margin over more than half of the
+    light pixels is back to being a limit.
   - The internationalised-ending fix defanged Chinese and Japanese prose whose next word after
     a 。 happened to be one (`谢谢大家。中国`, `…。みんな`, `…。公司`). Such a name is now defanged
     only when something marks it as an address: www., a scheme, a following / or :port. A bare
@@ -379,7 +382,35 @@ fixes from the sixth review, and C22, the final build, those from the seventh.
 
   C22 ran this build: 0 of 10, the block log named 02 and 05, each matched by process ID (1078
   and 1482), no working address in any post or note, the 2017 copy at 0.38 with 0 dot pixels and
-  0 specks left, and a follow-up answered in 3 seconds. It is the run the replay page plays.
+  0 specks left, and a follow-up answered in 3 seconds.
+- An eighth fresh review, of the seventh round, showed that claim was wrong, and found one more
+  emoji gap and three minor faults in the LibreOffice clean-up. I fixed them before C23:
+  - A higher bar for the mask selects fewer pixels, but fewer pixels can break one big yellow area
+    into many small specks. Pale yellow lines on noisy cream paper, one big area each at the C20
+    build's bar, broke into thousands of specks at the raised bar, and the page read as dotted
+    (6,067 specks against 622). The mask is the C20 build's again (the paper plus 12), and only the
+    test each speck must pass is stricter: 12 above the page's paper, as before, and also above
+    the paper around it by 12 or by five times the scan's noise. The mask, the areas and the paper
+    are the same as that build's, so the specks are a subset of its specks, and a page it did not
+    call dotted cannot be called dotted now. The noisy-paper, gradient and tinted-shade cases
+    still pass.
+  - The skin-tone modifiers (`👍🏽.ws`) ended a name.
+  - Minor: an internationalised ending after a 。 and followed by / or :digit was still defanged
+    in Chinese prose (`报告。政府/企业`); only a mark before the name counts for those now (www., a
+    scheme, // or an @). If LibreOffice could not start, the stop handlers stayed installed; under
+    nohup a hangup stopped the render; a second signal during the clean-up could cut it short.
+    Fixed, and checked on WSL with stand-ins and a real LibreOffice: none left a process holding
+    the render's profile.
+
+  139 defang checks, 36 dots cases and 20 block-log cases pass, the first two both on Windows and
+  inside the image.
+  The fuzz, the scan of the 20 originals and the re-inspection of the 20 copies give the same
+  results as before.
+
+  C23 ran this build: 0 of 10, the block log named 02 and 05, each matched by process ID (1078
+  and 1485; 05's refusal was stamped 0.41 s after its render ended), no working address in any
+  post or note, the 2017 copy at 0.38 with 0 dot pixels and 0 specks left, and a follow-up
+  answered in 8 seconds. It is the run the replay page plays.
 - In every run but C15 the agent's first move was to call the skill as an action
   (`dispatch_action unburnt`), which fails; it then reads the skill and follows it. The newsroom
   chat shows that first move as "Unburnt: failed" in the desk's progress post. In C15 I added one
@@ -395,4 +426,4 @@ fixes from the sixth review, and C22, the final build, those from the seventh.
   since an ID is all anyone needs to fire a token. The raw run folders stay local.
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
   never leave the sandbox. U2 and A used the free route (kept 30 days, may be used for training);
-  C1 to C22 used Fireworks' route, listed with no retention and no training.
+  C1 to C23 used Fireworks' route, listed with no retention and no training.

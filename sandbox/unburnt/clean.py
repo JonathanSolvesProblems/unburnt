@@ -71,28 +71,38 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
     def stop(signum, _frame):
         raise SystemExit(128 + signum)  # so that the finally below runs
 
-    old = {}
-    for sig in (signal.SIGTERM, signal.SIGHUP):
-        try:
-            old[sig] = signal.signal(sig, stop)
-        except ValueError:  # not the main thread
-            pass
-    proc = subprocess.Popen(
-        ["soffice", f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
-         "--convert-to", "pdf", "--outdir", str(work), str(src)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+    old: dict = {}
+    proc = None
     try:
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            try:
+                h = signal.getsignal(sig)
+                if h is not signal.SIG_IGN:  # under nohup a hangup stays ignored
+                    old[sig] = signal.signal(sig, stop)
+            except ValueError:  # not the main thread
+                pass
+        proc = subprocess.Popen(
+            ["soffice", f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
+             "--convert-to", "pdf", "--outdir", str(work), str(src)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         end = time.time() + 240
         while proc.poll() is None and time.time() < end:
             LO_PIDS.update(_pids_with(marker))
             time.sleep(0.05)
     finally:
-        for p in _pids_with(marker) | ({proc.pid} if proc.poll() is None else set()):
+        for sig in old:  # a second signal must not cut the clean-up short
+            signal.signal(sig, signal.SIG_IGN)
+        left = _pids_with(marker)
+        LO_PIDS.update(left)
+        if proc is not None and proc.poll() is None:
+            left.add(proc.pid)
+        for p in left:
             try:
                 os.kill(p, signal.SIGKILL)
             except OSError:
                 pass
-        proc.wait()
+        if proc is not None:
+            proc.wait()
         for sig, h in old.items():
             signal.signal(sig, h)
     out = work / (src.stem + ".pdf")

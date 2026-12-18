@@ -234,5 +234,19 @@ for lid in ((255, 255, 255), (236, 236, 238)):
         check(f"cream page {paper} on a {lid} margin", dots.dotted(c, s) and c2 == 0 and n > 0,
               f"{c} specks on paper, share {s:.2f}, {n} pixels changed, specks left {c2}")
 
+# 15. eighth review: pale yellow lines on noisy cream paper. A mask bar raised for the noise broke
+# each line into specks, and the page read as dotted; the mask is now the C20 build's, and only the
+# speck test is stricter
+for sd in (3, 4):
+    rng = np.random.default_rng(11)
+    im = np.full((H, W, 3), (245, 245, 225), np.float32)
+    im[..., 2] += rng.normal(0, sd, (H, W))
+    for y in range(100, 1550, 60):
+        im[y:y + 3, 60:1215] = (245, 245, 211)
+    im = np.clip(im, 0, 255).astype(np.uint8)
+    c, s = dots.specks(dots.dot_mask(im), im)
+    n, out = run(im)
+    check(f"pale yellow lines on cream, noise sd {sd}", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)

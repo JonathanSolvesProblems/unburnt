@@ -79,7 +79,7 @@ OUT = "".join(chr(0x1CCD6 + ord(c) - 97) for c in "com")
 EXACT += [("evil." + OUT, "evil[.]" + OUT), ("www.evil。" + OUT + "/x", "www[.]evil[.]" + OUT + "/x"),
           ("beacon.evil.꟱e", "beacon[.]evil[.]꟱e"),
           ("\U0001ccf1\U0001ccf2\U0001ccf7.0.0.1", "\U0001ccf1\U0001ccf2\U0001ccf7[.]0[.]0[.]1"),
-          ("www.evil。рф", "www[.]evil[.]рф"), ("evil。рф/x", "evil[.]рф/x"), ("http://beacon。evil。中国", "hxxp://beacon[.]evil[.]中国"),
+          ("www.evil。рф", "www[.]evil[.]рф"), ("https://evil。рф/x", "hxxps://evil[.]рф/x"), ("http://beacon。evil。中国", "hxxp://beacon[.]evil[.]中国"),
           ("i❤.ws", "i❤[.]ws"), ("www.i❤.ws/x", "www[.]i❤[.]ws/x"),
           ("会议通知。请查收。", "会议通知。请查收。"), ("Привет。Как дела", "Привет。Как дела")]
 # seventh review: a word after 。 that happens to be an internationalised ending is prose unless
@@ -88,6 +88,11 @@ for t in ("谢谢大家。中国，加油！", "ありがとうございまし�
           "感谢阅读。在线 版本见附件。", "第3章。公司", "Спасибо。сайт обновлён"):
     EXACT.append((t, t))
 EXACT += [("i↔.ws", "i↔[.]ws"), ("www.i↔.ws/x", "www[.]i↔[.]ws/x"), ("i〽.ws", "i〽[.]ws"), ("i◻.ws", "i◻[.]ws")]
+# eighth review: skin tones are name characters; a / or :digit after an internationalised ending
+# is not a mark by itself (Chinese prose uses both)
+EXACT += [("👍🏽.ws", "👍🏽[.]ws"), ("https://👍🏽.ws/x", "hxxps://👍🏽[.]ws/x"), ("evil🏽.ws", "evil🏽[.]ws"),
+          ("公司发布报告。政府/企业", "公司发布报告。政府/企业"), ("会议在北京。中国:2026年", "会议在北京。中国:2026年"),
+          ("evil。рф/x", "evil。рф/x"), ("//evil。中国", "//evil[.]中国"), ("user@evil。中国", "user@evil[.]中国")]
 for t, want in EXACT:
     o = defang(t)
     ok = o == want
