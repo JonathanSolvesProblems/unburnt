@@ -20,6 +20,9 @@ from . import dots
 
 URL_RE = re.compile(r"(?:https?|ftp)://[^\s\"'<>)\]}\\]+", re.I)
 UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*\\[^\s\"'<>]*")
+# In raw bytes, compressed streams throw up "\\F\..." by chance: there, a host of two or more
+# characters and a share name of printable ASCII.
+UNC_RAW_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9.-]{1,252}\\[A-Za-z0-9$._-][\x21-\x7e]*")
 PATH_USER_RE = re.compile(r"(?:[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\\/\s\"']+|/(?:home|Users)/[^/\s\"']+)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -452,7 +455,7 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
         if not m.startswith(("image/",)) or m == "image/svg+xml":
             seen = {f.excerpt for f in r.findings}
             raw = data.decode("latin-1")
-            for u in set(UNC_RE.findall(raw)):
+            for u in set(UNC_RAW_RE.findall(raw)):
                 if clip(u, 200) not in seen:
                     r.add("call_home", "medium", "raw bytes", "Windows network path in the file", clip(u, 200))
     order = {"high": 0, "medium": 1, "low": 2}

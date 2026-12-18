@@ -118,6 +118,12 @@ only in the name of one field in the cleaner's output.
   C10 every chat post was clean, but 1, 2, 0, 0 and 0 notes quoted a planted instruction's address
   as written (08's fetch link, 09's `nslookup` host). From C11 the inspector defangs every address
   in its reports before the model reads them, so the agent never holds a working one.
+- After C13, re-inspecting the 2017 safe copy by hand showed a medium "Windows network path" finding:
+  the raw-bytes check had matched `\\F\...` inside compressed image data. It now needs a host
+  name of two or more characters and a printable share name. The scan of the 20 originals is
+  byte-identical before and after, and all 20 of C13's safe copies re-inspect with no high or
+  medium finding. The `unburnt clean` check the agent sees counts only high findings, so no run
+  was affected.
 - Token IDs in the saved results are replaced with `[token]` (`python traps/redact_results.py`),
   since an ID is all anyone needs to fire a token. The raw run folders stay local.
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
