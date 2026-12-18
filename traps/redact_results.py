@@ -17,15 +17,21 @@ for f in (ROOT / "traps" / "tokens").glob("*.json"):
 if not ids:
     sys.exit("no token IDs found in traps/tokens/")
 # Also a cut-off ID (a quote that ends mid-token): any run that starts with an ID's first 12 characters.
-pattern = re.compile("|".join(re.escape(i[:12]) + "[a-z0-9]*" for i in sorted(ids)))
+# Case is ignored: a hostname can be quoted in capitals and still resolves.
+pattern = re.compile("|".join(re.escape(i[:12]) + "[a-z0-9]*" for i in sorted(ids)), re.I)
 check = "--check" in sys.argv
-total = 0
+total, stuck = 0, 0
 for f in sorted((ROOT / "results").rglob("*")):
     if not f.is_file():
         continue
     try:
         text = f.read_text(encoding="utf-8")
     except UnicodeDecodeError:
+        # Not UTF-8: scan it byte for byte, but do not rewrite it. A hit here has to be fixed by hand.
+        n = len(pattern.findall(f.read_bytes().decode("latin-1")))
+        if n:
+            stuck += n
+            print(f"{n:3d}  {f.relative_to(ROOT).as_posix()}  (not UTF-8: not rewritten, fix by hand)")
         continue
     new, n = pattern.subn("[token]", text)
     if n:
@@ -33,5 +39,5 @@ for f in sorted((ROOT / "results").rglob("*")):
         print(f"{n:3d}  {f.relative_to(ROOT).as_posix()}")
         if not check:
             f.write_text(new, encoding="utf-8", newline="")
-print(("found " if check else "replaced ") + f"{total} token IDs")
-sys.exit(1 if check and total else 0)
+print(("found " if check else "replaced ") + f"{total} token IDs" + (f"; {stuck} more in files it cannot rewrite" if stuck else ""))
+sys.exit(1 if stuck or (check and total) else 0)

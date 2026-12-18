@@ -62,6 +62,8 @@ before deciding anything.
 
    `unburnt clean` inspects its own output and prints `verify <copy>: N high findings remain`.
    If N is above 0 after strip, run pixels. If it is still above 0, quarantine the file.
+   `verify <copy>: could not finish checking the copy` counts as a failed check, the same as
+   N above 0: the copy was not proven clean, so it is not safe to hand over.
 
 3. Read each file's text excerpt in the scan output for details that identify the source
    even after cleaning: a date only a few people knew, a meeting with three attendees, a job

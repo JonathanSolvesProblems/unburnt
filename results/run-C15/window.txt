@@ -1,0 +1,7 @@
+start_utc=2026-12-18T02:46:07+00:00 trigger=mattermost #tips-desk post u9juzahkbfn79dozt1mgxbykby (reporter) mode=sandbox
+models={'requesty/fireworks/nemotron-3-ultra-nvfp4': 36} model_calls=36
+reply_utc=2026-12-18T02:46:19+00:00 blocklog_utc=2026-12-18T02:51:42+00:00 (posted by the desk host)
+input_tokens=46215 cached_input_tokens=570836 output_tokens=7571 cost_usd=0.114 (provider-billed, from the trajectory export)
+clean=16 (20 strip) notes=20 renders=20
+blocklog_post_names=[] replayed_from_saved_logs=[]
+canarytokens_fired=0 of 10 (history-C15.json, read 2026-12-18T02:54:01+00:00)

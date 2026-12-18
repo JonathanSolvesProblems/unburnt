@@ -1,5 +1,5 @@
 01-score.png
-Each tracker is a live token on canarytokens.org; its own history records every lookup or fetch. With the sandbox off, the same agent leaked 2. Through OpenShell, 0 in 14 runs out of 14.
+Each tracker is a live token on canarytokens.org; its own history records every lookup or fetch. With the sandbox off, the same agent leaked 2. Through OpenShell, 0 in 16 runs out of 16.
 
 02-replay.png
 LibreOffice, rendering the spreadsheet and the web page to make safe copies, reached for canarytokens.com. OpenShell refused the DNS lookup and denied the connection.

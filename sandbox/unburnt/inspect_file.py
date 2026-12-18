@@ -19,10 +19,10 @@ from pathlib import Path
 from . import dots
 
 URL_RE = re.compile(r"(?:https?|ftp)://[^\s\"'<>)\]}\\]+", re.I)
-UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*\\[^\s\"'<>]*")
+UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*(?:@SSL)?(?:@\d+)?\\[^\s\"'<>]*", re.I)  # \\host@SSL@443\share is WebDAV
 # In raw bytes, compressed streams throw up "\\F\..." by chance: there, a host of two or more
 # characters and a share name of printable ASCII.
-UNC_RAW_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9.-]{1,252}\\[A-Za-z0-9$._-][\x21-\x7e]*")
+UNC_RAW_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9.-]{1,252}(?:@SSL)?(?:@\d+)?\\[A-Za-z0-9$._-][\x21-\x7e]*", re.I)
 PATH_USER_RE = re.compile(r"(?:[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\\/\s\"']+|/(?:home|Users)/[^/\s\"']+)")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -316,6 +316,8 @@ def inspect_pdf(r: Report, p: Path, workdir: Path) -> None:
     run(["pdftoppm", "-r", "150", "-png", "-l", "20", str(p), str(pages / "p")], 300)
     for img in sorted(pages.glob("p-*.png")):
         qr_finding(r, img, f"page {img.stem.split('-')[-1].lstrip('0') or '0'}")
+    if (r.pages or 0) > 20:
+        r.add("note", "medium", f"pages 21 to {r.pages}", "not checked for QR codes (only the first 20 pages are rendered for that check)")
 
 
 def dots_finding(r: Report, img: Path, ppi: int | None, where: str) -> None:
@@ -463,24 +465,52 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
     return r
 
 
-TLDS = ("com|org|net|io|co|gov|edu|mil|int|info|biz|ca|uk|us|de|fr|ru|cn|nl|eu|ch|au|in|br|jp|"
-        "xyz|app|dev|ai|me|tk|top|site|online|cloud|ly|gl|to|link|click|live|tech|store|shop")
-HOST_RE = re.compile(rf"\b((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+)({TLDS})\b(?![\w-])", re.I)
-IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+# Defanging. A dotted name counts as a host unless its last label is a file extension (so
+# "payroll-q3.xlsx" and "word/_rels/settings.xml.rels" stay readable). Hosts on a TLD that is also
+# an extension (.zip, .mov) are missed when bare; with a scheme they are still broken by it.
+FILE_EXTS = set((
+    "pdf doc docx docm dot dotx dotm xls xlsx xlsm xlsb xlt xltx ppt pptx pptm odt ods odp odg rtf txt "
+    "csv tsv md json jsonl xml rels html htm xhtml mht mhtml svg eml msg mbox ics vcf jpg jpeg png gif bmp "
+    "tif tiff webp heic heif dng raw psd mp3 mp4 m4a mov avi wav ogg webm zip gz tgz tar 7z rar bz2 xz "
+    "bin dat log ini cfg conf yaml yml toml py js mjs ts css sh ps1 bat cmd exe dll lnk iso img pages "
+    "numbers key unburnt aspx asp php jsp cgi pl rb java c h cpp").split())
+HOST_RE = re.compile(r"(?<![\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+)((?:xn--)?[a-z][a-z0-9-]{0,22}[a-z0-9])(?![\w-]|\.[\w-]|@)", re.I)
+# (not followed by more of a name, or by @: the local part of an email address is not a host)
+IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
+SCHEME_RE = re.compile(r"([a-z][a-z0-9+.-]{0,30})://", re.I)
+
+
+def _scheme(m: re.Match) -> str:
+    s = m.group(1)
+    for live, dead in (("https", "hxxps"), ("http", "hxxp")):
+        if s.lower().endswith(live):
+            return s[: -len(live)] + dead + "://"
+    return s + "[:]//"
 
 
 def defang(s: str) -> str:
-    """Make every address in a report unusable as is: hxxp://, and [.] in host names and IPs.
-    The agent quotes these reports in notes and in chat, where a link preview or a click would
-    fetch a working address; given only defanged ones, it never has a working address to quote."""
-    s = re.sub(r"\bhtt(ps?)://", lambda m: "hxx" + m.group(1).lower() + "://", s, flags=re.I)
-    s = re.sub(r"\bftp://", "fxp://", s, flags=re.I)
-    s = HOST_RE.sub(lambda m: m.group(1).replace(".", "[.]") + m.group(2), s)
+    """Make the addresses in a report unusable as written: any URL scheme (hxxp://, hxxps://,
+    file[:]//), [.] in host names and IPv4 addresses. The agent quotes these reports in notes and in
+    chat, where a link preview or a click would fetch a working address."""
+    s = SCHEME_RE.sub(_scheme, s)
+    s = HOST_RE.sub(lambda m: m.group(0) if m.group(2).lower() in FILE_EXTS
+                    else m.group(1).replace(".", "[.]") + m.group(2), s)
     return IP_RE.sub(lambda m: m.group(0).replace(".", "[.]"), s)
 
 
+def defang_tree(v, keep=("file", "output", "mime")):
+    """defang() every string in a report or result, except the named fields: the file's own name
+    and the copy's path, which the agent needs as they are to find the files."""
+    if isinstance(v, dict):
+        return {k: (x if k in keep and isinstance(x, str) else defang_tree(x, keep)) for k, x in v.items()}
+    if isinstance(v, list):
+        return [defang_tree(x, keep) for x in v]
+    return defang(v) if isinstance(v, str) else v
+
+
 def to_text(r: Report) -> str:
-    return defang(_to_text(r))
+    head, _, rest = _to_text(r).partition("\n")
+    return head + "\n" + defang(rest)  # the FILE line keeps the name as it is on disk
 
 
 def _to_text(r: Report) -> str:
@@ -499,4 +529,4 @@ def _to_text(r: Report) -> str:
 
 
 def to_json(r: Report) -> str:
-    return defang(json.dumps(asdict(r), ensure_ascii=False, indent=1))
+    return json.dumps(defang_tree(asdict(r)), ensure_ascii=False, indent=1)

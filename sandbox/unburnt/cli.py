@@ -50,14 +50,19 @@ def cmd_clean(a) -> int:
         else:
             res = clean.strip(src, out_dir)
     except Exception as e:  # noqa: BLE001
-        print(json.dumps({"mode": a.mode, "error": str(e)}))
+        print(json.dumps({"mode": a.mode, "error": inspect_file.defang(str(e))}))
         return 2
-    print(inspect_file.defang(json.dumps(res)))
+    print(json.dumps(inspect_file.defang_tree(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
     left = [f for f in v.findings if f.severity == "high"]
-    print(inspect_file.defang(f"verify {Path(res['output']).name}: {len(left)} high findings remain"
-          + ("" if not left else ":\n" + "\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
+    name = Path(res["output"]).name
+    if v.errors:  # a check that did not finish proves nothing: say so and fail
+        print(f"verify {name}: could not finish checking the copy ({len(left)} high findings so far):\n"
+              + inspect_file.defang("\n".join(f"! {e}" for e in v.errors)))
+        return 1
+    print(f"verify {name}: {len(left)} high findings remain"
+          + ("" if not left else ":\n" + inspect_file.defang("\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
     return 0 if not left else 1
 
 

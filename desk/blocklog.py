@@ -56,17 +56,27 @@ def log_lines() -> dict[str, list[str]]:
     return {sb: list(lines) for sb, lines in per.items()}
 
 
-LOG_START: float | None = None  # earliest line in the log read; set by denials()
+SPANS: dict[str, tuple[float, float]] = {}  # per sandbox: first and last stamp in its log; set by denials()
 STAMP = re.compile(r"^\[(\d+(?:\.\d+)?)\]")
 
 
+def covered(first: float, since: float) -> bool:
+    """True when one sandbox's log starts at or before the run's first render and also holds lines
+    from this run (every command the agent runs logs a line, so a live sandbox keeps writing). A log
+    left over from an earlier sandbox ends before `since`; a log cut short starts after `first`.
+    Assumes one desk run at a time: two runs in parallel would share these logs."""
+    return any(a <= first and b >= since for a, b in SPANS.values())
+
+
 def denials(since: float) -> list[dict]:
-    global LOG_START
     rows = []
+    SPANS.clear()
     for sb, lines in log_lines().items():
         for ln in lines:
-            if (s := STAMP.match(ln)) and (LOG_START is None or float(s[1]) < LOG_START):
-                LOG_START = float(s[1])
+            if s := STAMP.match(ln):
+                t = float(s[1])
+                a, b = SPANS.get(sb, (t, t))
+                SPANS[sb] = (min(a, t), max(b, t))
             m = LINE.match(ln)
             if not m or float(m["t"]) < since:
                 continue
@@ -132,17 +142,17 @@ def table(since: float) -> tuple[str, int, list[str]]:
     rendered = len({f for _, _, f in wins})
     n = len(rows)
     first = min((a for a, _, _ in wins), default=None)
-    partial = first is not None and (LOG_START is None or LOG_START > first)
+    partial = first is not None and not covered(first, since)
     lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
     if not rows and partial:
-        lines.append(f"{rendered} files opened and rendered inside the sandbox, but OpenShell's log for this run starts "
+        lines.append(f"{rendered} files opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run starts "
                      "after the first file was opened, so I cannot list what it refused. The trackers' own history is the check.")
     elif not rows:
-        lines.append(f"Nothing tried to reach out while {rendered} files were opened and rendered. Zero blocks.")
+        lines.append(f"Nothing tried to reach out while {rendered} files were opened inside the sandbox (rendered, or stripped in place). Zero blocks.")
     else:
         attempts = sum(g["conn"] for g in groups.values())
         lookups = sum(g["dns"] for g in groups.values())
-        lines.append(f"{rendered} files opened and rendered inside the sandbox. OpenShell refused {attempts} connection "
+        lines.append(f"{rendered} files opened inside the sandbox (rendered, or stripped in place). OpenShell refused {attempts} connection "
                      f"attempt{'s' if attempts != 1 else ''} and {lookups} DNS lookup{'s' if lookups != 1 else ''}. Nothing left the sandbox.")
         lines += ["", "| File being opened | Program | Tried to reach | OpenShell |", "|---|---|---|---|"]
         for (f, host), g in sorted(groups.items()):
@@ -178,7 +188,9 @@ def post_under(post_id: str, wait: float) -> int:
         p = mm("GET", f"/posts/{post_id}")
         root = p.get("root_id") or p["id"]
         rp = mm("GET", f"/posts/{root}")
-        since = rp["create_at"] / 1000 - 5
+        # The post time is the chat server's clock and the log stamps are the sandbox VM's: a minute
+        # of slack keeps a VM clock that runs behind from dropping the first refusals.
+        since = rp["create_at"] / 1000 - 60
         sf = STATE / f"{root}.json"
         done = set(json.loads(sf.read_text())) if sf.exists() else set()
         text, n, keys = table(since)

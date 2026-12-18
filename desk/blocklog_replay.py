@@ -3,7 +3,9 @@ Usage (Linux or WSL): python3 desk/blocklog_replay.py results/run-C2
 (RUN_DIR holds activity.jsonl and the OpenShell lines in ocsf*.log). Writes a scratch copy of the
 activity log to RUN_DIR/../_ws, which it removes again."""
 import glob
+import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -17,10 +19,13 @@ for f in glob.glob(str(run / "ocsf*.log")):
     lines |= {l.strip() for l in text if "DENIED" in l}
     if "denials" not in Path(f).name:  # a full log: where it starts says whether it is complete
         starts += [float(s[1]) for l in text if (s := blocklog.STAMP.match(l.strip()))]
-blocklog.LOG_START = min(starts) if starts else 0.0  # a saved denial list alone is taken as complete
 
 
 def denials(since):
+    blocklog.SPANS.clear()
+    # Only the DENIED lines were kept for the earliest runs: the span check cannot be made, and the
+    # output says so below instead of warning or vouching.
+    blocklog.SPANS["saved"] = (min(starts), max(starts)) if starts else (0.0, float("inf"))
     rows = []
     for ln in lines:
         m = blocklog.LINE.match(ln)
@@ -39,14 +44,22 @@ def denials(since):
 
 blocklog.denials = denials
 blocklog.WORKSPACE = run.parent / "_ws"
+activity = (run / "activity.jsonl").read_text()
 stamps = [float(m["t"]) for l in lines if (m := blocklog.LINE.match(l))]
-if not stamps:
-    sys.exit(f"no OpenShell denials saved in {run}")
+events = [json.loads(l)["t"] for l in activity.splitlines() if l.strip().startswith("{")]
+if not stamps and not events:
+    sys.exit(f"no OpenShell denials and no renders saved in {run}")
+# The run starts at the reporter's post (window.txt); without it, at the first render or refusal.
+# A minute of slack either way, so every render of the run falls inside the window however long it ran.
+win = (run / "window.txt").read_text() if (run / "window.txt").exists() else ""
+start = next((datetime.fromisoformat(w.split("=", 1)[1]).timestamp() for w in win.split() if w.startswith("start_utc=")), None)
+since = (start if start is not None else min(stamps + events)) - 60
 (blocklog.WORKSPACE / ".unburnt").mkdir(parents=True, exist_ok=True)
-(blocklog.WORKSPACE / ".unburnt" / "activity.jsonl").write_text((run / "activity.jsonl").read_text())
-since = min(stamps) - 300
+(blocklog.WORKSPACE / ".unburnt" / "activity.jsonl").write_text(activity)
 try:
     print(blocklog.table(since)[0])
+    if not starts:
+        print("\n(Only OpenShell's DENIED lines were saved for this run, so this replay cannot check that the log covered the whole run.)")
 finally:
     import shutil
     shutil.rmtree(blocklog.WORKSPACE, ignore_errors=True)

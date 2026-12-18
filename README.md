@@ -35,11 +35,13 @@ reviewer, and the sender's printer name. Every safe copy is re-inspected after c
 scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
 
-Thirteen more runs started the way a reporter would, with a post in the newsroom chat, on a model
-route that keeps nothing: **0 of 10 every time**. The median run took under six minutes from the
-post to the reply and cost $0.10 to $0.20 in model calls. The brief, the first three safe copies
-and their notes landed in the thread, and the host's post under it named the two files OpenShell
-stopped. A follow-up question in the same thread got an answer in seconds.
+Fifteen more runs started the way a reporter would, with a post in the newsroom chat, on a model
+route that keeps nothing: **0 of 10 every time**. The median run took six minutes from the post to
+OpenShell's block log and cost $0.13 in model calls ($0.06 to $0.20). The brief, the first three
+safe copies and their notes landed in the thread, and the host's post under it named the two files
+OpenShell stopped. A follow-up question in the same thread got an answer in seconds. One run (C15)
+tested a one-line change to the skill that made the agent skip it; the copies came out worse and
+OpenShell still held at 0 of 10. The change is reverted, and the results file says what went wrong.
 Details, run windows and disclosures: [results/RESULTS.md](results/RESULTS.md).
 
 **Replay a recorded run in your browser**, with no account and no key:
@@ -53,7 +55,7 @@ uploading it. It is built from this repository's results by `python site/build.p
 
 Requirements: Windows 11 with WSL 2 (Ubuntu 24.04, KVM available) or Linux; Docker to build
 the sandbox image; a Requesty API key. The free tier works for the demo files; real tips need
-the no-retention route, which needs credit (about $0.10 to $0.20 per 20-file run).
+the no-retention route, which needs credit (about $0.06 to $0.20 per 20-file run).
 
 ```bash
 # 1. Build the sandbox image and export it as a root filesystem for OpenShell's VM driver

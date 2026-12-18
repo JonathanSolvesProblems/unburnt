@@ -8,3 +8,4 @@ traps/tokens/
 *.tar
 traps/files/
 traps/manifest.json
+broll/

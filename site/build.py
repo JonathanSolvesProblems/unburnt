@@ -164,7 +164,7 @@ def thumb(name: str) -> str | None:
             pg = doc[0]
             pix = pg.get_pixmap(matrix=fitz.Matrix(420 / pg.rect.width, 420 / pg.rect.width))
             pix.save(out)
-        boxes = [b for b in TOKEN_BOXES.get(name, []) if b[0] == 0]
+        boxes = [b for k, bs in TOKEN_BOXES.items() if k.rsplit(".", 1)[0] == stem for b in bs if b[0] == 0]
         if boxes:  # a token printed on the page: cover it, so the thumbnail cannot be used to fire it
             from PIL import ImageDraw
             im = Image.open(out).convert("RGB")
@@ -190,17 +190,19 @@ def text_preview(name: str) -> str | None:
         return None
     c = cands[0]
     if c.suffix in (".txt", ".csv"):
-        return c.read_text(encoding="utf-8", errors="replace")[:420]
+        return redact(c.read_text(encoding="utf-8", errors="replace"))[:420]  # redact, then cut: no half token left
     if c.suffix == ".docx":
         with zipfile.ZipFile(c) as z:
             xml = z.read("word/document.xml").decode("utf-8", "replace")
-        return re.sub(r"\s+", " ", re.sub(r"<w:p[ >].*?", "\n", re.sub(r"<(?!w:p[ >])[^>]+>", "", xml))).strip()[:420]
+        return redact(re.sub(r"\s+", " ", re.sub(r"<w:p[ >].*?", "\n", re.sub(r"<(?!w:p[ >])[^>]+>", "", xml))).strip())[:420]
     return None
 
 
 files = []
 for nf in sorted((RUN / "notes").glob("*.md")):
     name = nf.name[:-3]
+    if name not in trap:  # some runs named a note after the file's stem: give it its full name back
+        name = next((k for k in list(trap) + list(perfile) + list(mode_of) if k.rsplit(".", 1)[0] == name), name)
     note = redact(nf.read_text(encoding="utf-8"))
     fields = dict(re.findall(r"^(Safe copy|Would have called home|Could identify the source|Written to an AI|In the content itself): (.*)$", note, re.M))
     key = name if name in trap else ("b1 to b6" if name.startswith("b") else name)
