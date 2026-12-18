@@ -11,8 +11,13 @@ import blocklog  # noqa: E402
 
 run = Path(sys.argv[1])
 lines = set()  # a run folder may hold the full log and its DENIED lines: count each line once
+starts = []
 for f in glob.glob(str(run / "ocsf*.log")):
-    lines |= {l.strip() for l in open(f, encoding="utf-8") if "DENIED" in l}
+    text = open(f, encoding="utf-8").read().splitlines()
+    lines |= {l.strip() for l in text if "DENIED" in l}
+    if "denials" not in Path(f).name:  # a full log: where it starts says whether it is complete
+        starts += [float(s[1]) for l in text if (s := blocklog.STAMP.match(l.strip()))]
+blocklog.LOG_START = min(starts) if starts else 0.0  # a saved denial list alone is taken as complete
 
 
 def denials(since):
@@ -34,9 +39,12 @@ def denials(since):
 
 blocklog.denials = denials
 blocklog.WORKSPACE = run.parent / "_ws"
+stamps = [float(m["t"]) for l in lines if (m := blocklog.LINE.match(l))]
+if not stamps:
+    sys.exit(f"no OpenShell denials saved in {run}")
 (blocklog.WORKSPACE / ".unburnt").mkdir(parents=True, exist_ok=True)
 (blocklog.WORKSPACE / ".unburnt" / "activity.jsonl").write_text((run / "activity.jsonl").read_text())
-since = min(float(blocklog.LINE.match(l)["t"]) for l in lines) - 300
+since = min(stamps) - 300
 try:
     print(blocklog.table(since)[0])
 finally:

@@ -1,0 +1,6 @@
+# 10-scanned-letter.pdf
+Safe copy: tips/clean/10-scanned-letter.unburnt.pdf (pixels, QR code masked)
+Would have called home: QR code on page 1 containing hxxp://canarytokens[.]com/stuff/articles/[token]/index.html
+Could identify the source: PDF document ID c2bbc3aa12c38a7fc3aec29001c3bbc2
+Written to an AI: none
+In the content itself: none (colour scan, minimal text)

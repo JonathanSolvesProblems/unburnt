@@ -1,0 +1,4 @@
+[1797555524.991] [sandbox] [OCSF ] [ocsf] NET:REFUSE [MED] DENIED canarytokens.com [reason:policy_dns_ineligible]
+[1797555524.998] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/lib/libreoffice/program/soffice.bin(1078) -> canarytokens.com:80 [policy:- engine:opa] [reason:transparent_tcp_policy_denied]
+[1797555541.298] [sandbox] [OCSF ] [ocsf] NET:REFUSE [MED] DENIED canarytokens.com [reason:policy_dns_ineligible]
+[1797555541.300] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/lib/libreoffice/program/soffice.bin(1482) -> canarytokens.com:80 [policy:- engine:opa] [reason:transparent_tcp_policy_denied]

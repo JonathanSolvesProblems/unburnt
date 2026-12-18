@@ -61,7 +61,10 @@ if not isinstance(c["reporter"].get("id"), str) or len(c["reporter"]["id"]) != 2
     st, _, d = call("POST", "/users", {k: c["reporter"][k] for k in ("username", "email", "password")}, token=tok)
     c["reporter"]["id"] = d["id"] if st in (200, 201) else call("GET", f"/users/username/{c['reporter']['username']}", token=tok)[2]["id"]
 
-call("PUT", "/config/patch", {"ServiceSettings": {"EnableBotAccountCreation": True, "EnableUserAccessTokens": True},
+# Link previews off: the server would fetch any address the desk quotes, and a tracker's
+# address fires on that fetch. The skill also writes addresses defanged (hxxp://, [.]).
+call("PUT", "/config/patch", {"ServiceSettings": {"EnableBotAccountCreation": True, "EnableUserAccessTokens": True,
+                                                  "EnableLinkPreviews": False, "EnablePermalinkPreviews": False},
                               "TeamSettings": {"EnableOpenServer": False}}, token=tok)
 st, _, team = call("POST", "/teams", {"name": "newsroom", "display_name": "Newsroom", "type": "I"}, token=tok)
 if st not in (200, 201):

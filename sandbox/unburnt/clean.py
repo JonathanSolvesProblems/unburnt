@@ -2,7 +2,8 @@
 
 pixels: render every page to an image and rebuild a PDF from the images only (the method of
         Freedom of the Press Foundation's Dangerzone). Links, scripts, fields, metadata and
-        hidden text do not survive; optionally paint printer tracking dots white first.
+        hidden text do not survive. On a page with printer tracking dots the paper is whitened
+        first, which removes the dots and their halos; QR codes are covered.
 strip:  keep the file's own format and layout and remove metadata with MAT2. Only for files
         with nothing active in them: remote references survive this mode.
 """
@@ -137,12 +138,14 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
         pages = sorted(work.glob("pg-*.png"))
         if not pages:
             raise RuntimeError("no pages rendered")
-        masked = 0
+        whitened, dot_pages = 0, 0
         qr = 0
         doc = fitz.open()
         for pg in pages:
             if mask_dots:
-                masked += dots.mask(pg, pg)
+                n = dots.mask(pg, pg)
+                whitened += n
+                dot_pages += n > 0
             if not keep_qr:
                 qr += mask_qr(pg)
             im = Image.open(pg)
@@ -158,7 +161,8 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
         doc.save(out, garbage=4, deflate=True)
         doc.close()
     return {"mode": "pixels", "output": str(out), "pages": len(pages), "dpi": dpi,
-            "dot_pixels_masked": masked, "qr_codes_masked": qr, "grayscale": grayscale,
+            "pages_with_printer_dots_removed": dot_pages, "pixels_whitened_on_those_pages": whitened,
+            "qr_codes_masked": qr, "grayscale": grayscale,
             "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
 
 

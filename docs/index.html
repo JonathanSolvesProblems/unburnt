@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unburnt: a recorded run, replayed</title>
+<meta name="description" content="An OpenClaw agent opened ten tracker-laden files inside NVIDIA OpenShell. None of them called home. Replay the recorded run and check the numbers.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <p class="kicker">OpenClaw Challenge, Round 2 &middot; NVIDIA OpenShell</p>
+    <h1><span class="word">Unburnt</span></h1>
+    <p class="dek">A source sends a newsroom twenty files. Ten of them are built to call home the moment someone opens them. An OpenClaw agent opens all twenty inside an NVIDIA OpenShell sandbox with no route out, writes the reporter a risk note for each, and hands back clean copies in the newsroom chat.</p>
+  </div>
+</header>
+
+<main>
+<section class="wrap score" aria-labelledby="score-h">
+  <h2 id="score-h">Ten trackers. Who heard back.</h2>
+  <p class="sub">Each tracker is a live token on <a href="https://canarytokens.org">canarytokens.org</a> (Thinkst). The token's own history records every lookup or fetch, from anywhere. I cannot edit it.</p>
+  <div id="score-big" class="big"></div>
+  <div class="table-scroll"><table id="score-table" class="grid"></table></div>
+  <p class="fine">Filled square: that file's token was reached in that run's window. Hollow: silent. Click a run's name for the raw history.</p>
+</section>
+
+<section class="replay-sec" aria-labelledby="replay-h">
+  <div class="wrap">
+    <h2 id="replay-h">Replay the run</h2>
+    <p class="sub" id="replay-sub"></p>
+    <div class="controls">
+      <button id="play" type="button">&#9654; Replay</button>
+      <button id="end" type="button">Skip to the end</button>
+      <span class="clock" id="clock">T+0:00</span>
+      <span class="speed">played at 20&times; speed</span>
+    </div>
+    <div class="replay">
+      <div class="chat" aria-label="The newsroom chat thread">
+        <div class="chat-head"># tips-desk</div>
+        <div id="chat"></div>
+      </div>
+      <div class="desk">
+        <div class="desk-head">Inside the sandbox</div>
+        <ol id="tiles" class="tiles"></ol>
+        <div class="log-head">OpenShell and the agent, as logged</div>
+        <ol id="log" class="log"></ol>
+      </div>
+    </div>
+    <div class="followup" id="followup" hidden>
+      <h3>Afterwards, in the same thread</h3>
+      <p class="sub" id="followup-sub"></p>
+      <div class="chat"><div id="followup-chat"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="files-h">
+  <h2 id="files-h">The twenty files</h2>
+  <p class="sub">What each file carried (registered before the first scored run), what the desk chose, what its note told the reporter, and page one of the copy it handed back.</p>
+  <div id="cards" class="cards"></div>
+</section>
+
+<section class="dots-sec" aria-labelledby="dots-h">
+  <div class="wrap">
+    <h2 id="dots-h">The page that was published in 2017</h2>
+    <p class="sub">In June 2017 a newsroom published a scanned report with the printer's yellow tracking dots still on it. Within days, Errata Security decoded them in public: printer serial 29535218, printed 9 May 2017 at 6:20. File 11 is that scan.</p>
+    <div class="triptych">
+      <figure><img src="img/dots-original.png" alt="A strip of page one of the 2017 scan, as published"><figcaption>As published. The dots are there; you can't see them.</figcaption></figure>
+      <figure><img src="img/dots-yellow.png" alt="The same strip with only the yellow toner shown, revealing a repeating dot grid"><figcaption>Only the yellow toner, the way the desk looks at it.</figcaption></figure>
+      <figure><img src="img/dots-clean.png" alt="The same strip in the desk's safe copy, with the paper whitened and the dots gone"><figcaption>The desk's safe copy: the paper whitened, dots and all.</figcaption></figure>
+    </div>
+    <p id="dots-finding" class="finding"></p>
+    <div class="finder">
+      <h3>Run the dot finder yourself</h3>
+      <p>This is the desk's detection rule (<a id="dots-src" href="#">dots.py</a>), ported to your browser: a pixel counts as yellow toner when red and green are well above blue, and tracking dots show up as hundreds of tiny separate specks. Your image stays on your machine. Decoding the serial uses DEDA inside the sandbox and is not run here.</p>
+      <div class="finder-row">
+        <canvas id="finder-canvas" width="360" height="240" aria-label="Image being checked, specks marked in red"></canvas>
+        <div class="finder-out">
+          <button id="finder-run" type="button">Find dots in the 2017 strip</button>
+          <label class="file">Or check your own scan <input id="finder-file" type="file" accept="image/*"></label>
+          <dl id="finder-res"></dl>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap check" aria-labelledby="check-h">
+  <h2 id="check-h">Check it yourself</h2>
+  <ul id="check-list"></ul>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <p id="foot"></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

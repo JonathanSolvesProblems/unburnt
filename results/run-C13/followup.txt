@@ -1,0 +1,12 @@
+A follow-up in the same thread, after C13's block log (18 Dec 2026). The reporter asked; the desk answered in
+5 seconds from its session: no render ran and no file in the desk changed, and the block-log hook
+fired but had nothing new to post. Saved as posted.
+
+--- reporter 01:45:35Z
+Thanks. Is the 2017 report safe to publish now? And which file worries you most for the source?
+--- unburnt (bot) 01:45:40Z
+**2017 report:** The safe copy (`11-scanned-report-2017.unburnt.pdf`) is clean — printer tracking dots (serial 29535218, printed 2017-05-09 06:20:00) were decoded on page 1 and removed (2 pages, ~1.5M pixels whitened). Page 5 had an undecoded dot grid; that's also gone in the pixels render. No call-home, no AI instructions, no other metadata. **Safe to publish the safe copy.**
+
+**File that worries me most for the source:** **12-outfall-photo.jpg** — it carried GPS coordinates (45.4215, -75.6972), the device owner name "R. Example", and a camera serial number (032021001234). That's a direct line to a specific person and device. The safe copy strips all of it, but the original is extremely identifying.
+
+Runner-up: **13-board-talking-points.docx** has a named commenter ("Dana Whitfield") in the comments.xml, and **07-hr-complaint.docx** names a specific date (2 Dec) and retaliation (night shifts) that could narrow the source pool significantly. Five files share revision-session IDs (rsidRoot 00B47730), linking them to one editing environment.

@@ -52,12 +52,12 @@ def cmd_clean(a) -> int:
     except Exception as e:  # noqa: BLE001
         print(json.dumps({"mode": a.mode, "error": str(e)}))
         return 2
-    print(json.dumps(res))
+    print(inspect_file.defang(json.dumps(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
     left = [f for f in v.findings if f.severity == "high"]
-    print(f"verify {Path(res['output']).name}: {len(left)} high findings remain"
-          + ("" if not left else ":\n" + "\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left)))
+    print(inspect_file.defang(f"verify {Path(res['output']).name}: {len(left)} high findings remain"
+          + ("" if not left else ":\n" + "\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
     return 0 if not left else 1
 
 
@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("clean")
     p.add_argument("file")
     p.add_argument("--mode", choices=["pixels", "strip"], required=True)
-    p.add_argument("--keep-dots", action="store_true", help="do not paint printer dots white")
+    p.add_argument("--keep-dots", action="store_true", help="leave printer dots in (no whitening on dotted pages)")
     p.add_argument("--keep-qr", action="store_true", help="do not cover QR codes")
     p.add_argument("--grayscale", action="store_true")
     p.add_argument("--out")

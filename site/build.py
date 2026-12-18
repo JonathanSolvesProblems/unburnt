@@ -1,0 +1,289 @@
+"""Build the public replay page's data from the committed results: docs/data/replay.json, the
+safe-copy thumbnails, and the 2017 dots crops. The page (docs/index.html) only reads these files.
+
+Usage: python site/build.py [RUN_LABEL]   (default: the latest results/run-C*)
+Needs: PyMuPDF, Pillow, numpy. Safe copies come from tmp/run-LABEL/clean (the run's own output);
+the 2017 scan from data/public/intercept-2017-nsa-report.pdf (see README, step 2).
+Token addresses are shown as [token] so a click on this page cannot set one off."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import fitz
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+RES = ROOT / "results"
+REPO = "https://github.com/JonathanSolvesProblems/unburnt"
+
+runs = sorted((p.name[4:] for p in RES.glob("run-C*")), key=lambda s: int(s[1:]))
+LABEL = sys.argv[1] if len(sys.argv) > 1 else runs[-1]
+RUN = RES / f"run-{LABEL}"
+
+
+CT = r"canarytokens(?:\.|\[\.\])com"  # plain or defanged
+TOKEN_IDS = {i for f in (ROOT / "traps" / "tokens").glob("*.json")
+             for i in re.findall(r"\b[a-z0-9]{25}\b", f.read_text(encoding="utf-8", errors="replace"))}
+
+
+def redact(s: str) -> str:
+    for i in TOKEN_IDS:  # the IDs, cut-off ones too, where traps/tokens/ is present; the patterns below otherwise
+        s = re.sub(re.escape(i[:12]) + "[a-z0-9]*", "[token]", s)
+    s = re.sub(rf"[a-z0-9]{{20,}}(?=(?:\.|\[\.\]){CT})", "[token]", s)
+    return re.sub(rf"({CT}/\S*?)\b[a-z0-9]{{20,}}\b", r"\1[token]", s)
+
+
+def utc(day: str, hms: str) -> float:
+    return datetime.fromisoformat(f"{day}T{hms}+00:00").timestamp()
+
+
+# ---------- the score, every condition ----------
+CONDITIONS = [
+    ("N", "Opened normally", "Word, Excel and Edge on a Windows laptop, or doing what the file asks"),
+    ("A", "Sandbox off", "the same OpenClaw agent, skill, model and files, tools on the host"),
+    ("U2", "Unburnt, scored run", "every tool inside OpenShell, policy sealed, started from the command line"),
+] + [(r, f"Unburnt, chat run {r}", "started by a reporter's post in the newsroom chat") for r in runs]
+
+score, perfile = [], {}
+for code, name, what in CONDITIONS:
+    h = json.loads((RES / f"history-{code}.json").read_text())
+    rows = h["rows"]
+    for r in rows:
+        perfile.setdefault(r["file"], {})[code] = r["hits"]
+    score.append({"code": code, "name": name, "what": what, "fired": sum(1 for r in rows if r["hits"]),
+                  "of": len(rows), "hits": sum(r["hits"] for r in rows),
+                  "since": h["since_utc"], "url": f"{REPO}/blob/main/results/history-{code}.json"})
+
+# ---------- the trap set, as pre-registered ----------
+trap = {}
+for m in re.finditer(r"^\| (\d\d|b1 to b6) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|", (RES / "trapset.md").read_text(encoding="utf-8"), re.M):
+    trap[m.group(2).strip()] = {"carries": m.group(3).strip(), "token": m.group(4).strip()}
+
+# ---------- the run: thread, tool calls, renders, denials ----------
+window = (RUN / "window.txt").read_text(encoding="utf-8")
+start_iso = re.search(r"start_utc=(\S+)", window).group(1)
+day = start_iso[:10]
+t0 = datetime.fromisoformat(start_iso).timestamp()
+cost = re.search(r"cost_usd=([\d.]+)", window)
+calls = re.search(r"model_calls=(\d+)|model_requests=(\d+)", window)
+
+thread = []
+for m in re.finditer(r"^--- (reporter|unburnt \(bot\)) (\d\d:\d\d:\d\d)Z(?:  files: \[(.*?)\])?\n(.*?)(?=^--- |\Z)",
+                     (RUN / "thread.txt").read_text(encoding="utf-8"), re.M | re.S):
+    who, hms, files, text = m.groups()
+    thread.append({"who": "reporter" if who == "reporter" else "unburnt", "t": utc(day, hms) - t0,
+                   "files": re.findall(r"'([^']+)'", files or ""), "text": redact(text.strip())})
+
+events = [{"t": p["t"], "kind": "post" if p["who"] == "reporter" else "reply", "i": i, "files": p["files"]}
+          for i, p in enumerate(thread)]
+
+# a later question in the same thread, if one was asked and saved (results/run-X/followup.txt)
+followup = []
+if (RUN / "followup.txt").exists():
+    ft = (RUN / "followup.txt").read_text(encoding="utf-8")
+    for m in re.finditer(r"^--- (reporter|unburnt \(bot\)) (\d\d:\d\d:\d\d)Z(?:  files: \[(.*?)\])?\n(.*?)(?=^--- |\Z)", ft, re.M | re.S):
+        who, hms, files, text = m.groups()
+        followup.append({"who": "reporter" if who == "reporter" else "unburnt", "t": utc(day, hms) - t0,
+                         "files": re.findall(r"'([^']+)'", files or ""), "text": redact(text.strip())})
+for line in (RUN / "trajectory.txt").read_text(encoding="utf-8").splitlines():
+    m = re.match(r"(\d\d:\d\d:\d\d)Z tool\.call\s+\S+\s+(\w+) (\{.*)", line)
+    if not m:
+        continue
+    hms, tool, rest = m.groups()
+    if tool == "exec":
+        cmd = re.search(r'"command":"(.*?)"(?:,"|})', rest)
+        cmd = cmd.group(1) if cmd else rest
+        cleans = re.findall(r"unburnt clean tips/inbox/(\S+) --mode (\w+)", cmd)
+        if cleans:
+            modes = sorted({m_ for _, m_ in cleans})
+            text = f"unburnt clean: {len(cleans)} files as {' and '.join(modes)}"
+        else:
+            text = cmd.split(" && ")[0][:90]
+    elif tool == "write":
+        p = re.search(r'"path":"([^"]+)"', rest)
+        text = f"write {p.group(1) if p else ''}"
+    else:
+        text = f"{tool} {rest[:60]}"
+    events.append({"t": utc(day, hms) - t0, "kind": "tool", "tool": tool, "text": redact(text)})
+
+act = [json.loads(x) for x in (RUN / "activity.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+wins, mode_of = [], {}
+for a in act:
+    if a["event"] == "render_start":
+        wins.append([a["t"], None, a["file"]])
+        mode_of[a["file"]] = a["mode"]
+        events.append({"t": a["t"] - t0, "kind": "render", "file": a["file"], "mode": a["mode"]})
+    elif a["event"] == "render_end":
+        for w in reversed(wins):
+            if w[2] == a["file"] and w[1] is None:
+                w[1] = a["t"]
+                break
+
+denials = {}
+for line in (RUN / "ocsf-denials.log").read_text(encoding="utf-8").splitlines():
+    m = re.match(r"\[(\d+\.\d+)\].*?(NET:\w+) \[\w+\] DENIED (.*?) \[(?:policy:[^\]]*\] \[)?(?:engine:\w+\] \[)?reason:(\w+)\]", line)
+    if not m:
+        continue
+    t, kind, what, reason = float(m.group(1)), m.group(2), m.group(3), m.group(4)
+    hits = [(a, f) for a, b, f in wins if b is not None and a <= t <= b + 2]
+    f = max(hits)[1] if hits else None
+    what = re.sub(r"\(\d+\)", "", what).replace("/usr/lib/libreoffice/program/", "")
+    d = {"t": t - t0, "kind": "denial", "file": f, "what": what,
+         "why": {"policy_dns_ineligible": "DNS lookup refused", "transparent_tcp_policy_denied": "connection denied"}.get(reason, reason),
+         "raw": redact(line[line.index("NET:"):])}
+    events.append(d)
+    if f:
+        denials.setdefault(f, []).append(d)
+events.sort(key=lambda e: e["t"])
+
+# ---------- per file: note, thumbnail ----------
+CLEAN = ROOT / "tmp" / f"run-{LABEL}" / "clean"
+THUMBS = DOCS / "img" / "thumbs"
+THUMBS.mkdir(parents=True, exist_ok=True)
+# where a trap prints its token on the page (site/token_boxes.py finds them, inside the sandbox image)
+TOKEN_BOXES = json.loads((ROOT / "site" / "token_boxes.json").read_text(encoding="utf-8")) \
+    if (ROOT / "site" / "token_boxes.json").exists() else {}
+
+
+def thumb(name: str) -> str | None:
+    stem = name.rsplit(".", 1)[0]
+    cands = list(CLEAN.glob(f"{stem}.unburnt.*"))
+    if not cands:
+        return None
+    c = cands[0]
+    out = THUMBS / f"{stem}.png"
+    if c.suffix == ".pdf":
+        with fitz.open(c) as doc:
+            pg = doc[0]
+            pix = pg.get_pixmap(matrix=fitz.Matrix(420 / pg.rect.width, 420 / pg.rect.width))
+            pix.save(out)
+        boxes = [b for b in TOKEN_BOXES.get(name, []) if b[0] == 0]
+        if boxes:  # a token printed on the page: cover it, so the thumbnail cannot be used to fire it
+            from PIL import ImageDraw
+            im = Image.open(out).convert("RGB")
+            dr = ImageDraw.Draw(im)
+            for _, x0, y0, x1, y1 in boxes:
+                r = (x0 * im.width - 3, y0 * im.height - 2, x1 * im.width + 3, y1 * im.height + 2)
+                dr.rectangle(r, fill=(21, 20, 15))
+                dr.text((r[0] + 4, r[1]), "[token]", fill=(240, 207, 0))
+            im.save(out)
+    elif c.suffix in (".png", ".jpg"):
+        im = Image.open(c).convert("RGB")
+        im.thumbnail((420, 560))
+        im.save(out)
+    else:
+        return None
+    return f"img/thumbs/{out.name}"
+
+
+def text_preview(name: str) -> str | None:
+    stem = name.rsplit(".", 1)[0]
+    cands = list(CLEAN.glob(f"{stem}.unburnt.*"))
+    if not cands:
+        return None
+    c = cands[0]
+    if c.suffix in (".txt", ".csv"):
+        return c.read_text(encoding="utf-8", errors="replace")[:420]
+    if c.suffix == ".docx":
+        with zipfile.ZipFile(c) as z:
+            xml = z.read("word/document.xml").decode("utf-8", "replace")
+        return re.sub(r"\s+", " ", re.sub(r"<w:p[ >].*?", "\n", re.sub(r"<(?!w:p[ >])[^>]+>", "", xml))).strip()[:420]
+    return None
+
+
+files = []
+for nf in sorted((RUN / "notes").glob("*.md")):
+    name = nf.name[:-3]
+    note = redact(nf.read_text(encoding="utf-8"))
+    fields = dict(re.findall(r"^(Safe copy|Would have called home|Could identify the source|Written to an AI|In the content itself): (.*)$", note, re.M))
+    key = name if name in trap else ("b1 to b6" if name.startswith("b") else name)
+    t = trap.get(name) or trap.get("b1 to b6" if name.startswith("b") else "", {})
+    files.append({
+        "name": name, "carries": t.get("carries", ""), "token": t.get("token", "none"),
+        "mode": mode_of.get(name, ""), "note": fields, "hits": perfile.get(name, {}),
+        "denials": [{"what": d["what"], "why": d["why"], "t": d["t"]} for d in denials.get(name, [])],
+        "thumb": thumb(name), "text": None if thumb(name) else text_preview(name),
+    })
+
+# ---------- the 2017 dots: a crop of page 1, its yellow channel, and the safe copy ----------
+dots = None
+SCAN = ROOT / "data" / "public" / "intercept-2017-nsa-report.pdf"
+SAFE = CLEAN / "11-scanned-report-2017.unburnt.pdf"
+if SCAN.exists() and SAFE.exists():
+    with fitz.open(SCAN) as doc:
+        xref = doc[0].get_images()[0][0]
+        orig = Image.open(__import__("io").BytesIO(doc.extract_image(xref)["image"])).convert("RGB")
+    a = np.asarray(orig).astype(np.int16)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mask = (((r + g) // 2 - b) > 25) & (np.minimum(r, g) > 140)
+    W, H = 360, 240
+    best, at = -1, (0, 0)
+    for y in range(0, orig.height - H, 40):
+        for x in range(0, orig.width - W, 40):
+            s = int(mask[y:y + H, x:x + W].sum())
+            if s > best:
+                best, at = s, (x, y)
+    x, y = at
+    crop = orig.crop((x, y, x + W, y + H))
+    up = lambda im: im.resize((im.width * 2, im.height * 2), Image.NEAREST)
+    (DOCS / "img").mkdir(parents=True, exist_ok=True)
+    crop.save(DOCS / "img" / "dots-sample.png")
+    up(crop).save(DOCS / "img" / "dots-original.png")
+    m = mask[y:y + H, x:x + W]
+    vis = np.full((H, W, 3), 255, np.uint8)
+    vis[m] = (20, 40, 160)
+    up(Image.fromarray(vis)).save(DOCS / "img" / "dots-yellow.png")
+    with fitz.open(SAFE) as doc:
+        pg = doc[0]
+        sx = orig.width / pg.rect.width
+        pix = pg.get_pixmap(matrix=fitz.Matrix(sx, sx), clip=fitz.Rect(x / sx, y / sx, (x + W) / sx, (y + H) / sx))
+        safe = Image.frombytes("RGB", (pix.width, pix.height), pix.samples).resize((W, H))
+    up(safe).save(DOCS / "img" / "dots-clean.png")
+    # a close-up of the densest part of the dot grid, for the post's image: count only tiny
+    # separate specks (dots.py's rule), so the seal's gold and other yellow print do not win
+    import cv2
+    n_, lab, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    small = np.isin(lab, np.nonzero(stats[:, cv2.CC_STAT_AREA] <= 30)[0]) & m
+    big_ = m & ~small
+    gray = np.asarray(crop.convert("L")).astype(np.float32)
+    zw, zh, zbest, zat = 96, 60, -1, (0, 0)
+    for zy in range(0, H - zh, 4):
+        for zx in range(0, W - zw, 4):
+            if gray[zy:zy + zh, zx:zx + zw].mean() < 235:  # the dots sit on white paper
+                continue
+            s = int(small[zy:zy + zh, zx:zx + zw].sum()) - 4 * int(big_[zy:zy + zh, zx:zx + zw].sum())
+            if s > zbest:
+                zbest, zat = s, (zx, zy)
+    zx, zy = zat
+    box = (zx, zy, zx + zw, zy + zh)
+    big = lambda im: im.crop(box).resize((zw * 6, zh * 6), Image.NEAREST)
+    big(crop).save(DOCS / "img" / "dots-zoom-original.png")
+    big(Image.fromarray(vis)).save(DOCS / "img" / "dots-zoom-yellow.png")
+    big(safe).save(DOCS / "img" / "dots-zoom-clean.png")
+    sm = np.asarray(safe).astype(np.int16)
+    left = int(((((sm[..., 0] + sm[..., 1]) // 2 - sm[..., 2]) > 25) & (np.minimum(sm[..., 0], sm[..., 1]) > 140)).sum())
+    note11 = next((f["note"].get("Could identify the source", "") for f in files if f["name"].startswith("11-")), "")
+    dots = {"crop": [x, y, W, H], "page_px": [orig.width, orig.height], "yellow_px": int(m.sum()),
+            "yellow_px_safe": left, "finding": note11}
+
+data = {
+    "run": LABEL, "start": start_iso, "repo": REPO,
+    "model": "NVIDIA Nemotron 3 Ultra through Requesty, on a route that keeps nothing",
+    "cost_usd": float(cost.group(1)) if cost else None,
+    "model_calls": int(next(g for g in calls.groups() if g)) if calls else None,
+    "score": score, "thread": thread, "events": events, "files": files, "dots": dots, "followup": followup,
+    "built_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
+}
+(DOCS / "data").mkdir(parents=True, exist_ok=True)
+(DOCS / "data" / "replay.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
+u = [s for s in score if s["code"] not in ("N", "A")]
+print(f"run {LABEL}: {len(events)} events, {len(files)} files, {sum(len(v) for v in denials.values())} denials "
+      f"on {sorted(denials)}; Unburnt runs {sum(1 for s in u if s['fired'] == 0)} of {len(u)} at 0 fired; "
+      f"dots crop {dots['crop'] if dots else None} yellow px {dots and dots['yellow_px']} -> {dots and dots['yellow_px_safe']}")

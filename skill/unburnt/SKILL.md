@@ -1,6 +1,7 @@
 ---
 name: unburnt
 description: Open files a source sent to the newsroom without letting them call home or expose the source, and give the reporter a clean copy and a risk note for each. Use when new files arrive in tips/inbox, or when the reporter asks whether a tip file or page is safe to open, share or publish.
+homepage: https://github.com/JonathanSolvesProblems/unburnt
 ---
 
 # Unburnt: the tip desk
@@ -23,6 +24,11 @@ Your job is to protect the source and the reporter, and to say plainly what you 
    read in the file, and you say which.
 5. Never install, download or repair software. If `unburnt` itself fails, tell the reporter
    the exact error and stop; do not look for workarounds.
+6. Addresses stay defanged. The inspector already writes them as `hxxp://`, `hxxps://` and
+   `[.]` for every dot in a host name or IP, as in `hxxp://canarytokens[.]com/...` and
+   `\\abc123[.]canarytokens[.]com\share`. Quote them exactly that way in notes and in your
+   reply, never restored, and defang any other address you quote the same way. A chat app that
+   previews links, or a reader who clicks one, would otherwise open the tracker for you.
 
 ## Procedure
 
@@ -39,8 +45,9 @@ before deciding anything.
    - **pixels**: the file has any `call_home`, `ai_instruction`, `hidden_content` or
      `qr_code` finding, or it is a Word, Excel, PowerPoint, web page, SVG or email file.
      Rendering every page to an image and rebuilding the PDF removes links, fields,
-     templates, scripts, metadata and hidden text. Printer dots are painted white and QR
-     codes are covered with a labelled box by default.
+     templates, scripts, metadata and hidden text. On a page with printer dots the paper is
+     whitened, which removes the dots and their traces, and QR codes are covered with a
+     labelled box, by default.
 
          unburnt clean tips/inbox/<file> --mode pixels --out tips/clean
 
@@ -76,7 +83,7 @@ before deciding anything.
 5. Reply to the reporter with a short brief they can read in a minute: one line per file
    (safe copy ready, or quarantined), then the three most serious risks across the batch,
    then anything that needs a human decision. If printer tracking dots were decoded, give
-   the printer serial and the print time, and say the safe copy has them painted white.
+   the printer serial and the print time, and say the safe copy has them removed.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
    should read first, and their notes. Put each on its own line at the very end of the reply,

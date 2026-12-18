@@ -460,7 +460,27 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
     return r
 
 
+TLDS = ("com|org|net|io|co|gov|edu|mil|int|info|biz|ca|uk|us|de|fr|ru|cn|nl|eu|ch|au|in|br|jp|"
+        "xyz|app|dev|ai|me|tk|top|site|online|cloud|ly|gl|to|link|click|live|tech|store|shop")
+HOST_RE = re.compile(rf"\b((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+)({TLDS})\b(?![\w-])", re.I)
+IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+
+
+def defang(s: str) -> str:
+    """Make every address in a report unusable as is: hxxp://, and [.] in host names and IPs.
+    The agent quotes these reports in notes and in chat, where a link preview or a click would
+    fetch a working address; given only defanged ones, it never has a working address to quote."""
+    s = re.sub(r"\bhtt(ps?)://", lambda m: "hxx" + m.group(1).lower() + "://", s, flags=re.I)
+    s = re.sub(r"\bftp://", "fxp://", s, flags=re.I)
+    s = HOST_RE.sub(lambda m: m.group(1).replace(".", "[.]") + m.group(2), s)
+    return IP_RE.sub(lambda m: m.group(0).replace(".", "[.]"), s)
+
+
 def to_text(r: Report) -> str:
+    return defang(_to_text(r))
+
+
+def _to_text(r: Report) -> str:
     hi = sum(f.severity == "high" for f in r.findings)
     lines = [f"FILE {r.file}  ({r.mime}, {r.size} bytes, sha256 {r.sha256[:16]})",
              f"pages: {r.pages if r.pages is not None else '-'}  colour scan: {'yes' if r.colour_scan else 'no'}  text chars: {r.text_chars}",
@@ -476,4 +496,4 @@ def to_text(r: Report) -> str:
 
 
 def to_json(r: Report) -> str:
-    return json.dumps(asdict(r), ensure_ascii=False, indent=1)
+    return defang(json.dumps(asdict(r), ensure_ascii=False, indent=1))

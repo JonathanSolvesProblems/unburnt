@@ -8,7 +8,8 @@ and hands the reporter a clean copy and a risk note in the newsroom chat.
 In June 2017 a newsroom published a scanned document with the printer's yellow tracking dots
 still on it. Within days, Errata Security decoded them in public: printer serial 29535218,
 printed 9 May 2017 at 6:20. Unburnt reads the same values from the same scan, inside the
-sandbox, and paints the dots white in the copy it returns.
+sandbox, and removes them from the copy it returns: on a page with dots, the paper is whitened,
+dots, halos and all.
 
 ## Results
 
@@ -34,17 +35,25 @@ reviewer, and the sender's printer name. Every safe copy is re-inspected after c
 scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
 
-Two more runs started the way a reporter would, with a post in the newsroom chat, on a model
-route that keeps nothing: **0 of 10** both times, each finished in under nine minutes and cost
-$0.10 to $0.13 in model calls. The brief, the first three safe copies and their notes landed in the
-thread, and the host's post under it named the two files OpenShell stopped.
+Thirteen more runs started the way a reporter would, with a post in the newsroom chat, on a model
+route that keeps nothing: **0 of 10 every time**. The median run took under six minutes from the
+post to the reply and cost $0.10 to $0.20 in model calls. The brief, the first three safe copies
+and their notes landed in the thread, and the host's post under it named the two files OpenShell
+stopped. A follow-up question in the same thread got an answer in seconds.
 Details, run windows and disclosures: [results/RESULTS.md](results/RESULTS.md).
+
+**Replay a recorded run in your browser**, with no account and no key:
+[jonathansolvesproblems.github.io/unburnt](https://jonathansolvesproblems.github.io/unburnt/). The
+page plays back the chat thread, each file as it renders and OpenShell's refusals as they happen,
+shows every risk note and safe copy, and runs the desk's dot finder on a scan of your own without
+uploading it. It is built from this repository's results by `python site/build.py`
+([docs/](docs/)).
 
 ## How to run it
 
 Requirements: Windows 11 with WSL 2 (Ubuntu 24.04, KVM available) or Linux; Docker to build
 the sandbox image; a Requesty API key. The free tier works for the demo files; real tips need
-the no-retention route, which needs credit (about $0.10 to $0.13 per 20-file run).
+the no-retention route, which needs credit (about $0.10 to $0.20 per 20-file run).
 
 ```bash
 # 1. Build the sandbox image and export it as a root filesystem for OpenShell's VM driver
@@ -102,8 +111,8 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 ```
 
 - **The agent decides.** The skill gives rules, not a script: the model reads every report and
-  chooses, per file, between a pixels copy, a strip copy or quarantine, retries a failed check in
-  the stricter mode, and reads each file's text for what identifies the source (a date only a few
+  chooses, per file, between a pixels copy, a strip copy or quarantine (a copy that fails its
+  re-check is redone in the stricter mode or held back), and reads each file's text for what identifies the source (a date only a few
   people knew, a job change). The inspector cannot judge those; the model can.
 - **The sandbox enforces.** [policies/sealed.yaml](policies/sealed.yaml) has no network policy
   at all, so OpenShell refuses every DNS lookup and denies every connection. Rendering, the
@@ -112,7 +121,13 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
   Office relationships and fields, PDF actions, HTML and SVG references, email headers and
   bodies, EXIF and XMP, and text written to an AI. Printer dots are found by counting isolated
   yellow specks and decoded with DEDA at the scan's native resolution
-  ([sandbox/unburnt/dots.py](sandbox/unburnt/dots.py)).
+  ([sandbox/unburnt/dots.py](sandbox/unburnt/dots.py)). Every address in its reports is
+  defanged (`hxxp://`, `canarytokens[.]com`) before the model reads it, so the agent never holds
+  a working address it could quote into the chat.
+- **Nothing in the chat fetches.** The agent's reply quotes what the files tried to reach. A chat
+  server that previews links would fetch those addresses itself, outside the sandbox, so
+  [desk/setup/newsroom.py](desk/setup/newsroom.py) turns Mattermost's link previews off, and the
+  block log defangs the hosts it names.
 - **The block log** ([desk/blocklog.py](desk/blocklog.py),
   [desk/hooks/unburnt-blocklog](desk/hooks/unburnt-blocklog)) runs on the host, because the agent
   cannot see outside its sandbox: after the reply lands, it reads OpenShell's log and posts what was

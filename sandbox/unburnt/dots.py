@@ -71,10 +71,22 @@ def decode(img: Path, dpi: int) -> dict | None:
     return fields or None
 
 
+PAPER = 215  # brightness at or above which a pixel on a dotted page is paper, a dot, or a dot's halo
+
+
 def mask(img_in: Path, img_out: Path) -> int:
-    """Paint yellow-dot pixels white. Returns how many pixels were changed."""
+    """Remove printer dots from a page that has them: every near-white pixel (paper, the dots and
+    their halos) becomes pure white, and any yellow-dot pixel darker than that too; dark print is
+    left alone. Painting only the dot pixels white (the first version) left a faint yellow halo and,
+    on off-white paper, a white spot per dot, and either shows the grid again when enhanced.
+    Pages without a dot grid are not touched. Returns how many pixels were changed."""
     im = np.asarray(Image.open(img_in).convert("RGB")).copy()
     m = dot_mask(im)
-    im[m] = 255
+    if specks(m)[0] < 50:
+        Image.fromarray(im).save(img_out)
+        return 0
+    flat = (im.mean(axis=2) >= PAPER) | m
+    changed = flat & (im != 255).any(axis=2)
+    im[flat] = 255
     Image.fromarray(im).save(img_out)
-    return int(m.sum())
+    return int(changed.sum())

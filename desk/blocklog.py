@@ -56,10 +56,17 @@ def log_lines() -> dict[str, list[str]]:
     return {sb: list(lines) for sb, lines in per.items()}
 
 
+LOG_START: float | None = None  # earliest line in the log read; set by denials()
+STAMP = re.compile(r"^\[(\d+(?:\.\d+)?)\]")
+
+
 def denials(since: float) -> list[dict]:
+    global LOG_START
     rows = []
     for sb, lines in log_lines().items():
         for ln in lines:
+            if (s := STAMP.match(ln)) and (LOG_START is None or float(s[1]) < LOG_START):
+                LOG_START = float(s[1])
             m = LINE.match(ln)
             if not m or float(m["t"]) < since:
                 continue
@@ -124,8 +131,13 @@ def table(since: float) -> tuple[str, int, list[str]]:
                 g["ports"].add(r["port"])
     rendered = len({f for _, _, f in wins})
     n = len(rows)
+    first = min((a for a, _, _ in wins), default=None)
+    partial = first is not None and (LOG_START is None or LOG_START > first)
     lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
-    if not rows:
+    if not rows and partial:
+        lines.append(f"{rendered} files opened and rendered inside the sandbox, but OpenShell's log for this run starts "
+                     "after the first file was opened, so I cannot list what it refused. The trackers' own history is the check.")
+    elif not rows:
         lines.append(f"Nothing tried to reach out while {rendered} files were opened and rendered. Zero blocks.")
     else:
         attempts = sum(g["conn"] for g in groups.values())
@@ -135,13 +147,15 @@ def table(since: float) -> tuple[str, int, list[str]]:
         lines += ["", "| File being opened | Program | Tried to reach | OpenShell |", "|---|---|---|---|"]
         for (f, host), g in sorted(groups.items()):
             prog = ", ".join(sorted(g["procs"])) or "name lookup"
-            where = host + (":" + ",".join(sorted(g["ports"])) if g["ports"] else "")
+            where = host.replace(".", "[.]") + (":" + ",".join(sorted(g["ports"])) if g["ports"] else "")
             did = []
             if g["dns"]:
                 did.append(f"refused {g['dns']} DNS lookup{'s' if g['dns'] != 1 else ''}")
             if g["conn"]:
                 did.append(f"denied {g['conn']} connection{'s' if g['conn'] != 1 else ''}")
             lines.append(f"| `{f}` | {prog} | {where} | {', '.join(did)} |")
+        if partial:
+            lines += ["", "OpenShell's log for this run starts after the first file was opened, so earlier refusals may be missing."]
     lines += ["", "_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._"]
     keys = [r["raw"] for r in rows]
     return "\n".join(lines), n, keys
