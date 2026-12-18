@@ -4,6 +4,7 @@ Usage: python tests/test_defang.py   (one line per case; exits 1 if any fails)""
 import sys
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")  # the cases print non-ASCII text, even on a cp1252 console
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sandbox"))
 from unburnt.inspect_file import defang  # noqa: E402
 
@@ -71,6 +72,22 @@ EXACT += [("www.evil。ｃｏｍ/x", "www[.]evil[.]ｃｏｍ/x"),
           ("率 ３．２ ％", "率 ３．２ ％"),
           ("report.pdf#page=2", "report.pdf#page=2"), ("budget.xlsx#Summary!A1", "budget.xlsx#Summary!A1"),
           ("page.php?id=3", "page.php?id=3"), ("0x7f.1", "0x7f[.]1"), ("1.2.3.4", "1[.]2[.]3[.]4")]
+# sixth review: letters newer than the sandbox's Python (outlined letters and digits, U+A7F1) are
+# read through the UTS 46 table; an internationalised ending after an ideographic dot, and a valid
+# symbol in a label, still make a host.
+OUT = "".join(chr(0x1CCD6 + ord(c) - 97) for c in "com")
+EXACT += [("evil." + OUT, "evil[.]" + OUT), ("www.evil。" + OUT + "/x", "www[.]evil[.]" + OUT + "/x"),
+          ("beacon.evil.꟱e", "beacon[.]evil[.]꟱e"),
+          ("\U0001ccf1\U0001ccf2\U0001ccf7.0.0.1", "\U0001ccf1\U0001ccf2\U0001ccf7[.]0[.]0[.]1"),
+          ("www.evil。рф", "www[.]evil[.]рф"), ("evil。рф/x", "evil[.]рф/x"), ("http://beacon。evil。中国", "hxxp://beacon[.]evil[.]中国"),
+          ("i❤.ws", "i❤[.]ws"), ("www.i❤.ws/x", "www[.]i❤[.]ws/x"),
+          ("会议通知。请查收。", "会议通知。请查收。"), ("Привет。Как дела", "Привет。Как дела")]
+# seventh review: a word after 。 that happens to be an internationalised ending is prose unless
+# something marks an address; emoji outside category So are name characters
+for t in ("谢谢大家。中国，加油！", "ありがとうございました。みんな、お疲れさまでした。", "本报告由研究团队完成。公司、政府和学校都参与了。",
+          "感谢阅读。在线 版本见附件。", "第3章。公司", "Спасибо。сайт обновлён"):
+    EXACT.append((t, t))
+EXACT += [("i↔.ws", "i↔[.]ws"), ("www.i↔.ws/x", "www[.]i↔[.]ws/x"), ("i〽.ws", "i〽[.]ws"), ("i◻.ws", "i◻[.]ws")]
 for t, want in EXACT:
     o = defang(t)
     ok = o == want

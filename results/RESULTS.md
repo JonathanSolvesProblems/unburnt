@@ -64,30 +64,32 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
 | C17 | 04:15:46 to 04:23:22 | 45 | the build after the third code review (see Limits), C14's skill, $0.14. 0 of 10 ([history-C17.json](history-C17.json), [run-C17/](run-C17/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C17/followup.txt](run-C17/followup.txt)). |
 | C18 | 04:48:59 to 04:55:27 | 28 | the build after the fourth code review (see Limits), C14's skill, $0.11. 0 of 10 ([history-C18.json](history-C18.json), [run-C18/](run-C18/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 4 seconds ([run-C18/followup.txt](run-C18/followup.txt)). |
 | C19 | 05:30:23 to 05:37:03 | 28 | the build after the fifth code review (see Limits), C14's skill, $0.10. 0 of 10 ([history-C19.json](history-C19.json), [run-C19/](run-C19/)). No working address in any post or note. The block log named 02 and **06**, which was wrong: OpenShell stamped 05's refused fetch, made by 05's own LibreOffice process, 0.1 s into 06's render, and the post went by time alone (see Limits). Fixed after the run. |
-| C20 | 05:51:36 to 05:59:38 | 46 | the build after C19's fix (the block log matches a refusal to a file by process ID; see Limits), C14's skill, $0.13. 0 of 10 ([history-C20.json](history-C20.json), [run-C20/](run-C20/)). Block log: 02 and 05, each refusal matched by the process that made it (994 and 1143). No working address in any post or note. A follow-up question was answered in 6 seconds ([run-C20/followup.txt](run-C20/followup.txt)). This is the run the replay page plays. |
+| C20 | 05:51:36 to 05:59:38 | 46 | the build after C19's fix (the block log matches a refusal to a file by process ID; see Limits), C14's skill, $0.13. 0 of 10 ([history-C20.json](history-C20.json), [run-C20/](run-C20/)). Block log: 02 and 05, each refusal matched by the process that made it (994 and 1143). No working address in any post or note. A follow-up question was answered in 6 seconds ([run-C20/followup.txt](run-C20/followup.txt)). |
+| C21 | 06:42:52 to 06:51:08 | 53 | the build after the sixth code review (see Limits), C14's skill, $0.19. 0 of 10 ([history-C21.json](history-C21.json), [run-C21/](run-C21/)). Block log: 02 and 05, each refusal matched by the process that made it (1078 and 1484). No working address in any post or note. |
+| C22 | 07:08:56 to 07:16:19 | 50 | the build after the seventh code review (see Limits), C14's skill, $0.17. 0 of 10 ([history-C22.json](history-C22.json), [run-C22/](run-C22/)). Block log: 02 and 05, each refusal matched by the process that made it (1078 and 1482). No working address in any post or note. A follow-up question was answered in 3 seconds ([run-C22/followup.txt](run-C22/followup.txt)). This is the run the replay page plays. |
 
 ## The chat runs
 
-C1 to C20 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
+C1 to C22 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
 the reply lands in the same thread, all on Fireworks' no-retention route. **0 of 10 tokens fired
-in every one of the twenty.** Every run that rendered the files (all but C15) has the same two
+in every one of the twenty-two.** Every run that rendered the files (all but C15) has the same two
 refusals in its saved OpenShell log as U2:
 LibreOffice reaching for `canarytokens.com:80` while rendering `02-payroll-q3.xlsx` and
-`05-intranet-page.html`, refused at the DNS answer and at the connection, stamped within 0.2
+`05-intranet-page.html`, refused at the DNS answer and at the connection, stamped within 0.3
 seconds of that file's render ending (1.1 seconds in C19)
 ([run-C2/activity.jsonl](run-C2/activity.jsonl),
 [run-C2/ocsf-denials.log](run-C2/ocsf-denials.log)). From C4 on, every block-log post named those
 two files but C19's, which named 06 for 05; the C2, C3 and C19 posts were wrong for the reasons
 under Limits, and `desk/blocklog_replay.py` rebuilds C2's correctly from the saved logs. The runs
-took 3.5 to 11 minutes from the reporter's post to the block log (median 6.5) and cost $0.06 to
+took 3.5 to 11 minutes from the reporter's post to the block log (median 6.6) and cost $0.06 to
 $0.20 each where the provider reported usage (median $0.13; C8 reported only part of its usage).
 
-C11 to C20 ran with the dots mask that whitens the paper, link previews off, and an inspector that
+C11 to C22 ran with the dots mask that whitens the paper, link previews off, and an inspector that
 defangs every address before the model reads it. C14 added the fixes from the first code review under
 Limits; C15 is that build with one sentence added to the skill's description (gone again); C16 has
 the fixes from the second review and C14's skill; C17, C18 and C19 have the fixes from the third,
-fourth and fifth reviews; C20 is the final build, where the block log also matches each refusal to
-its file by process ID.
+fourth and fifth reviews; C20 adds matching each refusal to its file by process ID; C21 has the
+fixes from the sixth review, and C22, the final build, those from the seventh.
 
 ## Limits
 
@@ -311,7 +313,73 @@ its file by process ID.
 
   C20 ran this build: 0 of 10, the block log named 02 and 05, each matched by process ID (994 and
   1143), no working address in any post or note, the 2017 copy at 0.38 with 0 dot pixels and 0
-  specks left, and a follow-up answered in 6 seconds. It is the run the replay page plays.
+  specks left, and a follow-up answered in 6 seconds.
+- A sixth fresh review, of the fifth round, found three faults that mattered and some minor ones.
+  I fixed them before C21:
+  - The sandbox runs Python 3.12, whose Unicode data is older than some letters a browser maps
+    into a host name (the outlined letters and digits from U+1CCD6, and `꟱`). A name ending in
+    them was kept as written. The name characters and the way a label is read now come from the
+    UTS 46 table browsers use (the `idna` package, pinned in the image), not from Python's own
+    Unicode data, and valid symbols count as part of a name (`i❤.ws` is a working host).
+  - The fifth round's bar for a dot, the paper's yellow plus 12, sat inside the noise of a cheap
+    scan of cream paper: text on cream paper with a noise of 3 levels read as a grid of hundreds
+    of specks, and a grainy beige photo lit unevenly read as a dotted page and came out 99.95%
+    white. The scan's noise is now measured from the differences between paper pixels three
+    apart, which a gradient cancels out of. The bar is the paper's yellow plus five times that
+    noise when that is more than 12, and each speck must stand that far above the paper around
+    it (a median about 16 mm wide), not the page's overall paper.
+  - On tinted paper, a grey shade carried the tint. At a light tint, the dots on it were filled
+    from the unbalanced shade and stayed yellower than the balanced shade around them; at a
+    stronger one, the shade failed the neutral-grey test and its dots turned white. The whole page
+    is now white-balanced first, and the mask runs on the balanced page.
+  - Minor: reading the paper's colour copied every paper pixel first (about 490 MB at 600 dpi); it
+    now reads one pixel in 49, and the mask on a 600 dpi page peaks at 0.79 GB, from 1.05. On a
+    timeout only the LibreOffice launcher was killed. The block log paired a DNS refusal with a
+    connection only within 0.05 s; it now takes the next refused connection to the same host from
+    the same sandbox within 2 s, unless another lookup of the host comes first. A process ID used
+    by two renders now goes to the one that started latest before the line. `www.evil。рф` (an
+    internationalised ending after an ideographic dot) was kept as written. The defang test
+    crashed on a Windows console.
+
+  C21 ran this build: 0 of 10, the block log named 02 and 05, each matched by process ID (1078
+  and 1484; 05's refusal was stamped 0.28 s after its render ended), no working address in any
+  post or note, and the 2017 copy at 0.38 with 0 dot pixels and 0 specks left.
+- A seventh fresh review, of the sixth round, found two faults in my sixth-round dots changes, one
+  in the new defang rule, and two minor ones. I fixed them before C22:
+  - In the sixth round I also judged the paper by the 25th percentile of the light pixels, not
+    the median, so that a pale yellow panel over most of a page would not pass for the paper.
+    That broke two cases that had worked. A cream page scanned with a white margin over a quarter
+    to a half of the scan was judged against the margin: its paper passed as yellow and the grid
+    was missed. And a grainy beige JPEG photo read as dotted and came out white. The paper is
+    judged by the median again. The noise term and the local check stay; both only make the test
+    stricter, so a page the C20 build did not flag cannot be flagged now. A panel or margin over
+    more than half of the light pixels is back to being a limit.
+  - The internationalised-ending fix defanged Chinese and Japanese prose whose next word after
+    a 。 happened to be one (`谢谢大家。中国`, `…。みんな`, `…。公司`). Such a name is now defanged
+    only when something marks it as an address: www., a scheme, a following / or :port. A bare
+    `evil。рф` is left as written, since it cannot be told from prose.
+  - Minor: some emoji valid in host names are not in the symbols category (`↔`, `◻`, `〽`), so they
+    ended a name; they now count. Putting LibreOffice in its own process group, the sixth round's
+    timeout fix, meant it could outlive the CLI if the CLI itself was killed. It now stays in the
+    CLI's group, and when a render ends, however it ends (done, timed out, an error, or a stop
+    signal), every process holding that render's private profile is killed. A forced timeout in
+    the image left none running.
+
+  Grainy yellow or beige photos can still read as dotted, as they did on C20's build (24 of 54
+  synthetic ones in the review); the copy then loses the photo, which is whitened, but leaks
+  nothing. I tried telling a printer's grid from texture by its regularity (nearest neighbours,
+  then the peaks of its spectrum): the real 2017 grid's weakest page came too close to the photos
+  to trust it.
+
+  131 defang checks, 34 dots cases and 20 block-log cases pass, the first two both on Windows and
+  inside the image on its Python 3.12. A fuzz of 600,000 random strings left no working `.com` or
+  `.tm` host (its one hit again the part of an email address before the @), and 600,000 more no
+  `.zip` or `.sh` host with an address mark. The replay of C1 to C20 gives the same block logs, the
+  scan of the 20 originals is identical, and all 20 copies re-inspect with no high finding.
+
+  C22 ran this build: 0 of 10, the block log named 02 and 05, each matched by process ID (1078
+  and 1482), no working address in any post or note, the 2017 copy at 0.38 with 0 dot pixels and
+  0 specks left, and a follow-up answered in 3 seconds. It is the run the replay page plays.
 - In every run but C15 the agent's first move was to call the skill as an action
   (`dispatch_action unburnt`), which fails; it then reads the skill and follows it. The newsroom
   chat shows that first move as "Unburnt: failed" in the desk's progress post. In C15 I added one
@@ -327,4 +395,4 @@ its file by process ID.
   since an ID is all anyone needs to fire a token. The raw run folders stay local.
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
   never leave the sandbox. U2 and A used the free route (kept 30 days, may be used for training);
-  C1 to C20 used Fireworks' route, listed with no retention and no training.
+  C1 to C22 used Fireworks' route, listed with no retention and no training.

@@ -113,5 +113,43 @@ for name, pids, want in [("C19 by process ID: 02 and 05", ((994,), (1143,), (119
     dns_ok = all("refused 1 DNS lookup, denied 1 connection" in ln for ln in text.splitlines() if ln.startswith("| `"))
     check(name, named == want and dns_ok, sorted(named))
 
+
+# 7. sixth review: a DNS refusal goes with the next refused connection to the same host from the
+# same sandbox within 2 s (not 0.05 s: under load the stamps spread), unless another lookup of the
+# host comes first; and a process ID used by two renders belongs to the one that started latest
+# before the line.
+def run(lines, pids):
+    blocklog.log_lines = lambda: {"oc-c19": lines}
+    blocklog.windows = lambda since: [(T0 + 89.809, T0 + 90.715, "02-payroll-q3.xlsx", pids[0]),
+                                      (T0 + 96.040, T0 + 97.577, "05-intranet-page.html", pids[1]),
+                                      (T0 + 98.612, T0 + 99.414, "06-org-chart.svg", pids[2])]
+    text = blocklog.table(T0)[0]
+    return {ln.split("`")[1]: ln.split("|")[4].strip() for ln in text.splitlines() if ln.startswith("| `")}
+
+
+def refuse(dt):
+    return f"[{T0 + dt:.3f}] [sandbox] [OCSF ] [ocsf] NET:REFUSE [MED] DENIED canarytokens.com [reason:policy_dns_ineligible]"
+
+
+def opened(dt, pid):
+    return (f"[{T0 + dt:.3f}] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/lib/libreoffice/program/soffice.bin({pid})"
+            " -> canarytokens.com:80 [policy:- engine:opa] [reason:transparent_tcp_policy_denied]")
+
+
+got = run([refuse(98.65), opened(99.60, 1143)], ((994,), (1143,), (1190,)))
+check("lookup 0.95 s before 05's refused fetch, stamped in 06's render: both 05",
+      got == {"05-intranet-page.html": "refused 1 DNS lookup, denied 1 connection"}, got)
+got = run([refuse(98.65), refuse(99.00), opened(99.60, 1143)], ((994,), (1143,), (1190,)))
+check("two lookups, one fetch: the second lookup goes with the fetch, the first by time",
+      got == {"05-intranet-page.html": "refused 1 DNS lookup, denied 1 connection", "06-org-chart.svg": "refused 1 DNS lookup"}, got)
+got = run([refuse(98.65), opened(101.0, 1143)], ((994,), (1143,), (1190,)))
+check("a fetch 2.35 s after the lookup is not paired", got == {"05-intranet-page.html": "denied 1 connection",
+                                                               "06-org-chart.svg": "refused 1 DNS lookup"}, got)
+got = run([refuse(90.881), opened(90.892, 994)], ((994,), (994,), (1190,)))
+check("process 994 in 02's and 05's renders, line during 02's: 02",
+      got == {"02-payroll-q3.xlsx": "refused 1 DNS lookup, denied 1 connection"}, got)
+got = run([opened(98.712, 994)], ((994,), (994,), (1190,)))
+check("process 994 in 02's and 05's renders, line after 05's start: 05", got == {"05-intranet-page.html": "denied 1 connection"}, got)
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)

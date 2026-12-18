@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -57,22 +58,43 @@ def _pids_with(marker: bytes) -> set[int]:
 def _soffice_pdf(src: Path, work: Path) -> Path:
     """Render with LibreOffice, noting its process IDs as it runs: OpenShell's log names the
     process it refused by ID, and its time stamps can trail the attempt by a second or more under
-    load (C19), long enough to fall inside the next file's render."""
+    load (C19), long enough to fall inside the next file's render.
+    When the render ends, however it ends (done, 240-second timeout, an error, or this process
+    told to stop), every process that holds this render's own profile path is killed, not only
+    the launcher script: a hung soffice.bin must not keep rendering, and trying the network, into
+    the next file's window. LibreOffice stays in this process's group, so a signal to the group
+    reaches it too."""
     profile = work / "lo-profile"
     env = dict(os.environ, HOME=str(work))
     marker = str(profile).encode()
+
+    def stop(signum, _frame):
+        raise SystemExit(128 + signum)  # so that the finally below runs
+
+    old = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        try:
+            old[sig] = signal.signal(sig, stop)
+        except ValueError:  # not the main thread
+            pass
     proc = subprocess.Popen(
         ["soffice", f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
          "--convert-to", "pdf", "--outdir", str(work), str(src)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-    end = time.time() + 240
-    while proc.poll() is None:
-        LO_PIDS.update(_pids_with(marker))
-        if time.time() > end:
-            proc.kill()
-            proc.wait()
-            break
-        time.sleep(0.05)
+    try:
+        end = time.time() + 240
+        while proc.poll() is None and time.time() < end:
+            LO_PIDS.update(_pids_with(marker))
+            time.sleep(0.05)
+    finally:
+        for p in _pids_with(marker) | ({proc.pid} if proc.poll() is None else set()):
+            try:
+                os.kill(p, signal.SIGKILL)
+            except OSError:
+                pass
+        proc.wait()
+        for sig, h in old.items():
+            signal.signal(sig, h)
     out = work / (src.stem + ".pdf")
     if not out.exists():
         raise RuntimeError(f"could not render {src.name} to PDF")

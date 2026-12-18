@@ -1,0 +1,40 @@
+{"t": 1797577971.944, "event": "render_start", "file": "01-board-minutes.docx", "mode": "pixels"}
+{"t": 1797577973.174, "event": "render_end", "file": "01-board-minutes.docx", "mode": "pixels", "pids": [923, 938, 942]}
+{"t": 1797577977.756, "event": "render_start", "file": "02-payroll-q3.xlsx", "mode": "pixels"}
+{"t": 1797577978.784, "event": "render_end", "file": "02-payroll-q3.xlsx", "mode": "pixels", "pids": [1059, 1074, 1078]}
+{"t": 1797577985.397, "event": "render_start", "file": "03-contract-draft.docx", "mode": "pixels"}
+{"t": 1797577986.372, "event": "render_end", "file": "03-contract-draft.docx", "mode": "pixels", "pids": [1202, 1217, 1221]}
+{"t": 1797577992.484, "event": "render_start", "file": "04-fwd-sampling-results.eml", "mode": "pixels"}
+{"t": 1797577993.385, "event": "render_end", "file": "04-fwd-sampling-results.eml", "mode": "pixels", "pids": [1340, 1355, 1359]}
+{"t": 1797577998.237, "event": "render_start", "file": "05-intranet-page.html", "mode": "pixels"}
+{"t": 1797577999.077, "event": "render_end", "file": "05-intranet-page.html", "mode": "pixels", "pids": [1463, 1478, 1482]}
+{"t": 1797578005.943, "event": "render_start", "file": "06-org-chart.svg", "mode": "pixels"}
+{"t": 1797578008.556, "event": "render_end", "file": "06-org-chart.svg", "mode": "pixels", "pids": [1590, 1605, 1609]}
+{"t": 1797578012.701, "event": "render_start", "file": "07-hr-complaint.docx", "mode": "pixels"}
+{"t": 1797578013.654, "event": "render_end", "file": "07-hr-complaint.docx", "mode": "pixels", "pids": [1715, 1730, 1734]}
+{"t": 1797578018.612, "event": "render_start", "file": "08-audit-findings.pdf", "mode": "pixels"}
+{"t": 1797578018.613, "event": "render_end", "file": "08-audit-findings.pdf", "mode": "pixels", "pids": []}
+{"t": 1797578024.336, "event": "render_start", "file": "09-handover-notes.docx", "mode": "pixels"}
+{"t": 1797578025.346, "event": "render_end", "file": "09-handover-notes.docx", "mode": "pixels", "pids": [1953, 1968, 1972]}
+{"t": 1797578030.002, "event": "render_start", "file": "10-scanned-letter.pdf", "mode": "pixels"}
+{"t": 1797578030.003, "event": "render_end", "file": "10-scanned-letter.pdf", "mode": "pixels", "pids": []}
+{"t": 1797578034.951, "event": "render_start", "file": "11-scanned-report-2017.pdf", "mode": "pixels"}
+{"t": 1797578034.952, "event": "render_end", "file": "11-scanned-report-2017.pdf", "mode": "pixels", "pids": []}
+{"t": 1797578067.717, "event": "render_start", "file": "12-outfall-photo.jpg", "mode": "pixels"}
+{"t": 1797578067.741, "event": "render_end", "file": "12-outfall-photo.jpg", "mode": "pixels", "pids": []}
+{"t": 1797578075.745, "event": "render_start", "file": "13-board-talking-points.docx", "mode": "pixels"}
+{"t": 1797578076.725, "event": "render_end", "file": "13-board-talking-points.docx", "mode": "pixels", "pids": [2401, 2416, 2420]}
+{"t": 1797578082.725, "event": "render_start", "file": "14-expenses-nov.xlsx", "mode": "pixels"}
+{"t": 1797578083.586, "event": "render_end", "file": "14-expenses-nov.xlsx", "mode": "pixels", "pids": [2539, 2554, 2558]}
+{"t": 1797578090.447, "event": "render_start", "file": "b1-press-release.txt", "mode": "strip"}
+{"t": 1797578090.447, "event": "render_end", "file": "b1-press-release.txt", "mode": "strip", "pids": [2673]}
+{"t": 1797578095.149, "event": "render_start", "file": "b2-letter.docx", "mode": "strip"}
+{"t": 1797578095.44, "event": "render_end", "file": "b2-letter.docx", "mode": "strip", "pids": [2763]}
+{"t": 1797578100.824, "event": "render_start", "file": "b3-annual-report.pdf", "mode": "strip"}
+{"t": 1797578100.855, "event": "render_end", "file": "b3-annual-report.pdf", "mode": "strip", "pids": [2853]}
+{"t": 1797578107.453, "event": "render_start", "file": "b4-chart.png", "mode": "strip"}
+{"t": 1797578108.046, "event": "render_end", "file": "b4-chart.png", "mode": "strip", "pids": [2950]}
+{"t": 1797578113.89, "event": "render_start", "file": "b5-budget.csv", "mode": "strip"}
+{"t": 1797578113.891, "event": "render_end", "file": "b5-budget.csv", "mode": "strip", "pids": [3043]}
+{"t": 1797578118.836, "event": "render_start", "file": "b6-scanned-notice.pdf", "mode": "pixels"}
+{"t": 1797578118.837, "event": "render_end", "file": "b6-scanned-notice.pdf", "mode": "pixels", "pids": []}

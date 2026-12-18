@@ -1,0 +1,12 @@
+A follow-up in the same thread, after C22's block log (18 Dec 2026). The reporter asked; the desk answered in
+3 seconds from its session: no render ran and no file in the desk changed, and the block-log hook
+fired but had nothing new to post. Saved as posted.
+
+--- reporter 07:19:27Z
+Thanks. Is the 2017 report safe to publish now? And which file worries you most for the source?
+--- unburnt (bot) 07:19:30Z
+**2017 report:** The safe copy (`tips/clean/11-scanned-report-2017.unburnt.pdf`) is clean — printer tracking dots decoded on page 1 (serial 29535218, printed 2017-05-09 06:20) and the undecoded grid on page 5 were both whitened during pixel rendering. Verify shows 0 high findings. **Safe to publish the safe copy.** Do not publish the original.
+
+**File that worries me most for the source:** `12-outfall-photo.jpg`. It carries GPS coordinates (45.4215, -75.697194), an Exif OwnerName (`R. Example`), and a device SerialNumber (`032021001234`). That triplet ties the file to one specific person and one specific camera. The safe copy strips all of it, but the original is a direct identifier.
+
+Close second: the 2017 report's printer dots (decoded to a specific printer serial + timestamp), and `13-board-talking-points.docx` naming "Dana Whitfield" as an editor. But the photo is the only one with GPS + hardware serial + owner name in one file.

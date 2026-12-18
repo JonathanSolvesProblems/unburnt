@@ -35,7 +35,7 @@ reviewer, and the sender's printer name. Every safe copy is re-inspected after c
 scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
 
-Twenty more runs started the way a reporter would, with a post in the newsroom chat, on a model
+Twenty-two more runs started the way a reporter would, with a post in the newsroom chat, on a model
 route that keeps nothing: **0 of 10 every time**. The median run took six and a half minutes from
 the post to OpenShell's block log and cost $0.13 in model calls ($0.06 to $0.20). The brief, the
 first three safe copies and their notes landed in the thread, and the host's post under it named
@@ -98,8 +98,8 @@ To check the scoring yourself, `traps/make_traps.py` builds the trap set with yo
 canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their history.
 
 The inspector's address defanging, the dots mask and the block log's coverage check have their
-own tests, built from the cases five code reviews found: `python tests/test_defang.py`,
-`python tests/test_dots.py` (needs numpy, opencv-python, pillow and pymupdf; it uses the 2017 scan
+own tests, built from the cases seven code reviews found: `python tests/test_defang.py` (needs
+idna), `python tests/test_dots.py` (needs numpy, opencv-python, pillow and pymupdf; it uses the 2017 scan
 if step 2 downloaded it) and, on Linux or WSL, `python3 tests/test_blocklog.py`.
 
 ## How it works

@@ -30,22 +30,48 @@ def yellow_score(rgb: np.ndarray) -> np.ndarray:
 
 def dot_mask(rgb: np.ndarray, ys: np.ndarray | None = None) -> np.ndarray:
     """Light pixels yellower than the page's own paper: a yellow score over 25 on white paper, and
-    over the paper's own score plus 12 on cream or aged paper. (With a fixed 25, cream paper scoring
-    26 or more passed too, and its dots merged with it into one big area: no grid was found.)"""
+    on cream or aged paper over the paper's own score plus 12, or plus five times the scan's noise
+    when that is more. (With a fixed 25, cream paper scoring 26 or more passed too, and its dots
+    merged with it into one big area: no grid was found. With plus 12 alone, the noise of a cheap
+    scan of cream paper made thousands of one-pixel specks, a grid that is not there.)"""
     ys = yellow_score(rgb) if ys is None else ys
-    bar = max(25, _paper_yellow(rgb, ys) + 12)
+    py, sd = _paper_yellow(rgb, ys)
+    bar = max(25, py + max(12, 5 * sd))
     return (ys > bar) & (np.minimum(rgb[..., 0], rgb[..., 1]) > 140)
 
 
 PAPER = 215  # brightness at or above which a pixel on a white page is paper, a dot, or a dot's halo
 
 
-def _paper_yellow(rgb: np.ndarray, ys: np.ndarray) -> int:
-    """The usual yellow score of the page's light pixels, from one pixel in nine. The dots are too
-    few to move the median."""
-    b = brightness(rgb[::3, ::3])
-    y = ys[::3, ::3][b >= min(PAPER, max(160, np.percentile(b, 95) - 25))] if b.size else b
-    return int(np.median(y)) if y.size else 0
+def _paper_yellow(rgb: np.ndarray, ys: np.ndarray) -> tuple[float, float]:
+    """The paper's yellow score and the scan's noise in it (a standard deviation), from the page's
+    light pixels, one pixel in nine.
+    The noise is read from the differences between light pixels three apart in a row: a gradient
+    across the page cancels out of them, and the largest tenth (the edges of dots and letters) is
+    left out. For Gaussian noise the mean of the rest is 0.657 of the differences' deviation, which
+    is 1.414 of the pixels'. A JPEG's colour subsampling smooths the noise away, and it reads near 0.
+    The score is the median: the dots are too few to move it. When more than half of the light
+    pixels are another colour (a white scanner margin around a cream page, a pale panel over most
+    of the page), the median is that colour, and a grid on the rest can be missed. A lower
+    percentile fixed that and broke worse cases: a cream page with a white margin over a quarter of
+    the scan was judged against the margin and its grid missed, and a grainy beige photo read as
+    dotted. With the median the bar is never lower than the earlier paper plus 12."""
+    sub = rgb[::3, ::3]
+    b = brightness(sub)
+    if not b.size:
+        return 0.0, 1.0
+    light = b >= min(PAPER, max(160, np.percentile(b, 95) - 25))
+    y = ys[::3, ::3][light]
+    if not y.size:
+        return 0.0, 1.0
+    yf = sub[..., 0].astype(np.float32)
+    yf += sub[..., 1]
+    yf /= 2
+    yf -= sub[..., 2]
+    d = np.abs(yf[:, 1:] - yf[:, :-1])[light[:, 1:] & light[:, :-1]]
+    k = int(0.9 * d.size)
+    sd = float(np.partition(d, k)[:k].mean()) / 0.6574 / 1.4142 if k else 0.0
+    return float(np.median(y)), max(1.0, sd)
 
 
 def brightness(rgb: np.ndarray) -> np.ndarray:
@@ -56,18 +82,16 @@ def brightness(rgb: np.ndarray) -> np.ndarray:
     return (s // 3).astype(np.uint8)
 
 
-def paper(rgb: np.ndarray, mask: np.ndarray, bright: np.ndarray, ys: np.ndarray | None = None) -> tuple[int, float]:
-    """The page's own paper: the brightness at or above which a pixel counts as paper, and the
-    paper's usual yellow score. The level is the light end of the page's non-yellow pixels (95th
-    percentile) less 25, at most PAPER and at least 160: a white page gives PAPER, and a scan of
-    grey or recycled paper, or one scanned dark, gives less, so its paper still counts (the 2017
-    scan darkened to 0.84 has paper at 214, under a fixed 215, and its grid went unseen)."""
+def paper(mask: np.ndarray, bright: np.ndarray) -> int:
+    """The brightness at or above which a pixel counts as the page's own paper: the light end of
+    the page's non-yellow pixels (95th percentile) less 25, at most PAPER and at least 160. A white
+    page gives PAPER, and a scan of grey or recycled paper, or one scanned dark, gives less, so its
+    paper still counts (the 2017 scan darkened to 0.84 has paper at 214, under a fixed 215, and its
+    grid went unseen)."""
     light = bright[~mask][::7]
     if light.size == 0:
-        return PAPER, 0.0
-    level = int(min(PAPER, max(160, np.percentile(light, 95) - 25)))
-    ys = (yellow_score(rgb) if ys is None else ys)[(bright >= level) & ~mask][::7]
-    return level, float(np.median(ys)) if ys.size else 0.0
+        return PAPER
+    return int(min(PAPER, max(160, np.percentile(light, 95) - 25)))
 
 
 def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
@@ -75,11 +99,12 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
     that sits in them. Tracking dots are hundreds of specks of a few pixels on paper; a highlight
     or a logo is a few big blobs.
     A speck is on paper when most of the 9x9 square around it, the speck aside, is paper (see
-    paper()) and not yellow, and its yellowest pixel stands at least 12 above the paper's own
-    yellow. On cream or aged paper the paper itself passes dot_mask, and the holes inside letters
-    ("o", "e") are yellow specks ringed by ink; scanner noise on cream paper makes specks barely
-    yellower than the paper (4 above it, against 26 or more for the 2017 scan's dots); in a scanned
-    slide, light text on a dark ground has yellow colour fringes. None of these counts.
+    paper()) and not yellow, and its yellowest pixel stands above the paper around it
+    (_local_paper()) by 12, or by five times the scan's noise when that is more. On cream or aged
+    paper the paper itself passes dot_mask, and the holes inside letters ("o", "e") are yellow
+    specks ringed by ink; scanner noise makes specks a little yellower than the paper (the 2017
+    scan's dots stand 26 or more above it); a beige photo lit unevenly is yellower on one side; in
+    a scanned slide, light text on a dark ground has yellow colour fringes. None of these counts.
     A bigger yellow area is on paper when half the ring of pixels just outside it is. A
     highlighter stroke on the page counts against the grid; a yellow arrow inside a dark slide does
     not (the 2017 scan's page 5)."""
@@ -89,7 +114,7 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
     areas = stats[1:, cv2.CC_STAT_AREA]
     bright = brightness(rgb)
     ys = yellow_score(rgb)
-    level, paper_y = paper(rgb, mask, bright, ys)
+    level = paper(mask, bright)
     ground = ((bright >= level) & ~mask).astype(np.uint8)
     around = cv2.boxFilter(ground, -1, (9, 9), normalize=False, borderType=cv2.BORDER_CONSTANT)  # at most 81
     h, w = mask.shape
@@ -100,8 +125,11 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
     on_tiny = mask & tiny[lab]
     peak = np.zeros(n, np.int16)
     np.maximum.at(peak, lab[on_tiny], ys[on_tiny])
-    del ys, bright, on_tiny
-    small = tiny[1:] & (around[cy, cx] >= 0.6 * (81 - areas)) & (peak[1:] >= paper_y + 12)
+    del on_tiny
+    local, s, sd = _local_paper(rgb, ys, ground)
+    del ys, bright
+    need = local[cy // s, cx // s].astype(np.int16) + int(round(max(12.0, 5 * sd)))
+    small = tiny[1:] & (around[cy, cx] >= 0.6 * (81 - areas)) & (peak[1:] >= need)
     big = np.nonzero(areas > 30)[0] + 1
     big_on_paper = 0
     if big.size:  # each big area's ring: the 2 pixels around it, labelled by the area they touch
@@ -114,6 +142,20 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
         big_on_paper = int(areas[big - 1][on[1:]].sum())
     dots_area = int(areas[small].sum())
     return int(small.sum()), float(dots_area / max(1, dots_area + big_on_paper))
+
+
+def _local_paper(rgb: np.ndarray, ys: np.ndarray, ground: np.ndarray) -> tuple[np.ndarray, int, float]:
+    """The paper's yellow score around each spot of the page, on a grid of one pixel in s each way
+    (about 400 across the page's short side), and the scan's noise. Each grid cell is the median of
+    the paper pixels in a window 31 cells wide (about 8% of the page's width, 16 mm on a letter
+    page), with print and dots standing in as the paper's overall score. A scan lit unevenly, or a
+    photo of a beige wall, is yellower on one side than the other: against one score for the whole
+    page, the noise on its yellow side reads as specks."""
+    c, sd = _paper_yellow(rgb, ys)
+    s = max(1, min(ys.shape) // 400)
+    sub = ys[::s, ::s].astype(np.uint8)  # yellow_score() is already 0..255
+    sub[~ground[::s, ::s].astype(bool)] = int(round(min(255.0, c)))
+    return cv2.medianBlur(sub, 31), s, sd
 
 
 def dotted(count: int, share: float) -> bool:
@@ -165,19 +207,23 @@ def mask(img_in: Path, img_out: Path) -> int:
     own test (dotted()), so yellow print or a photo without a grid is not touched. On a dotted page,
     light tints and light yellow print are whitened along with the paper. A dot on a grey shade is
     filled with the shade, and so is the yellow tint around it; a dot whose surroundings are mostly
-    dark print sits in a gap of paper, and turns white. On cream or yellowed paper the rest of the
-    page is white-balanced to the paper as well. Returns how many pixels were changed."""
+    dark print sits in a gap of paper, and turns white. On cream or yellowed paper the whole page
+    is first white-balanced to the paper (_balance()), and all of the above runs on the balanced
+    page. Returns how many pixels were changed."""
     im = np.asarray(Image.open(img_in).convert("RGB")).copy()
     m = dot_mask(im)
     count, share = specks(m, im)
     if not dotted(count, share):
         Image.fromarray(im).save(img_out)
         return 0
+    balanced = _balance(im, m)
+    if balanced is not None:
+        m = dot_mask(im)
     n, lab, stats, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
     small = np.nonzero(stats[:, cv2.CC_STAT_AREA] <= 30)[0]
     speck = np.isin(lab, small[small != 0]) & m
     del lab
-    level, _ = paper(im, m, brightness(im))
+    level = paper(m, brightness(im))
     bg = cv2.medianBlur(im, 9)  # what lies under a speck of a few pixels, without the speck
     bgb = brightness(bg)
     shade = (bgb >= 100) & (bgb < level) & (yellow_score(bg) < 15)
@@ -193,23 +239,38 @@ def mask(img_in: Path, img_out: Path) -> int:
         tint &= im[..., ch].astype(np.int16) >= bg[..., ch].astype(np.int16) - slack
     grey = shade & (speck | (near & tint & (yellow_score(im) > yellow_score(bg) + 4)))
     del tint, near, shade, speck
-    bright = brightness(im)
-    white = ((bright >= level) | m) & ~grey
+    white = ((brightness(im) >= level) | m) & ~grey
     diff = (white & (im != 255).any(axis=2)) | (grey & (im != bg).any(axis=2))
-    # on tinted paper (the bar in dot_mask() moved), the rest of the page is white-balanced to the
-    # paper: the edges of the letters carry the paper's yellow, and once the paper is white they
-    # would read as hundreds of specks, a grid that is not there
-    ground = (bright >= level) & ~m
-    del bright
-    pr = np.median(im[ground][::7], axis=0) if ground.any() else np.full(3, 255.0)
-    if (pr[0] + pr[1]) // 2 - pr[2] >= 14:
-        rest = ~(white | grey)
-        for ch in range(3):
-            v = im[..., ch]
-            sc = np.minimum(v.astype(np.uint16) * 255 // max(1, int(pr[ch])), 255).astype(np.uint8)
-            diff |= rest & (sc != v)
-            v[rest] = sc[rest]
+    if balanced is not None:
+        diff |= balanced
     im[white] = 255
     im[grey] = bg[grey]
     Image.fromarray(im).save(img_out)
     return int(diff.sum())
+
+
+def _balance(im: np.ndarray, m: np.ndarray) -> np.ndarray | None:
+    """On cream or yellowed paper, white-balance the whole page to the paper's colour, in place, and
+    return which pixels changed (None on white paper, where nothing is done). Without it the edges
+    of the letters keep the paper's yellow, and once the paper is white they read as hundreds of
+    specks, a grid that is not there; and a grey shade carries the paper's tint, so it fails the
+    neutral-shade test and its dots turn white, or the dots filled from it stay yellower than the
+    balanced shade around them. The paper's colour is the median of the paper's own pixels (light,
+    not a dot, and no yellower than the paper's score plus its noise: a pale panel is not paper),
+    from one pixel in 49."""
+    bright = brightness(im)
+    level = paper(m, bright)
+    ys = yellow_score(im)
+    py, sd = _paper_yellow(im, ys)
+    own = (bright[::7, ::7] >= level) & ~m[::7, ::7] & (ys[::7, ::7] <= py + max(3, 2 * sd))
+    del bright, ys
+    pr = np.median(im[::7, ::7][own], axis=0) if own.any() else np.full(3, 255.0)
+    if (pr[0] + pr[1]) // 2 - pr[2] < 14:
+        return None
+    changed = np.zeros(m.shape, bool)
+    for ch in range(3):  # one channel at a time: a 600 dpi page is 34 million pixels
+        v = im[..., ch]
+        sc = np.minimum(v.astype(np.uint16) * 255 // max(1, int(pr[ch])), 255).astype(np.uint8)
+        changed |= sc != v
+        v[...] = sc
+    return changed

@@ -73,7 +73,7 @@
     <p id="dots-finding" class="finding"></p>
     <div class="finder">
       <h3>Run the dot finder yourself</h3>
-      <p>This is the desk's detection rule (<a id="dots-src" href="#">dots.py</a>), ported to your browser: a pixel counts as yellow toner when red and green are well above blue, and tracking dots show up as hundreds of tiny separate specks. Your image stays on your machine. Decoding the serial uses DEDA inside the sandbox and is not run here.</p>
+      <p>This is the core of the desk's detection rule (<a id="dots-src" href="#">dots.py</a>), ported to your browser: a pixel counts as yellow toner when red and green are well above blue, and tracking dots show up as hundreds of tiny separate specks. The desk also measures the paper's own colour and the scan's noise, so that cream paper and grainy scans do not pass for a grid; this port assumes white paper. Your image stays on your machine. Decoding the serial uses DEDA inside the sandbox and is not run here.</p>
       <div class="finder-row">
         <canvas id="finder-canvas" width="360" height="240" aria-label="Image being checked, specks marked in red"></canvas>
         <div class="finder-out">

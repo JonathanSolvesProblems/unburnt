@@ -159,13 +159,31 @@ def which_file(t: float, wins: list[tuple[float, float, str, tuple[int, ...]]], 
     little after the attempt (0.2 s on an idle sandbox, 1.1 s under load in C19, where 05's
     refused fetch was stamped 0.1 s into 06's render), so a render keeps a 2-second tail; when
     renders run back to back the tails overlap, and time alone can name the wrong file. Both
-    clocks are the sandbox VM's own (the activity log is written inside it)."""
+    clocks are the sandbox VM's own (the activity log is written inside it). If an ID was used by
+    more than one render, the one that started latest before the line counts."""
     if pid is not None:
-        owner = [f for _, _, f, pids in wins if pid in pids]
+        owner = [(a, f) for a, _, f, pids in wins if pid in pids and a <= t]
         if owner:
-            return owner[-1]
+            return max(owner)[1]
     hits = [(a, f) for a, b, f, _ in wins if a <= t <= b + 2]
     return max(hits)[1] if hits else "(not during a render)"
+
+
+def dns_pid(rows: list[dict], i: int) -> int | None:
+    """The process behind DNS refusal rows[i], which OpenShell logs without one: the process of the
+    next refused connection to the same host from the same sandbox, within 2 seconds (the stamps
+    trail by up to 1.1 s under load), unless another lookup of that host comes first."""
+    r = rows[i]
+    for q in rows[i + 1:]:
+        if q["t"] - r["t"] > 2.0:
+            break
+        if q["sandbox"] != r["sandbox"] or q["host"] != r["host"]:
+            continue
+        if q["port"] == "dns":
+            return None
+        if q.get("pid") is not None:
+            return q["pid"]
+    return None
 
 
 def table(since: float) -> tuple[str, int, list[str]]:
@@ -176,9 +194,8 @@ def table(since: float) -> tuple[str, int, list[str]]:
     groups: dict[tuple[str, str], dict] = defaultdict(lambda: {"procs": set(), "dns": 0, "conn": 0, "ports": set()})
     for i, r in enumerate(rows):
         pid = r.get("pid")
-        if pid is None and r["port"] == "dns":  # a DNS refusal is stamped with the connection it led to
-            pid = next((q.get("pid") for q in rows[i + 1:i + 4] if q["host"] == r["host"] and q.get("pid") is not None
-                        and q["t"] - r["t"] <= 0.05), None)
+        if pid is None and r["port"] == "dns":
+            pid = dns_pid(rows, i)
         g = groups[(which_file(r["t"], wins, pid), r["host"])]
         if r["proc"]:
             g["procs"].add(PROGRAMS.get(r["proc"], r["proc"]))

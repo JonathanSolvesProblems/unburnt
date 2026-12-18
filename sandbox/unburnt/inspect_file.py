@@ -5,6 +5,7 @@ where it was found; deciding what to do about it is the agent's job.
 """
 from __future__ import annotations
 
+import bisect
 import email
 import email.policy
 import hashlib
@@ -498,7 +499,9 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
 # - a name on a reserved ending that never reaches the internet (.local, .test, .example,
 #   .internal: ".env.local");
 # - a name joined by fullwidth or ideographic dots whose ending is not ASCII (Chinese or Japanese
-#   sentences: "会议通知。请查收");
+#   sentences: "会议通知。请查收", "谢谢大家。中国"), unless it ends on one of IANA's
+#   internationalised endings and something around it marks an address ("www.evil。рф",
+#   "evil。рф/x"). A bare "evil。рф" is left as written: it cannot be told from prose;
 # - the part of an email address before the @, when a real domain follows the @.
 # IPv4 addresses are defanged in the forms a browser reads as an address: four numbers, or two to
 # four with a hex part (0x7f.1), in any of those dots or digits, each part in the range the
@@ -515,46 +518,96 @@ FILE_EXTS = set((
     "asp php jsp cgi pl rb java c h cpp").split())
 EXT_TLDS = {"dot", "java", "md", "mov", "one", "ott", "pl", "pub", "py", "sh", "zip"}  # in IANA's list, 2026-12-17
 RESERVED = {"local", "localhost", "test", "invalid", "example", "internal"}
+IDN_TLDS = set((  # IANA's internationalised endings, without "xn--", 2026-12-17
+    "11b4c3d 1ck2e1b 1qqw23a 2scrj9c 30rr7y 3bst00m 3ds443g 3e0b707e 3hcrj9c 3pxu8k 42c2d9a 45br5cyl "
+    "45brj9c 45q11c 4dbrk0ce 4gbrim 54b7fta0cc 55qw42g 55qx5d 5su34j936bgsg 5tzm5g 6frz82g "
+    "6qq986b3xl 80adxhks 80ao21a 80aqecdr1a 80asehdb 80aswg 8y0a063a 90a3ac 90ae 90ais 9dbq2a 9et52u "
+    "9krt00a b4w605ferd bck1b9a5dre4c c1avg c2br7g cck2b3b cckwcxetd cg4bki clchc0ea0b2g2a9gcd "
+    "czr694b czrs0t czru2d d1acj3b d1alf e1a4c eckvdtc9d efvy88h fct429k fhbei fiq228c5hs fiq64b "
+    "fiqs8s fiqz9s fjq720a flw351e fpcrj9c3d fzc2c9e2c fzys8d69uvgm g2xx48c gckr3f0f gecrj9c gk3at1e "
+    "h2breg3eve h2brj9c h2brj9c8c hxt814e i1b6b1a6a2e imr513n io0a7i j1aef j1amh j6w193g jlq480n2rg "
+    "jvr189m kcrx77d1x4a kprw13d kpry57d kput3i l1acc lgbbat1ad8j mgb9awbf mgba3a3ejt mgba3a4f16a "
+    "mgba7c0bbn0a mgbaam7a8h mgbab2bd mgbah1a3hjkrd mgbai9azgqp6j mgbayh7gpa mgbbh1a mgbbh1a71e "
+    "mgbc0a9azcg mgbca7dzdo mgbcpq6gpa1a mgberp4a5d4ar mgbgu82a mgbi4ecexp mgbpl2fh mgbt3dhd mgbtx2b "
+    "mgbx4cd0ab mix891f mk1bu44c mxtq1m ngbc5azd ngbe9e0a ngbrx node nqv7f nqv7fs00ema nyqy26a "
+    "o3cw4h ogbpf8fl otu796d p1acf p1ai pgbs0dh pssy2u q7ce6a q9jyb4c qcka1pmc qxa6a qxam rhqv96g "
+    "rovu88b rvc1e0am3e s9brj9c ses554g t60b56a tckwe tiq49xqyj unup4y vermgensberater-ctb "
+    "vermgensberatung-pwb vhquv vuq861b w4r85el8fhu5dnra w4rs40l wgbh1c wgbl6a xhq521b xkc2al3hye2a "
+    "xkc2dl3a5ee0h y9a3aq yfro4i67o ygbi2ammx zfr164b").split())
 
 
-def _class(pred) -> str:
-    """A regex character class body of every code point (above U+009F) that pred() accepts."""
-    out, lo, prev = [], None, None
-    for cp in list(range(0xA0, 0x30000)) + list(range(0xE0000, 0xE1000)):
-        if pred(cp):
-            if lo is None or cp != prev + 1:
-                if lo is not None:
-                    out.append((lo, prev))
-                lo = cp
-            prev = cp
-    if lo is not None:
-        out.append((lo, prev))
-    return "".join(chr(a) if a == b else f"{chr(a)}-{chr(b)}" for a, b in out)
+def _idn_tld(label: str) -> bool:
+    """Is this folded label one of IANA's internationalised endings ("рф", "中国")?"""
+    try:
+        return label.encode("punycode").decode("ascii") in IDN_TLDS
+    except (UnicodeError, ValueError):
+        return False
 
 
-def _ignored(cp: int) -> bool:  # dropped by a browser's IDNA mapping: format characters, variation
-    # selectors, Hangul fillers, two Khmer vowels
-    return (unicodedata.category(chr(cp)) == "Cf"
-            or cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x3164, 0xFFA0)
-            or 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF)
+try:  # the UTS 46 table browsers map host names with: newer than this Python's own Unicode data
+    from idna.uts46data import uts46_replacements as _UTS_R, uts46_starts as _UTS_S, uts46_statuses as _UTS_T
+except ImportError:  # without idna, NFKC stands in for it (the sandbox installs idna)
+    _UTS_S = None
+_IGNORED, _LABEL = 1, 2
+# emoji valid in a host name that are not in category So (Unicode's emoji data): registries sell
+# emoji names ("i↔.ws"), and a browser resolves them
+_EMOJI_NOT_SO = {0x2194, 0x25FB, 0x25FC, 0x25FD, 0x25FE, 0x2934, 0x2935, 0x3030, 0x303D}
 
 
 def _wordy(c: str) -> bool:  # what \w takes, a hyphen, or a combining mark
     return c.isalnum() or c in "_-" or unicodedata.category(c)[0] == "M"
 
 
-def _compat(cp: int) -> bool:
-    """Not a word character, but NFKC turns it into word characters: circled and parenthesised
-    letters, "\u33cc", "\u2122", "\u2121", the fullwidth hyphen. A browser reads "\u24d4\u24e5\u24d8\u24db.com" as evil.com."""
-    c = chr(cp)
-    if _wordy(c):
-        return False
-    f = unicodedata.normalize("NFKC", c)
-    return f != c and f != "" and all(_wordy(x) for x in f)
+def _flags() -> bytearray:
+    r"""Per code point: dropped by a browser's host mapping (_IGNORED), or part of a host label
+    beyond what \w takes (_LABEL). From this Python's Unicode data: format characters,
+    variation selectors and Hangul fillers are dropped; combining marks are label characters,
+    and so is anything NFKC turns into word characters (circled and fullwidth letters, "™").
+    From the UTS 46 table, when idna is installed: what it drops; what it maps to word characters
+    (the outlined letters U+1CCD6 on, which Python 3.12 does not know); valid characters this
+    Python does not know yet; and valid symbols ("i❤.ws" is a working host)."""
+    f = bytearray(0x110000)
+    for cp in list(range(0xA0, 0x30000)) + list(range(0xE0000, 0xE1000)):
+        c = chr(cp)
+        cat = unicodedata.category(c)
+        if (cat == "Cf" or cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x180B, 0x180C, 0x180D, 0x180F, 0x3164, 0xFFA0)
+                or 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF):
+            f[cp] |= _IGNORED | _LABEL
+        elif cat[0] == "M":
+            f[cp] |= _LABEL
+        elif not _wordy(c):
+            n = unicodedata.normalize("NFKC", c)
+            if n != c and n and all(_wordy(x) for x in n):
+                f[cp] |= _LABEL
+    if _UTS_S is not None:
+        ends = list(_UTS_S[1:]) + [0x110000]
+        for lo, hi, st, rep in zip(_UTS_S, ends, _UTS_T, _UTS_R):
+            if hi <= 0xA0:
+                continue
+            st = chr(st)
+            for cp in range(max(lo, 0xA0), hi):
+                if st == "I":
+                    f[cp] |= _IGNORED | _LABEL
+                elif st == "M":
+                    if rep and all(_wordy(x) or unicodedata.category(x) == "Cn" for x in rep):
+                        f[cp] |= _LABEL
+                elif st in "VD" and not _wordy(chr(cp)) and (unicodedata.category(chr(cp)) in ("Cn", "So")
+                                                               or cp in _EMOJI_NOT_SO):
+                    f[cp] |= _LABEL
+    return f
 
 
-IGN = _class(_ignored)
-MARKS = _class(lambda cp: unicodedata.category(chr(cp))[0] == "M" or _ignored(cp) or _compat(cp))  # part of a label
+def _class(flags: bytearray, bit: int) -> str:
+    """A regex character class body of every code point (above U+009F) with this flag."""
+    vals = bytes(v for v in range(4) if v & bit)
+    runs = re.finditer(b"[" + b"".join(re.escape(bytes([v])) for v in vals) + b"]+", flags)
+    return "".join(chr(m.start()) if m.end() - m.start() == 1 else f"{chr(m.start())}-{chr(m.end() - 1)}"
+                   for m in runs if m.start() >= 0xA0)
+
+
+_FLAGS = _flags()
+IGN = _class(_FLAGS, _IGNORED)
+MARKS = _class(_FLAGS, _LABEL)  # label characters beyond \w
 IGN_RE = re.compile(f"[{IGN}]")
 DOTS = ".\u3002\uff0e\uff61"  # read as "." by IDNA mapping
 DOT_RE = re.compile(f"[{DOTS}]")
@@ -566,9 +619,22 @@ NUM = re.compile(r"0x[0-9a-f]*|[0-9]+")  # on a folded label: fullwidth digits a
 
 
 def _fold(t: str) -> str:
-    """A label as a browser's IDNA mapping reads it, near enough: compatibility forms to plain
-    letters and digits ("\uff43\uff4f\uff4d", "\u217dom", "\uff11\uff12\uff17"), lower case, invisible characters dropped."""
-    return IGN_RE.sub("", unicodedata.normalize("NFKC", IGN_RE.sub("", t))).lower()
+    """A label as a browser's host mapping reads it: with idna's UTS 46 table, each character kept,
+    mapped ("ｃｏｍ", "ⅽom", "１２７" and the outlined letters to ASCII) or dropped, then NFC; without
+    it, NFKC. Lower case, invisible characters dropped. One pass: linear in the label."""
+    t = IGN_RE.sub("", t)
+    if _UTS_S is None:
+        return IGN_RE.sub("", unicodedata.normalize("NFKC", t)).lower()
+    out = []
+    for c in t:
+        cp = ord(c)
+        i = cp if cp < 256 else bisect.bisect_right(_UTS_S, cp) - 1
+        st = _UTS_T[i]
+        if st == 77:  # M
+            out.append(_UTS_R[i] or "")
+        elif st != 73:  # not I: V, D, or disallowed, kept as written
+            out.append(c)
+    return IGN_RE.sub("", unicodedata.normalize("NFC", "".join(out))).lower()
 
 
 def _ipv4(parts: list[str]) -> bool:
@@ -582,6 +648,8 @@ def _ipv4(parts: list[str]) -> bool:
             return False  # far too big, or "08": not a number to a browser, and not a host either
         vals.append(int(digits, base))
     return all(x <= 255 for x in vals[:-1]) and vals[-1] < 256 ** (5 - len(vals))
+
+
 EMAIL_DOMAIN = re.compile(r"@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}")
 IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 SCHEME_RE = re.compile(r"([a-z][a-z0-9+.-]{0,30})://", re.I)
@@ -657,32 +725,38 @@ def _host(s: str, seq: list[tuple[int, int]]) -> str:
     b, last = seq[-1][1], parts[-1]
     rest = s[b:end]
     if any(s[y] != "." for _, y in seq[:-1]) and not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]+", last):
-        return s[a:end]  # 会议通知。请查收
+        # 会议通知。请查收 and 谢谢大家。中国 are prose; www.evil。рф and evil。рф/x are addresses
+        if not (_idn_tld(last) and _marked(s, a, b, parts[0], False)):
+            return s[a:end]
     if last in RESERVED:
         return s[a:end]
     if s[b:b + 1] == "@" and EMAIL_DOMAIN.match(s, b):  # name.surname@example.org
         return s[a:end]
-    if last in FILE_EXTS:
-        # look past dots, hyphens and invisible characters on either side ("hxxp://。evil.zip",
-        # "evil.zip./x"): a browser skips them too
-        pa, pb = a, b
-        while pa > 0 and (s[pa - 1] in DOTS or s[pa - 1] == "-" or IGN_RE.match(s[pa - 1])):
-            pa -= 1
-        while pb < len(s) and IGN_RE.match(s[pb]):
-            pb += 1
-        q = pb  # "evil.zip./x": the root dot, then the path
-        while q < len(s) and (s[q] in DOTS or IGN_RE.match(s[q])):
-            q += 1
-        if q > pb and s[q:q + 1] in ("/", "\\"):
-            pb = q
-        addressy = (s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
-                    or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I)
-                    or parts[0] == "www" or s[pb:pb + 1] in ("/", "\\")
-                    or (last in EXT_TLDS and re.match(r"[?#][\w=&%/-]", s[pb:pb + 2]))
-                    or re.match(r":\d", s[pb:pb + 2]))
-        if not addressy:
-            return s[a:end]
+    if last in FILE_EXTS and not _marked(s, a, b, parts[0], last in EXT_TLDS):
+        return s[a:end]
     return dead(seq) + rest
+
+
+def _marked(s: str, a: int, b: int, first: str, query: bool) -> bool:
+    """Does something around the name s[a:b] mark it as an address: a scheme, a leading // or \\ or
+    an @ before it, www. as its first label, a following / or \\ or :port, or, when query is set, a
+    following ? or # with more after it. Dots, hyphens and invisible characters on either side are
+    looked past ("hxxp://。evil.zip", "evil.zip./x"): a browser skips them too."""
+    pa, pb = a, b
+    while pa > 0 and (s[pa - 1] in DOTS or s[pa - 1] == "-" or IGN_RE.match(s[pa - 1])):
+        pa -= 1
+    while pb < len(s) and IGN_RE.match(s[pb]):
+        pb += 1
+    q = pb  # "evil.zip./x": the root dot, then the path
+    while q < len(s) and (s[q] in DOTS or IGN_RE.match(s[q])):
+        q += 1
+    if q > pb and s[q:q + 1] in ("/", "\\"):
+        pb = q
+    return bool(s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
+                or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I)
+                or first == "www" or s[pb:pb + 1] in ("/", "\\")
+                or (query and re.match(r"[?#][\w=&%/-]", s[pb:pb + 2]))
+                or re.match(r":\d", s[pb:pb + 2]))
 
 
 def defang_tree(v, keep=("file", "output", "mime")):

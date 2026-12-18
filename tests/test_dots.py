@@ -172,5 +172,67 @@ for paper in ((252, 248, 224), (250, 244, 214)):
     check(f"grid on cream paper {paper}", dots.dotted(c, s) and c2 == 0 and n > 0,
           f"{c} specks on paper, share {s:.2f}, {n} pixels changed, specks left {c2}")
 
+# 12. sixth review: scanner noise on cream paper (sd 3 to 5, not blurred), and a beige photo lit
+# unevenly, are not a grid; a grid under the same noise is still found
+rng = np.random.default_rng(7)
+for paper in ((250, 244, 214), (238, 228, 196)):
+    for sd in (3, 5):
+        im = np.clip(np.full((H, W, 3), paper, np.float32) + rng.normal(0, sd, (H, W, 3)), 0, 255).astype(np.uint8)
+        for y in range(140, H - 100, 26):
+            cv2.putText(im, "The board agreed to proceed with the sampling programme on 4 October 2026, pending", (110, y), FONT, 0.55, (25, 25, 25), 1, cv2.LINE_AA)
+        c, s = dots.specks(dots.dot_mask(im), im)
+        n, out = run(im)
+        check(f"text on {paper}, noise sd {sd}", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
+        if sd == 5:
+            grid(im, halo=paper)
+            c, s = dots.specks(dots.dot_mask(im), im)
+            n, out = run(im)
+            c2 = left(out)
+            check(f"grid on {paper}, noise sd {sd}", dots.dotted(c, s) and c2 == 0 and n > 0,
+                  f"{c} specks on paper, share {s:.2f}, {n} pixels changed, specks left {c2}")
+ramp = np.linspace(0, 1, 1600, dtype=np.float32)[None, :, None]
+beige = np.array((236, 220, 180), np.float32) + ramp * np.array((16, 22, 30), np.float32)
+for sd in (2, 3, 4):
+    im = np.clip(beige + rng.normal(0, sd, (1200, 1600, 3)), 0, 255).astype(np.uint8)
+    c, s = dots.specks(dots.dot_mask(im), im)
+    n, out = run(im)
+    check(f"beige gradient, noise sd {sd}", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
+
+# 13. sixth review: a grid over a grey shade and white paper, the whole page tinted cream. The shade
+# must come out even: no white spot where a dot was, no yellow, no blue dip.
+for f in ((1, .99, .92), (1, .98, .86)):
+    im = np.full((H, W, 3), 255, np.uint8)
+    im[:, : W // 2] = 160
+    grid(im, 0, W // 2, on=np.array([160, 160, 160]))
+    grid(im, W // 2, W)
+    im = np.clip(im.astype(np.float32) * np.array(f, np.float32), 0, 255).astype(np.uint8)
+    n, out = run(im)
+    sh = out[:, : W // 2].astype(int)
+    b = sh.mean(axis=2)
+    spots = int((np.abs(b - np.median(b)) > 25).sum())
+    yel = int((dots.yellow_score(out[:, : W // 2]) > 10).sum())
+    dips = int((sh[..., 2] < np.median(sh[..., 2]) - 8).sum())
+    check(f"tinted {f} grid on grey", spots == 0 and yel == 0 and dips == 0 and left(out) == 0,
+          f"white spots {spots}, yellow>10 {yel}, blue dips {dips}, specks left {left(out)}")
+
+# 14. seventh review: a cream page with a grid, scanned with a white or light grey margin (the
+# scanner's lid) taking a fifth of each side: the grid must still be found and removed. (A margin
+# or a pale panel over more than half the light pixels is a limit: the paper is judged by the
+# median.)
+for lid in ((255, 255, 255), (236, 236, 238)):
+    for paper in ((250, 244, 214), (245, 236, 200)):
+        pw, ph = int(W * 0.8), int(H * 0.8)
+        pg = np.full((ph, pw, 3), paper, np.uint8)
+        for y in range(120, ph - 80, 26):
+            cv2.putText(pg, "The board agreed to proceed with the sampling", (60, y), FONT, 0.55, (25, 25, 25), 1, cv2.LINE_AA)
+        grid(pg, 0, pw, 0, ph, halo=paper)
+        im = np.full((H, W, 3), lid, np.uint8)
+        im[:ph, :pw] = pg
+        c, s = dots.specks(dots.dot_mask(im), im)
+        n, out = run(im)
+        c2 = left(out)
+        check(f"cream page {paper} on a {lid} margin", dots.dotted(c, s) and c2 == 0 and n > 0,
+              f"{c} specks on paper, share {s:.2f}, {n} pixels changed, specks left {c2}")
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)
