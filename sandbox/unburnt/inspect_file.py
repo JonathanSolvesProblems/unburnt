@@ -313,11 +313,17 @@ def inspect_pdf(r: Report, p: Path, workdir: Path) -> None:
                 dots_finding(r, img, ppi, f"page {page}")
     pages = workdir / "pages"
     pages.mkdir(exist_ok=True)
-    run(["pdftoppm", "-r", "150", "-png", "-l", "20", str(p), str(pages / "p")], 300)
-    for img in sorted(pages.glob("p-*.png")):
+    res = run(["pdftoppm", "-r", "150", "-png", "-l", str(QR_PAGES), str(p), str(pages / "p")], 1200)
+    got = sorted(pages.glob("p-*.png"))
+    want = min(r.pages, QR_PAGES) if r.pages else 1
+    if res.returncode != 0 or len(got) < want:  # pages not rendered are pages not checked
+        r.errors.append(f"pdftoppm rendered {len(got)} of {want} pages for the QR check: "
+                        + clip(res.stderr.decode("utf-8", "replace"), 160))
+    for img in got:
         qr_finding(r, img, f"page {img.stem.split('-')[-1].lstrip('0') or '0'}")
-    if (r.pages or 0) > 20:
-        r.add("note", "medium", f"pages 21 to {r.pages}", "not checked for QR codes (only the first 20 pages are rendered for that check)")
+    if (r.pages or 0) > QR_PAGES:
+        r.add("qr_code", "high", f"page {r.pages}" if r.pages == QR_PAGES + 1 else f"pages {QR_PAGES + 1} to {r.pages}",
+              f"not checked for QR codes (only the first {QR_PAGES} pages are rendered for that check), so the file cannot be shown free of them")
 
 
 def dots_finding(r: Report, img: Path, ppi: int | None, where: str) -> None:
@@ -332,11 +338,19 @@ def dots_finding(r: Report, img: Path, ppi: int | None, where: str) -> None:
               f"{d['specks']} separate yellow specks, {d['yellow_pixels']} pixels")
 
 
+QR_PAGES = 200  # pages rendered for the QR check; past that, a high finding fails the copy rather than pass it unchecked
+
+
 def qr_finding(r: Report, img: Path, where: str) -> None:
     try:
-        out = run(["zbarimg", "-q", "--raw", str(img)], 60).stdout.decode("utf-8", "replace")
-    except Exception:
+        res = run(["zbarimg", "-q", "--raw", str(img)], 60)
+    except Exception as e:  # a page the decoder never read is a page not checked
+        r.errors.append(f"zbarimg on {where}: {type(e).__name__}")
         return
+    if res.returncode not in (0, 4):  # 0: codes found, 4: none found; anything else is a failure
+        r.errors.append(f"zbarimg on {where}: exit {res.returncode} " + clip(res.stderr.decode("utf-8", "replace"), 120))
+        return
+    out = res.stdout.decode("utf-8", "replace")
     for line in out.splitlines():
         if line.strip():
             sev = "high" if URL_RE.search(line) else "medium"
@@ -465,17 +479,22 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
     return r
 
 
-# Defanging. A dotted name counts as a host unless its last label is a file extension (so
-# "payroll-q3.xlsx" and "word/_rels/settings.xml.rels" stay readable). Hosts on a TLD that is also
-# an extension (.zip, .mov) are missed when bare; with a scheme they are still broken by it.
+# Defanging. Any dotted name whose last label has a letter and two or more characters counts as a
+# host (labels may hold _ and non-ASCII letters: resolvers accept both). Two exceptions keep the
+# agent's text readable: a name ending in a file extension ("payroll-q3.xlsx",
+# "word/_rels/settings.xml.rels"), unless something around it marks an address (a scheme, a
+# leading \\ or www., a following / or :port), since some extensions are also TLDs (.zip, .pl,
+# .sh, .md); and the part of an email address before the @, when a real domain follows the @.
 FILE_EXTS = set((
-    "pdf doc docx docm dot dotx dotm xls xlsx xlsm xlsb xlt xltx ppt pptx pptm odt ods odp odg rtf txt "
-    "csv tsv md json jsonl xml rels html htm xhtml mht mhtml svg eml msg mbox ics vcf jpg jpeg png gif bmp "
-    "tif tiff webp heic heif dng raw psd mp3 mp4 m4a mov avi wav ogg webm zip gz tgz tar 7z rar bz2 xz "
-    "bin dat log ini cfg conf yaml yml toml py js mjs ts css sh ps1 bat cmd exe dll lnk iso img pages "
-    "numbers key unburnt aspx asp php jsp cgi pl rb java c h cpp").split())
-HOST_RE = re.compile(r"(?<![\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+)((?:xn--)?[a-z][a-z0-9-]{0,22}[a-z0-9])(?![\w-]|\.[\w-]|@)", re.I)
-# (not followed by more of a name, or by @: the local part of an email address is not a host)
+    "pdf doc docx docm dot dotx dotm xls xlsx xlsm xlsb xlt xltx xltm ppt pptx pptm pot potx potm pps "
+    "ppsx ppsm odt ods odp odg odf odm ott ots otp fodt rtf txt wpd wps pub xps oxps epub one onepkg "
+    "vsd vsdx vsdm csv tsv md json jsonl xml rels html htm xhtml mht mhtml svg eml msg mbox pst ost ics "
+    "vcf url iqy slk jpg jpeg png gif bmp tif tiff webp heic heif dng raw psd mp3 mp4 m4a mov avi wav "
+    "ogg webm zip gz tgz tar 7z rar bz2 xz bin dat log ini cfg conf yaml yml toml py js mjs ts css sh "
+    "ps1 bat cmd exe dll msi hta vbs vba lnk iso img pages numbers key unburnt aspx asp php jsp cgi pl "
+    "rb java c h cpp").split())
+HOST_RE = re.compile(r"(?<![\w.-])((?:\w[\w-]{0,62}\.)+)(\w[\w-]{0,62})(?![\w-]|\.\w)")
+EMAIL_DOMAIN = re.compile(r"@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}")
 IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 SCHEME_RE = re.compile(r"([a-z][a-z0-9+.-]{0,30})://", re.I)
 
@@ -493,9 +512,23 @@ def defang(s: str) -> str:
     file[:]//), [.] in host names and IPv4 addresses. The agent quotes these reports in notes and in
     chat, where a link preview or a click would fetch a working address."""
     s = SCHEME_RE.sub(_scheme, s)
-    s = HOST_RE.sub(lambda m: m.group(0) if m.group(2).lower() in FILE_EXTS
-                    else m.group(1).replace(".", "[.]") + m.group(2), s)
+    s = HOST_RE.sub(_host, s)
     return IP_RE.sub(lambda m: m.group(0).replace(".", "[.]"), s)
+
+
+def _host(m: re.Match) -> str:
+    name, last = m.group(0), m.group(2)
+    if len(last) < 2 or not re.search(r"[^\W\d_]", last):  # "e.g", "45.4215", "1.2.3": not hosts
+        return name
+    s, a, b = m.string, m.start(), m.end()
+    if s[b:b + 1] == "@" and EMAIL_DOMAIN.match(s, b):  # name.surname@example.org
+        return name
+    if last.lower() in FILE_EXTS:
+        addressy = (s[max(0, a - 2):a] in ("//", "\\\\") or s[a - 1:a] == "@" or name.lower().startswith("www.")
+                    or s[b:b + 1] in ("/", "\\") or re.match(r":\d", s[b:b + 2]))
+        if not addressy:
+            return name
+    return m.group(1).replace(".", "[.]") + last
 
 
 def defang_tree(v, keep=("file", "output", "mime")):

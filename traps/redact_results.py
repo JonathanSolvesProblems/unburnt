@@ -1,4 +1,4 @@
-"""Replace the ten live canarytoken IDs with [token] in everything under results/.
+"""Replace the ten live canarytoken IDs with [token] in everything under results/, and check docs/.
 
 A token's ID is all anyone needs to fire it, and the saved notes and trajectories quote the traps'
 addresses, so the published results carry [token] in their place. The raw copies stay in tmp/,
@@ -21,7 +21,10 @@ if not ids:
 pattern = re.compile("|".join(re.escape(i[:12]) + "[a-z0-9]*" for i in sorted(ids)), re.I)
 check = "--check" in sys.argv
 total, stuck = 0, 0
-for f in sorted((ROOT / "results").rglob("*")):
+# results/ is rewritten in place; docs/ (the public page, rebuilt by site/build.py) is only checked:
+# a hit there means the builder let one through, and the page must be rebuilt, not patched.
+files = [(f, True) for f in sorted((ROOT / "results").rglob("*"))] + [(f, False) for f in sorted((ROOT / "docs").rglob("*"))]
+for f, fixable in files:
     if not f.is_file():
         continue
     try:
@@ -34,10 +37,13 @@ for f in sorted((ROOT / "results").rglob("*")):
             print(f"{n:3d}  {f.relative_to(ROOT).as_posix()}  (not UTF-8: not rewritten, fix by hand)")
         continue
     new, n = pattern.subn("[token]", text)
-    if n:
+    if n and not fixable:
+        stuck += n
+        print(f"{n:3d}  {f.relative_to(ROOT).as_posix()}  (public page: rebuild it with site/build.py)")
+    elif n:
         total += n
         print(f"{n:3d}  {f.relative_to(ROOT).as_posix()}")
         if not check:
             f.write_text(new, encoding="utf-8", newline="")
-print(("found " if check else "replaced ") + f"{total} token IDs" + (f"; {stuck} more in files it cannot rewrite" if stuck else ""))
+print(("found " if check else "replaced ") + f"{total} token IDs" + (f"; {stuck} more in files it does not rewrite" if stuck else ""))
 sys.exit(1 if stuck or (check and total) else 0)

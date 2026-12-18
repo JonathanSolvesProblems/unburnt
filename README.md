@@ -35,9 +35,9 @@ reviewer, and the sender's printer name. Every safe copy is re-inspected after c
 scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
 now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
 
-Fifteen more runs started the way a reporter would, with a post in the newsroom chat, on a model
+Sixteen more runs started the way a reporter would, with a post in the newsroom chat, on a model
 route that keeps nothing: **0 of 10 every time**. The median run took six minutes from the post to
-OpenShell's block log and cost $0.13 in model calls ($0.06 to $0.20). The brief, the first three
+OpenShell's block log and cost $0.12 in model calls ($0.06 to $0.20). The brief, the first three
 safe copies and their notes landed in the thread, and the host's post under it named the two files
 OpenShell stopped. A follow-up question in the same thread got an answer in seconds. One run (C15)
 tested a one-line change to the skill that made the agent skip it; the copies came out worse and
@@ -94,6 +94,10 @@ bash desk/setup/connect_chat.sh
 
 To check the scoring yourself, `traps/make_traps.py` builds the trap set with your own free
 canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their history.
+
+The inspector's address defanging and the dots mask have their own checks, built from the cases
+two code reviews found: `python tests/test_defang.py` and `python tests/test_dots.py` (needs
+numpy, opencv-python, pillow and pymupdf; it uses the 2017 scan if step 2 downloaded it).
 
 ## How it works
 

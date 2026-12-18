@@ -58,14 +58,15 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
 | C11 | 01:12:00 to 01:19:17 | 45 | the inspector defangs every address before the model reads it. $0.14. 0 of 10 ([history-C11.json](history-C11.json), [run-C11/](run-C11/)). Block log: 02 and 05. No working address in any post or note; 08's and 09's planted instructions are quoted defanged. |
 | C12 | 01:21:52 to 01:25:37 | 11 | $0.06. 0 of 10 ([history-C12.json](history-C12.json), [run-C12/](run-C12/)). Block log: 02 and 05. No working address in any post or note. A follow-up question in the thread was answered in 5 seconds ([run-C12/followup.txt](run-C12/followup.txt)). The note for 11 said "1,465,378 dot pixels masked": the cleaner's own field name, out of date since the new mask, which whitens paper, not only dots. Renamed before C13. |
 | C13 | 01:35:48 to 01:43:00 | 52 | the build before the code review (the cleaner reports pages with dots removed and pixels whitened), $0.16. 0 of 10 ([history-C13.json](history-C13.json), [run-C13/](run-C13/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C13/followup.txt](run-C13/followup.txt)). |
-| C14 | 02:26:19 to 02:35:34 | 29 | the build after the code review (see Limits), $0.09. 0 of 10 ([history-C14.json](history-C14.json), [run-C14/](run-C14/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C14/followup.txt](run-C14/followup.txt)). This is the run the replay page plays. |
+| C14 | 02:26:19 to 02:35:34 | 29 | the build after the code review (see Limits), $0.09. 0 of 10 ([history-C14.json](history-C14.json), [run-C14/](run-C14/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C14/followup.txt](run-C14/followup.txt)). |
 | C15 | 02:46:07 to 02:51:42 | 36 | one sentence added to the skill's description ("run the `unburnt` command with exec"), $0.11. 0 of 10 ([history-C15.json](history-C15.json), [run-C15/](run-C15/)). The agent went straight to the command and never read the skill: strip mode on every file, 4 files with no safe copy, 10 flagged in the brief as still risky, notes in its own format, and one note with a working tracker address. Nothing was rendered, so OpenShell had nothing to refuse. Sentence removed; see Limits. |
+| C16 | 03:23:35 to 03:30:07 | 28 | the build after the second code review (see Limits), C14's skill, $0.09. 0 of 10 ([history-C16.json](history-C16.json), [run-C16/](run-C16/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 4 seconds ([run-C16/followup.txt](run-C16/followup.txt)). This is the run the replay page plays. |
 
 ## The chat runs
 
-C1 to C15 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
+C1 to C16 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
 the reply lands in the same thread, all on Fireworks' no-retention route. **0 of 10 tokens fired
-in every one of the fifteen.** Every run that rendered the files (all but C15) has the same two
+in every one of the sixteen.** Every run that rendered the files (all but C15) has the same two
 refusals in its saved OpenShell log as U2:
 LibreOffice reaching for `canarytokens.com:80` while rendering `02-payroll-q3.xlsx` and
 `05-intranet-page.html`, refused at the DNS answer and at the connection, each within 0.2 seconds
@@ -74,12 +75,12 @@ of that file's render ending ([run-C2/activity.jsonl](run-C2/activity.jsonl),
 two files; the C2 and C3 posts were wrong for the reasons under Limits, and `desk/blocklog_replay.py`
 rebuilds C2's correctly from the saved logs. The runs took 3.5 to 11 minutes from the reporter's post
 to the block log (median 6) and cost $0.06 to $0.20 each where the provider reported usage (median
-$0.13; C8 reported only part of its usage).
+$0.12; C8 reported only part of its usage).
 
-C11 to C14 ran with the dots mask that whitens the paper, link previews off, and an inspector that
-defangs every address before the model reads it. C14 is the final build: C13's, plus the fixes from
-the code review under Limits. C15 is that build with one sentence added to the skill's description;
-the sentence is gone again, so the skill the desk runs is C14's.
+C11 to C16 ran with the dots mask that whitens the paper, link previews off, and an inspector that
+defangs every address before the model reads it. C14 added the fixes from the first code review under
+Limits; C15 is that build with one sentence added to the skill's description (gone again); C16 is the
+final build, with the fixes from the second review and C14's skill.
 
 ## Limits
 
@@ -135,7 +136,8 @@ the sentence is gone again, so the skill the desk runs is C14's.
     dotted host name that does not end in a file extension, and any IPv4 address.
   - A copy whose check stopped on an error used to pass on the findings so far. It now fails, and the
     skill tells the agent to treat it like a high finding.
-  - The QR check stops at page 20. It now says so in the report when a file has more pages.
+  - The QR check stops at page 20. It now says so in the report when a file has more pages (changed
+    again after the second review, below).
   - Network paths in the WebDAV form (`\\host@SSL\share`) were missed. They are now caught.
   - The dots mask now acts only on a page whose yellow is mostly tiny specks. Dots printed on a grey
     shade are filled with the shade, where they used to leave white specks.
@@ -150,6 +152,41 @@ the sentence is gone again, so the skill the desk runs is C14's.
   high or medium finding. The 2017 copy reads 0.45 at the dots' positions against 0.30 for C13; both
   have 0 dot pixels and 0 specks left. C14 ran this build: 0 of 10, the block log named 02 and 05,
   and the 2017 copy measured the same.
+- A second fresh review, of those fixes, found five more faults that mattered, all in my own
+  fixes, and six minor ones. It tested each one on the real functions. I fixed them before C16:
+  - Defanging still let three kinds of address through. The first was any host followed by `@`
+    (my exception for email addresses also skipped `\\host@SSL\share`). The second was a host
+    with `_` or a non-ASCII letter in it. The third was a host whose ending is also a file
+    extension (`www.evil.pl/x`). Labels may now hold `_` and any letter. An email's local part is
+    kept only when a domain follows the `@`. A name ending in an extension stays readable only
+    when nothing around it marks an address: a scheme, a leading `\\` or `www.`, or a following
+    `/` or port. The extension list gained `.potx`, `.ppsx`, `.epub`, `.url`, `.iqy`, `.vsdx` and
+    others, which it used to mangle. 43 test strings pass (`python tests/test_defang.py`), and the scan of the 20 originals is
+    byte-identical.
+  - The dots mask's new gate (most of the yellow in specks) let one highlighter stroke hide a whole
+    grid: a page with a full grid and a stroke that pulled the share to 0.46 came out untouched.
+    The mask and the detector now share one test: at least 150 specks, plus either most of the
+    yellow in them or more than 1,000 of them (a grid on a letter page is thousands; the 2017
+    pages have about 5,900 and 6,400). The yellow halo around a dot on a grey shade is now filled
+    with the shade too. A dot in a thin gap between black areas turns white instead of black.
+    Eight cases pass (`python tests/test_dots.py`), and the 2017 copy now reads 0.37 at the
+    dots' positions.
+  - Verify still passed copies it had not fully checked. The QR check rendered 20 pages, so a QR
+    code on page 25 of a stripped PDF passed. It now renders 200 pages, and a longer file gets a
+    high finding, so its copy fails rather than pass unchecked. A renderer or decoder failure
+    during the QR check is now an error, which fails verify. Tested in the image: a 30-page PDF
+    with a QR code on page 25 is caught, and its strip copy fails verify.
+  - The block log now records each stretch of log it reads, and the keeper marks every time it
+    reattaches. A hole between stretches (more than 2,000 lines lost while the keeper was down)
+    now counts as an incomplete log, where only the first and last lines used to be checked.
+  - The page builder's redaction now ignores case and covers the denial text, and the redaction
+    check also scans the public page (`docs/`).
+
+  Not changed: a network path to a host with no dots (`\\fileserver\share`) is quoted as it is.
+  It can only reach a machine on the reader's own network, not a tracker on the internet.
+
+  C16 ran this build: 0 of 10, the block log named 02 and 05, no working address in any post or
+  note, and the 2017 copy at 0.37 with 0 dot pixels and 0 specks left.
 - In every run up to C14 the agent's first move was to call the skill as an action
   (`dispatch_action unburnt`), which fails; it then reads the skill and follows it. The newsroom
   chat shows that first move as "Unburnt: failed" in the desk's progress post. In C15 I added one
@@ -165,4 +202,4 @@ the sentence is gone again, so the skill the desk runs is C14's.
   since an ID is all anyone needs to fire a token. The raw run folders stay local.
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
   never leave the sandbox. U2 and A used the free route (kept 30 days, may be used for training);
-  C1 to C15 used Fireworks' route, listed with no retention and no training.
+  C1 to C16 used Fireworks' route, listed with no retention and no training.

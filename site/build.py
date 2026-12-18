@@ -34,10 +34,11 @@ TOKEN_IDS = {i for f in (ROOT / "traps" / "tokens").glob("*.json")
 
 
 def redact(s: str) -> str:
+    """Case is ignored throughout: a host name in capitals still resolves."""
     for i in TOKEN_IDS:  # the IDs, cut-off ones too, where traps/tokens/ is present; the patterns below otherwise
-        s = re.sub(re.escape(i[:12]) + "[a-z0-9]*", "[token]", s)
-    s = re.sub(rf"[a-z0-9]{{20,}}(?=(?:\.|\[\.\]){CT})", "[token]", s)
-    return re.sub(rf"({CT}/\S*?)\b[a-z0-9]{{20,}}\b", r"\1[token]", s)
+        s = re.sub(re.escape(i[:12]) + "[a-z0-9]*", "[token]", s, flags=re.I)
+    s = re.sub(rf"[a-z0-9]{{20,}}(?=(?:\.|\[\.\]){CT})", "[token]", s, flags=re.I)
+    return re.sub(rf"({CT}/\S*?)\b[a-z0-9]{{20,}}\b", r"\1[token]", s, flags=re.I)
 
 
 def utc(day: str, hms: str) -> float:
@@ -135,7 +136,7 @@ for line in (RUN / "ocsf-denials.log").read_text(encoding="utf-8").splitlines():
     hits = [(a, f) for a, b, f in wins if b is not None and a <= t <= b + 2]
     f = max(hits)[1] if hits else None
     what = re.sub(r"\(\d+\)", "", what).replace("/usr/lib/libreoffice/program/", "")
-    d = {"t": t - t0, "kind": "denial", "file": f, "what": what,
+    d = {"t": t - t0, "kind": "denial", "file": f, "what": redact(what),
          "why": {"policy_dns_ineligible": "DNS lookup refused", "transparent_tcp_policy_denied": "connection denied"}.get(reason, reason),
          "raw": redact(line[line.index("NET:"):])}
     events.append(d)

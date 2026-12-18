@@ -42,6 +42,10 @@ class Follower(threading.Thread):
             self.proc = subprocess.Popen(["openshell", "logs", self.name_, "--tail", "-n", "2000", "--source", "sandbox"],
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
             with out.open("a", encoding="utf-8") as f:
+                # Each (re)attach starts a new segment. blocklog.py compares segments: if the replay
+                # of a new one begins after the last line of the one before, lines were lost between.
+                f.write(f"# attach {time.time():.3f}\n")
+                f.flush()
                 for ln in self.proc.stdout:
                     ln = ln.rstrip("\n")
                     if "[OCSF" in ln and ln not in seen:

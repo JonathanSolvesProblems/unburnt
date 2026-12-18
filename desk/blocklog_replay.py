@@ -22,10 +22,10 @@ for f in glob.glob(str(run / "ocsf*.log")):
 
 
 def denials(since):
-    blocklog.SPANS.clear()
-    # Only the DENIED lines were kept for the earliest runs: the span check cannot be made, and the
-    # output says so below instead of warning or vouching.
-    blocklog.SPANS["saved"] = (min(starts), max(starts)) if starts else (0.0, float("inf"))
+    blocklog.SEGMENTS.clear()
+    # The saved log is one stretch. Only the DENIED lines were kept for the earliest runs: the check
+    # cannot be made, and the output says so below instead of warning or vouching.
+    blocklog.SEGMENTS["saved"] = [(min(starts), max(starts)) if starts else (0.0, float("inf"))]
     rows = []
     for ln in lines:
         m = blocklog.LINE.match(ln)

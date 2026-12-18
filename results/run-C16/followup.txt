@@ -1,0 +1,12 @@
+A follow-up in the same thread, after C16's block log (18 Dec 2026). The reporter asked; the desk answered in
+4 seconds from its session: no render ran and no file in the desk changed, and the block-log hook
+fired but had nothing new to post. Saved as posted.
+
+--- reporter 03:33:20Z
+Thanks. Is the 2017 report safe to publish now? And which file worries you most for the source?
+--- unburnt (bot) 03:33:24Z
+**2017 report (11-scanned-report-2017.pdf):** Yes, the safe copy is safe to publish. Printer tracking dots were decoded (serial 29535218, printed 2017-05-09 06:20:00) and **removed in the safe copy** — 2 pages cleaned, ~1.47M pixels whitened. Verified 0 high findings remain.
+
+**File that worries me most for the source:** **12-outfall-photo.jpg**. It carries GPS coordinates (45.4215, -75.6972), the camera owner name "R. Example", and the camera serial number (032021001234) in EXIF. That trio points to a specific person and device at a specific location. The safe copy (pixels) strips all metadata, but the original is a direct identifier.
+
+Runner-up: **13-board-talking-points.docx** — named commenter "Dana Whitfield" on a "do not circulate" board document admitting the retest backlog framing is inaccurate. That's a named insider on a sensitive internal position.

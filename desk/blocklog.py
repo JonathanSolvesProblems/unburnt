@@ -41,42 +41,71 @@ def sandboxes() -> list[str]:
     return [ln.split()[0] for ln in out.splitlines() if ln.split() and ln.split()[0].startswith("oc-")]
 
 
+def segments(lines: list[str]) -> list[tuple[float, float]]:
+    """First and last stamp of each stretch of a log read in one go: the keeper's file is split at
+    its "# attach" markers (one per (re)attach), and the gateway's tail is one stretch."""
+    out, cur = [], []
+    for ln in lines + ["# attach"]:
+        if ln.startswith("# attach"):
+            if cur:
+                out.append((min(cur), max(cur)))
+            cur = []
+        elif s := STAMP.match(ln):
+            cur.append(float(s[1]))
+    return out
+
+
 def log_lines() -> dict[str, list[str]]:
     """OCSF lines per sandbox: what ocsf_keeper.py saved as it happened, plus what the gateway still
-    holds (its last 2,000 lines per sandbox). Duplicates are dropped."""
+    holds (its last 2,000 lines per sandbox). Duplicates are dropped. Each stretch read in one go
+    goes into SEGMENTS, so covered() can tell a quiet sandbox from lines that were lost."""
     per: dict[str, dict[str, None]] = defaultdict(dict)
+    SEGMENTS.clear()
     for f in sorted((STATE / "ocsf").glob("oc-*.log")):
         if time.time() - f.stat().st_mtime < 2 * 86400:
-            for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
-                per[f.stem][ln.strip()] = None
+            lines = [ln.strip() for ln in f.read_text(encoding="utf-8", errors="replace").splitlines()]
+            SEGMENTS.setdefault(f.stem, []).extend(segments(lines))
+            for ln in lines:
+                if not ln.startswith("#"):
+                    per[f.stem][ln] = None
     for sb in sandboxes():
         out = subprocess.run(["openshell", "logs", sb, "-n", "2000"], capture_output=True, text=True, timeout=120).stdout
-        for ln in out.splitlines():
-            per[sb][ln.strip()] = None
+        lines = [ln.strip() for ln in out.splitlines()]
+        SEGMENTS.setdefault(sb, []).extend(segments(lines))
+        for ln in lines:
+            per[sb][ln] = None
     return {sb: list(lines) for sb, lines in per.items()}
 
 
-SPANS: dict[str, tuple[float, float]] = {}  # per sandbox: first and last stamp in its log; set by denials()
+SEGMENTS: dict[str, list[tuple[float, float]]] = {}  # per sandbox: (first, last) stamp of each stretch read; set by log_lines()
 STAMP = re.compile(r"^\[(\d+(?:\.\d+)?)\]")
 
 
-def covered(first: float, since: float) -> bool:
-    """True when one sandbox's log starts at or before the run's first render and also holds lines
-    from this run (every command the agent runs logs a line, so a live sandbox keeps writing). A log
-    left over from an earlier sandbox ends before `since`; a log cut short starts after `first`.
-    Assumes one desk run at a time: two runs in parallel would share these logs."""
-    return any(a <= first and b >= since for a, b in SPANS.values())
+def covered(first: float, last: float) -> bool:
+    """True when one sandbox's log runs without a hole from at or before the run's first render to
+    its last one. Stretches that overlap or touch join up; a later stretch that starts after the
+    previous one ended means more than 2,000 lines went by unrecorded (the keeper replays the
+    gateway's last 2,000 on every attach), so that is a hole. A log left over from an earlier
+    sandbox ends before `last`; a log cut short starts after `first`. Assumes one desk run at a
+    time: two runs in parallel would share these logs."""
+    for segs in SEGMENTS.values():
+        a = b = None
+        for s0, s1 in sorted(segs):
+            if a is None or s0 > b + 1.0:  # a gap: start a new joined stretch
+                if a is not None and a <= first and b >= last:
+                    return True
+                a, b = s0, s1
+            else:
+                b = max(b, s1)
+        if a is not None and a <= first and b >= last:
+            return True
+    return False
 
 
 def denials(since: float) -> list[dict]:
     rows = []
-    SPANS.clear()
     for sb, lines in log_lines().items():
         for ln in lines:
-            if s := STAMP.match(ln):
-                t = float(s[1])
-                a, b = SPANS.get(sb, (t, t))
-                SPANS[sb] = (min(a, t), max(b, t))
             m = LINE.match(ln)
             if not m or float(m["t"]) < since:
                 continue
@@ -142,11 +171,14 @@ def table(since: float) -> tuple[str, int, list[str]]:
     rendered = len({f for _, _, f in wins})
     n = len(rows)
     first = min((a for a, _, _ in wins), default=None)
-    partial = first is not None and not covered(first, since)
+    # the run's last render ends before the agent's reply, so a live sandbox's log reaches past it
+    # (a render that never logged its end counts until a minute ago, not to the 600 s placeholder)
+    last_end = min(max((b for _, b, _ in wins), default=first or 0), time.time() - 60)
+    partial = first is not None and not covered(first, last_end)
     lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
     if not rows and partial:
-        lines.append(f"{rendered} files opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run starts "
-                     "after the first file was opened, so I cannot list what it refused. The trackers' own history is the check.")
+        lines.append(f"{rendered} files opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run is incomplete "
+                     "(it starts after the first file was opened, or lost lines while it was kept), so I cannot list what it refused. The trackers' own history is the check.")
     elif not rows:
         lines.append(f"Nothing tried to reach out while {rendered} files were opened inside the sandbox (rendered, or stripped in place). Zero blocks.")
     else:
@@ -165,7 +197,7 @@ def table(since: float) -> tuple[str, int, list[str]]:
                 did.append(f"denied {g['conn']} connection{'s' if g['conn'] != 1 else ''}")
             lines.append(f"| `{f}` | {prog} | {where} | {', '.join(did)} |")
         if partial:
-            lines += ["", "OpenShell's log for this run starts after the first file was opened, so earlier refusals may be missing."]
+            lines += ["", "OpenShell's log for this run is incomplete (it starts after the first file was opened, or lost lines while it was kept), so some refusals may be missing."]
     lines += ["", "_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._"]
     keys = [r["raw"] for r in rows]
     return "\n".join(lines), n, keys

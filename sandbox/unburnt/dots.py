@@ -40,6 +40,15 @@ def specks(mask: np.ndarray) -> tuple[int, float]:
     return int(small.sum()), float(areas[small].sum() / max(1, areas.sum()))
 
 
+def dotted(count: int, share: float) -> bool:
+    """The one test for "this page carries a tracking-dot grid", used by the detector and the mask
+    alike: at least 150 tiny separate yellow specks, and either most of the page's yellow sits in
+    them or there are over 1,000 of them. A full grid on a letter page at 150 dpi is thousands of
+    specks (the 2017 scan: about 5,900 and 6,400 a page), so a highlighter stroke or a yellow logo
+    beside it, which drags the share down, cannot hide it."""
+    return count >= 150 and (share > 0.6 or count > 1000)
+
+
 def analyse(img: Path, ppi: int | None = None) -> dict:
     im = np.asarray(Image.open(img).convert("RGB"))
     m = dot_mask(im)
@@ -48,7 +57,7 @@ def analyse(img: Path, ppi: int | None = None) -> dict:
     out = {"yellow_pixels": n, "specks": count, "likely": False, "decoded": None, "dpi": None}
     if count < 150:
         return out
-    out["likely"] = share > 0.6
+    out["likely"] = dotted(count, share)
     candidates = [d for d in (ppi, 300, 600, 150) if d]
     for d in dict.fromkeys(candidates):
         dec = decode(img, d)
@@ -80,13 +89,14 @@ def mask(img_in: Path, img_out: Path) -> int:
     shade, which takes the shade's colour; darker print is left alone. Painting only the dot pixels
     white (the first version) left a faint yellow halo and, on off-white paper, a white spot per
     dot, and either shows the grid again when enhanced. A page counts as dotted on the detector's
-    own test (many tiny specks, and most of its yellow in them), so yellow print or a photo without
-    a grid is not touched. On a dotted page, light tints and light yellow print are whitened along
-    with the paper. Returns how many pixels were changed."""
+    own test (dotted()), so yellow print or a photo without a grid is not touched. On a dotted page,
+    light tints and light yellow print are whitened along with the paper. A dot on a grey shade is
+    filled with the shade, and so is the yellow tint around it; a dot whose surroundings are mostly
+    dark print sits in a gap of paper, and turns white. Returns how many pixels were changed."""
     im = np.asarray(Image.open(img_in).convert("RGB")).copy()
     m = dot_mask(im)
     count, share = specks(m)
-    if count < 50 or share <= 0.6:
+    if not dotted(count, share):
         Image.fromarray(im).save(img_out)
         return 0
     before = im.copy()
@@ -94,8 +104,11 @@ def mask(img_in: Path, img_out: Path) -> int:
     small = np.nonzero(stats[:, cv2.CC_STAT_AREA] <= 30)[0]
     speck = np.isin(lab, small[small != 0]) & m
     bg = cv2.medianBlur(im, 9)  # what lies under a speck of a few pixels, without the speck
-    # a speck on a neutral grey shade takes the shade's colour: turned white, it would keep the grid
-    grey = speck & (bg.mean(axis=2) < PAPER) & (yellow_score(bg) < 15)
+    shade = (bg.mean(axis=2) >= 100) & (bg.mean(axis=2) < PAPER) & (yellow_score(bg) < 15)
+    # a speck on a neutral grey shade takes the shade's colour (turned white, it would keep the
+    # grid), and so does its halo: the pixels next to it that are yellower than the shade
+    near = cv2.dilate(speck.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    grey = shade & (speck | (near & (yellow_score(im) > yellow_score(bg) + 4)))
     im[((im.mean(axis=2) >= PAPER) | m) & ~grey] = 255
     im[grey] = bg[grey]
     Image.fromarray(im).save(img_out)
