@@ -41,17 +41,29 @@ def sandboxes() -> list[str]:
     return [ln.split()[0] for ln in out.splitlines() if ln.split() and ln.split()[0].startswith("oc-")]
 
 
-def denials(since: float) -> list[dict]:
-    minutes = max(5, int((time.time() - since) / 60) + 5)
-    rows = []
+def log_lines() -> dict[str, list[str]]:
+    """OCSF lines per sandbox: what ocsf_keeper.py saved as it happened, plus what the gateway still
+    holds (its last 2,000 lines per sandbox). Duplicates are dropped."""
+    per: dict[str, dict[str, None]] = defaultdict(dict)
+    for f in sorted((STATE / "ocsf").glob("oc-*.log")):
+        if time.time() - f.stat().st_mtime < 2 * 86400:
+            for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                per[f.stem][ln.strip()] = None
     for sb in sandboxes():
-        out = subprocess.run(["openshell", "logs", sb, "--since", f"{minutes}m", "-n", "50000"],
-                             capture_output=True, text=True, timeout=120).stdout
+        out = subprocess.run(["openshell", "logs", sb, "-n", "2000"], capture_output=True, text=True, timeout=120).stdout
         for ln in out.splitlines():
-            m = LINE.match(ln.strip())
+            per[sb][ln.strip()] = None
+    return {sb: list(lines) for sb, lines in per.items()}
+
+
+def denials(since: float) -> list[dict]:
+    rows = []
+    for sb, lines in log_lines().items():
+        for ln in lines:
+            m = LINE.match(ln)
             if not m or float(m["t"]) < since:
                 continue
-            row = {"t": float(m["t"]), "cls": m["cls"], "sandbox": sb, "raw": ln.strip()}
+            row = {"t": float(m["t"]), "cls": m["cls"], "sandbox": sb, "raw": ln}
             reason = REASON.search(m["rest"])
             row["reason"] = reason["r"] if reason else ""
             if m["cls"] == "NET:OPEN" and (o := OPEN.match(m["rest"])):

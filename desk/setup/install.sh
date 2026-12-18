@@ -100,7 +100,26 @@ oc tools.elevated.enabled false
 oc models.providers.requesty.baseUrl "http://127.0.0.1:18790/v1/"
 openclaw config validate | tail -1
 
-echo "== 5. The block-log hook (needs the gateway stopped to enable)"
+echo "== 5. The block log: a keeper that saves OpenShell's log as it happens, and the hook that posts it"
+# The gateway holds only the last 2,000 log lines per sandbox; a full run can push the first
+# denials out before the agent replies, so the keeper streams each sandbox's log to disk.
+cp "$REPO/desk/ocsf_keeper.py" ~/unburnt-bin/
+cat > ~/.config/systemd/user/unburnt-ocsf-keeper.service <<EOF
+[Unit]
+Description=Save OpenShell's OCSF log for each desk sandbox as it happens
+After=openshell-gateway.service
+
+[Service]
+Environment=PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 $HOME/unburnt-bin/ocsf_keeper.py
+Restart=always
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now unburnt-ocsf-keeper.service
+systemctl --user restart unburnt-ocsf-keeper.service
 mkdir -p ~/.openclaw/hooks/unburnt-blocklog
 cp "$REPO"/desk/hooks/unburnt-blocklog/* ~/.openclaw/hooks/unburnt-blocklog/
 systemctl --user stop openclaw-gateway

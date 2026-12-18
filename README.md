@@ -116,7 +116,9 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 - **The block log** ([desk/blocklog.py](desk/blocklog.py),
   [desk/hooks/unburnt-blocklog](desk/hooks/unburnt-blocklog)) runs on the host, because the agent
   cannot see outside its sandbox: after the reply lands, it reads OpenShell's log and posts what was
-  refused, file by file.
+  refused, file by file. OpenShell's gateway keeps only the last 2,000 lines per sandbox, so
+  [desk/ocsf_keeper.py](desk/ocsf_keeper.py) streams each sandbox's log to disk while the run
+  happens.
 - **The relay** ([desk/requesty_relay.py](desk/requesty_relay.py)) sends one model request at a
   time and backs off on 429, because Requesty's free tier allows about one request in flight.
 
