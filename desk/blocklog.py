@@ -43,13 +43,20 @@ def sandboxes() -> list[str]:
 
 def segments(lines: list[str]) -> list[tuple[float, float]]:
     """First and last stamp of each stretch of a log read in one go: the keeper's file is split at
-    its "# attach" markers (one per (re)attach), and the gateway's tail is one stretch."""
+    its "# attach" markers (one per (re)attach), and the gateway's tail is one stretch. A
+    "# overlap T" line is the stamp of a line the keeper's replay held that it had already saved:
+    the stretch reaches back to T, so it joins the one before."""
     out, cur = [], []
     for ln in lines + ["# attach"]:
         if ln.startswith("# attach"):
             if cur:
                 out.append((min(cur), max(cur)))
             cur = []
+        elif ln.startswith("# overlap "):
+            try:
+                cur.append(float(ln.split()[2]))
+            except (IndexError, ValueError):
+                pass
         elif s := STAMP.match(ln):
             cur.append(float(s[1]))
     return out
@@ -172,19 +179,23 @@ def table(since: float) -> tuple[str, int, list[str]]:
     n = len(rows)
     first = min((a for a, _, _ in wins), default=None)
     # the run's last render ends before the agent's reply, so a live sandbox's log reaches past it
-    # (a render that never logged its end counts until a minute ago, not to the 600 s placeholder)
+    # (a render that never logged its end counts until a minute ago, not to the 600 s placeholder;
+    # never before the first render, or a log that ended before the run would pass)
     last_end = min(max((b for _, b, _ in wins), default=first or 0), time.time() - 60)
+    if first is not None:
+        last_end = max(last_end, first)
     partial = first is not None and not covered(first, last_end)
+    files = f"{rendered} file{'s' if rendered != 1 else ''}"
     lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
     if not rows and partial:
-        lines.append(f"{rendered} files opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run is incomplete "
+        lines.append(f"{files} opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run is incomplete "
                      "(it starts after the first file was opened, or lost lines while it was kept), so I cannot list what it refused. The trackers' own history is the check.")
     elif not rows:
-        lines.append(f"Nothing tried to reach out while {rendered} files were opened inside the sandbox (rendered, or stripped in place). Zero blocks.")
+        lines.append(f"Nothing tried to reach out while {files} {'were' if rendered != 1 else 'was'} opened inside the sandbox (rendered, or stripped in place). Zero blocks.")
     else:
         attempts = sum(g["conn"] for g in groups.values())
         lookups = sum(g["dns"] for g in groups.values())
-        lines.append(f"{rendered} files opened inside the sandbox (rendered, or stripped in place). OpenShell refused {attempts} connection "
+        lines.append(f"{files} opened inside the sandbox (rendered, or stripped in place). OpenShell refused {attempts} connection "
                      f"attempt{'s' if attempts != 1 else ''} and {lookups} DNS lookup{'s' if lookups != 1 else ''}. Nothing left the sandbox.")
         lines += ["", "| File being opened | Program | Tried to reach | OpenShell |", "|---|---|---|---|"]
         for (f, host), g in sorted(groups.items()):

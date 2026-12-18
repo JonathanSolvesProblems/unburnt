@@ -30,5 +30,46 @@ e = defang("A <throwaway.tips.2026@example.net>")
 ok = e == "A <throwaway.tips.2026@example[.]net>"
 fails += not ok
 print(f"{'ok  ' if ok else 'FAIL'} email: local part kept, domain defanged -> {e!r}")
+# third review: names after a dot or a hyphen, fullwidth dots, zero-width characters, ? and # after
+# a TLD that is also a file extension, markdown and <...> links, hex IPs, over-long labels
+EXACT = [("call...beacon.evil.com", "call...beacon[.]evil[.]com"),
+         ("domain=.tracker.evil.com; path=/", "domain=.tracker[.]evil[.]com; path=/"),
+         ("-evil.com", "-evil[.]com"), ("a.-evil.com", "a.-evil[.]com"),
+         ("evil\uff0ecom", "evil[.]com"), ("evil\u3002com", "evil[.]com"), ("www.evil\uff0ecom/x", "www[.]evil[.]com/x"),
+         ("evil\u200b.com", "evil\u200b[.]com"), ("evil.\u200bcom", "evil[.]\u200bcom"),
+         ("tracker.evil.zip?id=1", "tracker[.]evil[.]zip?id=1"), ("evil.mov#x", "evil[.]mov#x"),
+         ("[click](tracker.evil.zip)", "[click](tracker.evil.zip)"), ("<tracker.evil.sh>", "<tracker.evil.sh>"),
+         ("0x7f.0.0.1", "0x7f[.]0[.]0[.]1"), ("x" * 64 + ".evil.com", "x" * 64 + "[.]evil[.]com"),
+         ("see report.final.pdf", "see report.final.pdf"), ("../a-b.docx", "../a-b.docx"), ("U.S.A. office", "U.S.A. office")]
+# fourth review: an invisible character after a final dot must not hide the host; prose with a
+# file name and a ?, Chinese and Japanese sentences, dotfiles and reserved endings stay readable;
+# combining marks, IPs in any form a browser reads, and http: without slashes are defanged.
+# (A markdown link or <...> around a bare name is a relative link, not an address: kept as written.)
+EXACT += [("tracker.evil.com.\u200b", "tracker[.]evil[.]com.\u200b"),
+          ("www.evil.com.\u200b/beacon", "www[.]evil[.]com.\u200b/beacon"),
+          ("https://evil.com.\u00ad/x", "hxxps://evil[.]com.\u00ad/x"), ("see \u00adwww.evil.zip", "see \u00adwww[.]evil[.]zip"),
+          ("evil.com.x", "evil[.]com.x"), ("evil.c\U000e0100om", "evil[.]c\U000e0100om"),
+          ("Did you open payroll.xlsx?", "Did you open payroll.xlsx?"), ("payroll.xlsx?)", "payroll.xlsx?)"),
+          ("\u4f1a\u8bae\u901a\u77e5\u3002\u8bf7\u67e5\u6536\u3002", "\u4f1a\u8bae\u901a\u77e5\u3002\u8bf7\u67e5\u6536\u3002"),
+          ("\uff11\uff0e\uff15\u500d", "\uff11\uff0e\uff15\u500d"),
+          (".env.local", ".env.local"), (".eslintrc.cjs", ".eslintrc.cjs"), ("host.example", "host.example"),
+          ("www.\u0e14\u0e35.com/x", "www[.]\u0e14\u0e35[.]com/x"),
+          ("127\u30020\u30020\u30021", "127[.]0[.]0[.]1"), ("\uff11\uff12\uff17\uff0e\uff10\uff0e\uff10\uff0e\uff11", "\uff11\uff12\uff17[.]\uff10[.]\uff10[.]\uff11"),
+          ("0177.0.0.1", "0177[.]0[.]0[.]1"), ("0x7f\uff0e0\uff0e0\uff0e1", "0x7f[.]0[.]0[.]1"),
+          ("http:/tracker.evil.zip", "hxxp:/tracker[.]evil[.]zip"), ("http:tracker.evil.zip", "hxxp:tracker[.]evil[.]zip"),
+          ("version 1.2.3, GPS 45.4215", "version 1.2.3, GPS 45.4215"), ("Note: http: is the scheme", "Note: http: is the scheme"),
+          ("A <throwaway.tips.2026@example.net>", "A <throwaway.tips.2026@example[.]net>")]
+for t, want in EXACT:
+    o = defang(t)
+    ok = o == want
+    fails += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} exact     {t!r} -> {o!r}")
+import time  # noqa: E402
+for t in ["a." * 50000 + "b" * 100, "a-" * 50000, "a--" * 30000 + ".com", "1." * 50000, "a.b@" * 30000]:
+    t0 = time.time()
+    defang(t)
+    ok = time.time() - t0 < 2
+    fails += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} {len(t)} characters in {time.time() - t0:.3f} s")
 print("failures:", fails)
 sys.exit(1 if fails else 0)

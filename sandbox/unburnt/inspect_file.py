@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import tempfile
+import unicodedata
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -335,7 +336,7 @@ def dots_finding(r: Report, img: Path, ppi: int | None, where: str) -> None:
               f"{d['yellow_pixels']} yellow-dot pixels at {d['dpi']} dpi; raw {dec.get('raw', '')}")
     elif d["likely"]:
         r.add("printer_dots", "high", where, "yellow dot grid present but not decoded; it can still identify the printer",
-              f"{d['specks']} separate yellow specks, {d['yellow_pixels']} pixels")
+              f"{d['specks']} separate yellow specks on the paper, {d['yellow_pixels']} yellow pixels in all")
 
 
 QR_PAGES = 200  # pages rendered for the QR check; past that, a high finding fails the copy rather than pass it unchecked
@@ -480,23 +481,69 @@ def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
 
 
 # Defanging. Any dotted name whose last label has a letter and two or more characters counts as a
-# host (labels may hold _ and non-ASCII letters: resolvers accept both). Two exceptions keep the
-# agent's text readable: a name ending in a file extension ("payroll-q3.xlsx",
-# "word/_rels/settings.xml.rels"), unless something around it marks an address (a scheme, a
-# leading \\ or www., a following / or :port), since some extensions are also TLDs (.zip, .pl,
-# .sh, .md); and the part of an email address before the @, when a real domain follows the @.
+# host (labels may hold _, non-ASCII letters and combining marks: resolvers accept them). A browser
+# also reads the fullwidth and ideographic full stops as dots and drops zero-width and other
+# invisible characters, so those count as a dot and as part of a label. A name may start right
+# after a dot or a hyphen ("call...beacon.evil.com", "domain=.evil.com"), and a last label that
+# cannot be a domain ending ("evil.com.x", "evil.com." plus an invisible character) is set aside so
+# that it never hides the host before it. Exceptions keep the agent's text readable:
+# - a name ending in a file extension ("payroll-q3.xlsx", "word/_rels/settings.xml.rels"), unless
+#   something around it marks an address (a scheme, a leading \\ or www., a following / or \, a
+#   following ? or # with more after it, or :port), since some extensions are also TLDs (.zip,
+#   .pl, .sh, .md). A bare name on such a TLD ("beacon.evil.sh") is left as written: it cannot be
+#   told from a file name;
+# - a name on a reserved ending that never reaches the internet (.local, .test, .example,
+#   .internal: ".env.local");
+# - a name joined by fullwidth or ideographic dots whose ending is not ASCII (Chinese or Japanese
+#   sentences: "会议通知。请查收");
+# - the part of an email address before the @, when a real domain follows the @.
+# IPv4 addresses are defanged in every form a browser reads: four numbers, hex or octal parts
+# (0x7f.0.0.1, 0177.0.0.1), fullwidth digits or ideographic dots.
 FILE_EXTS = set((
     "pdf doc docx docm dot dotx dotm xls xlsx xlsm xlsb xlt xltx xltm ppt pptx pptm pot potx potm pps "
     "ppsx ppsm odt ods odp odg odf odm ott ots otp fodt rtf txt wpd wps pub xps oxps epub one onepkg "
     "vsd vsdx vsdm csv tsv md json jsonl xml rels html htm xhtml mht mhtml svg eml msg mbox pst ost ics "
     "vcf url iqy slk jpg jpeg png gif bmp tif tiff webp heic heif dng raw psd mp3 mp4 m4a mov avi wav "
-    "ogg webm zip gz tgz tar 7z rar bz2 xz bin dat log ini cfg conf yaml yml toml py js mjs ts css sh "
-    "ps1 bat cmd exe dll msi hta vbs vba lnk iso img pages numbers key unburnt aspx asp php jsp cgi pl "
-    "rb java c h cpp").split())
-HOST_RE = re.compile(r"(?<![\w.-])((?:\w[\w-]{0,62}\.)+)(\w[\w-]{0,62})(?![\w-]|\.\w)")
+    "ogg webm zip gz tgz tar 7z rar bz2 xz bin dat log ini cfg conf yaml yml toml py js mjs cjs ts mts "
+    "cts jsx tsx css sh ps1 bat cmd exe dll msi hta vbs vba lnk iso img pages numbers key unburnt aspx "
+    "asp php jsp cgi pl rb java c h cpp").split())
+RESERVED = {"local", "localhost", "test", "invalid", "example", "internal"}
+
+
+def _class(pred) -> str:
+    """A regex character class body of every code point (above U+009F) that pred() accepts."""
+    out, lo, prev = [], None, None
+    for cp in list(range(0xA0, 0x30000)) + list(range(0xE0000, 0xE1000)):
+        if pred(cp):
+            if lo is None or cp != prev + 1:
+                if lo is not None:
+                    out.append((lo, prev))
+                lo = cp
+            prev = cp
+    if lo is not None:
+        out.append((lo, prev))
+    return "".join(chr(a) if a == b else f"{chr(a)}-{chr(b)}" for a, b in out)
+
+
+def _ignored(cp: int) -> bool:  # dropped by a browser's IDNA mapping: format characters, variation selectors
+    return (unicodedata.category(chr(cp)) == "Cf" or cp in (0x034F, 0x180B, 0x180C, 0x180D, 0x180F)
+            or 0xFE00 <= cp <= 0xFE0F or 0xE0100 <= cp <= 0xE01EF)
+
+
+IGN = _class(_ignored)
+MARKS = _class(lambda cp: unicodedata.category(chr(cp))[0] == "M" or _ignored(cp))  # part of a label
+IGN_RE = re.compile(f"[{IGN}]")
+DOTS = ".\u3002\uff0e\uff61"  # read as "." by IDNA mapping
+DOT_RE = re.compile(f"[{DOTS}]")
+# A run of name characters, found once, then split at its dots: one linear pass. (A regex allowed
+# to start a name after any dot rescans the rest of the run from every dot: "a." * 50000 took
+# minutes.)
+NAME_RUN = re.compile(rf"[\w{MARKS}{DOTS}-]+")
+NUM = re.compile(r"0x[0-9a-f]*|\d+", re.I)  # \d takes fullwidth digits too
 EMAIL_DOMAIN = re.compile(r"@[\w-]+(?:\.[\w-]+)*\.[^\W\d_]{2,}")
 IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 SCHEME_RE = re.compile(r"([a-z][a-z0-9+.-]{0,30})://", re.I)
+BARE_SCHEME_RE = re.compile(r"\b(https?|ftp|wss?):(?=[\\/]*[^\s\\/])", re.I)  # http:evil.zip, http:/evil.zip
 
 
 def _scheme(m: re.Match) -> str:
@@ -507,28 +554,95 @@ def _scheme(m: re.Match) -> str:
     return s + "[:]//"
 
 
+def _bare_scheme(m: re.Match) -> str:
+    s = m.group(1).lower()
+    return {"http": "hxxp:", "https": "hxxps:"}.get(s, m.group(1) + "[:]")
+
+
 def defang(s: str) -> str:
     """Make the addresses in a report unusable as written: any URL scheme (hxxp://, hxxps://,
     file[:]//), [.] in host names and IPv4 addresses. The agent quotes these reports in notes and in
     chat, where a link preview or a click would fetch a working address."""
-    s = SCHEME_RE.sub(_scheme, s)
-    s = HOST_RE.sub(_host, s)
+    s = BARE_SCHEME_RE.sub(_bare_scheme, SCHEME_RE.sub(_scheme, s))
+    out, pos = [], 0
+    for run in NAME_RUN.finditer(s):
+        for seq in _names(s, run.start(), run.end()):
+            out += [s[pos:seq[0][0]], _host(s, seq)]
+            pos = seq[-1][1]
+    s = "".join(out) + s[pos:]
     return IP_RE.sub(lambda m: m.group(0).replace(".", "[.]"), s)
 
 
-def _host(m: re.Match) -> str:
-    name, last = m.group(0), m.group(2)
-    if len(last) < 2 or not re.search(r"[^\W\d_]", last):  # "e.g", "45.4215", "1.2.3": not hosts
-        return name
-    s, a, b = m.string, m.start(), m.end()
+def _names(s: str, r0: int, r1: int):
+    """The labels, as (start, end), of each dotted name in s[r0:r1], a run of name characters: the
+    longest stretches of two or more labels joined by single dots. An empty label (two dots in a
+    row, or only invisible characters) ends a name; a label that starts with a hyphen starts a new
+    one, without its hyphens."""
+    seq: list[tuple[int, int]] = []
+    i = r0
+    for j in [m.start() for m in DOT_RE.finditer(s, r0, r1)] + [r1]:
+        a = i
+        core = IGN_RE.sub("", s[a:j])
+        if not core or core[0] == "-":
+            if len(seq) >= 2:
+                yield seq
+            while a < j and (s[a] == "-" or IGN_RE.match(s[a])):
+                a += 1
+            seq = [(a, j)] if IGN_RE.sub("", s[a:j]) else []
+        else:
+            seq.append((a, j))
+        i = j + 1
+    if len(seq) >= 2:
+        yield seq
+
+
+def _host(s: str, seq: list[tuple[int, int]]) -> str:
+    """What to write for the dotted name made of these labels."""
+    a, end = seq[0][0], seq[-1][1]
+    parts = [IGN_RE.sub("", s[x:y]) for x, y in seq]
+    v = ".".join(parts)
+    dead = lambda labs: "[.]".join(s[x:y] for x, y in labs)  # noqa: E731
+    if len(parts) <= 4 and all(NUM.fullmatch(p) for p in parts) and (
+            len(parts) == 4 or "x" in v.lower() or not (v.isascii() and all(s[y] == "." for _, y in seq[:-1]))):
+        return dead(seq)  # an IPv4 address as a browser reads it; "1.2.3" and "45.4215" stay
+    if s[end:end + 1] == "@" and EMAIL_DOMAIN.match(s, end):  # name.surname.2026@example.org
+        return s[a:end]
+    k = len(seq)
+    while k >= 2 and (len(parts[k - 1]) < 2 or not re.search(r"[^\W\d_]", parts[k - 1])):
+        k -= 1  # "e.g", "v1.2.3", "evil.com.x": set the last label aside
+    if k < 2:
+        return s[a:end]
+    seq, parts = seq[:k], parts[:k]
+    b, last = seq[-1][1], parts[-1].lower()
+    name = s[a:b]
+    rest = s[b:end]
+    if any(s[y] != "." for _, y in seq[:-1]) and not re.fullmatch(r"[a-z]{2,63}|xn--[a-z0-9-]+", last):
+        return s[a:end]  # 会议通知。请查收
+    if last in RESERVED:
+        return s[a:end]
     if s[b:b + 1] == "@" and EMAIL_DOMAIN.match(s, b):  # name.surname@example.org
-        return name
-    if last.lower() in FILE_EXTS:
-        addressy = (s[max(0, a - 2):a] in ("//", "\\\\") or s[a - 1:a] == "@" or name.lower().startswith("www.")
-                    or s[b:b + 1] in ("/", "\\") or re.match(r":\d", s[b:b + 2]))
+        return s[a:end]
+    if last in FILE_EXTS:
+        # look past dots, hyphens and invisible characters on either side ("hxxp://。evil.zip",
+        # "evil.zip./x"): a browser skips them too
+        pa, pb = a, b
+        while pa > 0 and (s[pa - 1] in DOTS or s[pa - 1] == "-" or IGN_RE.match(s[pa - 1])):
+            pa -= 1
+        while pb < len(s) and IGN_RE.match(s[pb]):
+            pb += 1
+        q = pb  # "evil.zip./x": the root dot, then the path
+        while q < len(s) and (s[q] in DOTS or IGN_RE.match(s[q])):
+            q += 1
+        if q > pb and s[q:q + 1] in ("/", "\\"):
+            pb = q
+        addressy = (s[max(0, pa - 2):pa] in ("//", "\\\\") or s[pa - 1:pa] == "@"
+                    or re.search(r"(?:hxxps?:|\[:\])[\\/]*$", s[max(0, pa - 12):pa], re.I)
+                    or re.match(r"www$", parts[0], re.I)
+                    or s[pb:pb + 1] in ("/", "\\") or re.match(r"[?#][\w=&%/-]", s[pb:pb + 2])
+                    or re.match(r":\d", s[pb:pb + 2]))
         if not addressy:
-            return name
-    return m.group(1).replace(".", "[.]") + last
+            return s[a:end]
+    return dead(seq) + rest
 
 
 def defang_tree(v, keep=("file", "output", "mime")):

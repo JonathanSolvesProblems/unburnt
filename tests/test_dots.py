@@ -5,6 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import cv2
 import fitz
 import numpy as np
 from PIL import Image
@@ -29,6 +30,12 @@ def grid(im, x0=0, x1=W, y0=0, y1=H, step=12, halo=HALO, on=None):
             im[y:y + 2, x:x + 2] = DOT
 
 
+def left(out):
+    """Every small yellow speck still on the page, on paper or not: after masking there must be none."""
+    n, _, st, _ = cv2.connectedComponentsWithStats(dots.dot_mask(out).astype(np.uint8), connectivity=8)
+    return int((st[1:, cv2.CC_STAT_AREA] <= 30).sum())
+
+
 def run(im):
     a, b = tmp / "a.png", tmp / "b.png"
     Image.fromarray(im).save(a)
@@ -46,9 +53,9 @@ def check(name, ok, detail):
 im = np.full((H, W, 3), 255, np.uint8)
 grid(im)
 im[400:470, 150:1100] = (255, 240, 60)  # big enough to pull the share under 0.6
-c, s = dots.specks(dots.dot_mask(im))
+c, s = dots.specks(dots.dot_mask(im), im)
 n, out = run(im)
-c2, _ = dots.specks(dots.dot_mask(out))
+c2 = left(out)
 check("grid + highlighter", s <= 0.6 and dots.dotted(c, s) and c2 == 0, f"{c} specks, share {s:.2f}, dotted {dots.dotted(c, s)}, specks left {c2}")
 
 # 2. 100 specks and a light tint: not a dotted page, nothing changes
@@ -98,17 +105,59 @@ for k in range(20):
 n, out = run(im)
 check("yellow print, no grid", n == 0, f"{n} pixels changed")
 
-# 7. the real 2017 scan, pages 1 and 5, at the cleaner's 150 dpi (README step 2 downloads it)
+# 7. third review: text on cream, aged or canary paper, no grid. The holes inside letters are
+# yellow specks ringed by ink: not a dotted page, nothing changes (they were thousands of specks).
+FONT = cv2.FONT_HERSHEY_SIMPLEX
+for name, paper in (("cream", (250, 244, 214)), ("aged", (238, 228, 196)), ("canary", (255, 242, 150))):
+    im = np.full((H, W, 3), paper, np.uint8)
+    for y in range(140, H - 100, 26):
+        cv2.putText(im, "The board agreed to proceed with the sampling programme on 4 October 2026, pending", (110, y), FONT, 0.55, (25, 25, 25), 1, cv2.LINE_AA)
+    c, s = dots.specks(dots.dot_mask(im), im)
+    n, out = run(im)
+    check(f"text on {name} paper", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
+
+# 8. third review: green and orange print next to dots on a grey shade keeps its colour
+im = np.full((H, W, 3), 255, np.uint8)
+im[:, : W // 2] = 170
+grid(im, 0, W // 2, on=np.array([170, 170, 170]))
+grid(im, W // 2, W)
+txt = np.zeros((H, W), bool)
+for y in range(100, 1500, 8):
+    txt[y:y + 2, 50:600] = True
+im[txt & (np.arange(H)[:, None] % 16 < 8)] = (40, 160, 40)
+im[txt & (np.arange(H)[:, None] % 16 >= 8)] = (235, 130, 30)
+n, out = run(im)
+changed = int(((out != im).any(axis=2) & txt).sum())
+ys = dots.yellow_score(out[:, : W // 2])[~txt[:, : W // 2]]
+check("coloured print beside dots on a shade", changed == 0 and int((ys > 10).sum()) == 0,
+      f"print pixels changed {changed} of {int(txt.sum())}, yellow>10 left on the shade {int((ys > 10).sum())}")
+
+# 9. the real 2017 scan, pages 1 and 5, at the cleaner's 150 dpi (README step 2 downloads it)
 SCAN = Path(__file__).resolve().parent.parent / "data" / "public" / "intercept-2017-nsa-report.pdf"
 doc = fitz.open(SCAN) if SCAN.exists() else None
 if doc is None:
     print("skip 2017 scan: data/public/intercept-2017-nsa-report.pdf not downloaded")
 for p in ((0, 4) if doc is not None else ()):
     pix = doc[p].get_pixmap(dpi=150, colorspace=fitz.csRGB, alpha=False)
-    im = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3).copy()
-    n, out = run(im)
-    c2, _ = dots.specks(dots.dot_mask(out))
-    check(f"2017 page {p + 1}", c2 == 0 and n > 0, f"{n} pixels changed, specks left {c2}")
+    page = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width, 3).copy()
+    # fourth review: the same page scanned darker (paper at 214 and 191, under a fixed 215)
+    for k in (1.0, 0.84, 0.75):
+        im = (page.astype(np.float32) * k).astype(np.uint8)
+        c, s = dots.specks(dots.dot_mask(im), im)
+        n, out = run(im)
+        c2 = left(out)
+        check(f"2017 page {p + 1} x{k}", dots.dotted(c, s) and c2 == 0 and n > 0,
+              f"{c} specks on paper, share {s:.2f}, {n} pixels changed, specks left {c2}")
+
+# 10. fourth review: scanner noise on cream paper (sd 2.5, blurred) is not a grid
+rng = np.random.default_rng(1)
+im = np.clip(np.full((H, W, 3), (250, 246, 226), np.float32) + rng.normal(0, 2.5, (H, W, 3)), 0, 255).astype(np.uint8)
+im = cv2.blur(im, (3, 3))
+for y in range(140, H - 100, 26):
+    cv2.putText(im, "The board agreed to proceed with the sampling programme on 4 October 2026, pending", (110, y), FONT, 0.55, (25, 25, 25), 1, cv2.LINE_AA)
+c, s = dots.specks(dots.dot_mask(im), im)
+n, out = run(im)
+check("noisy cream paper", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)

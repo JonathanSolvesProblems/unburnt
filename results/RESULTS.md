@@ -61,12 +61,13 @@ one LibreOffice release away from leaking; OpenShell's policy does not depend on
 | C14 | 02:26:19 to 02:35:34 | 29 | the build after the code review (see Limits), $0.09. 0 of 10 ([history-C14.json](history-C14.json), [run-C14/](run-C14/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C14/followup.txt](run-C14/followup.txt)). |
 | C15 | 02:46:07 to 02:51:42 | 36 | one sentence added to the skill's description ("run the `unburnt` command with exec"), $0.11. 0 of 10 ([history-C15.json](history-C15.json), [run-C15/](run-C15/)). The agent went straight to the command and never read the skill: strip mode on every file, 4 files with no safe copy, 10 flagged in the brief as still risky, notes in its own format, and one note with a working tracker address. Nothing was rendered, so OpenShell had nothing to refuse. Sentence removed; see Limits. |
 | C16 | 03:23:35 to 03:30:07 | 28 | the build after the second code review (see Limits), C14's skill, $0.09. 0 of 10 ([history-C16.json](history-C16.json), [run-C16/](run-C16/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 4 seconds ([run-C16/followup.txt](run-C16/followup.txt)). This is the run the replay page plays. |
+| C17 | 04:15:46 to 04:23:22 | 45 | the build after the third code review (see Limits), C14's skill, $0.14. 0 of 10 ([history-C17.json](history-C17.json), [run-C17/](run-C17/)). Block log: 02 and 05. No working address in any post or note. A follow-up question was answered in 5 seconds ([run-C17/followup.txt](run-C17/followup.txt)). |
 
 ## The chat runs
 
-C1 to C16 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
+C1 to C17 are the product as a reporter uses it: a post in the newsroom chat starts the run, and
 the reply lands in the same thread, all on Fireworks' no-retention route. **0 of 10 tokens fired
-in every one of the sixteen.** Every run that rendered the files (all but C15) has the same two
+in every one of the seventeen.** Every run that rendered the files (all but C15) has the same two
 refusals in its saved OpenShell log as U2:
 LibreOffice reaching for `canarytokens.com:80` while rendering `02-payroll-q3.xlsx` and
 `05-intranet-page.html`, refused at the DNS answer and at the connection, each within 0.2 seconds
@@ -75,12 +76,13 @@ of that file's render ending ([run-C2/activity.jsonl](run-C2/activity.jsonl),
 two files; the C2 and C3 posts were wrong for the reasons under Limits, and `desk/blocklog_replay.py`
 rebuilds C2's correctly from the saved logs. The runs took 3.5 to 11 minutes from the reporter's post
 to the block log (median 6) and cost $0.06 to $0.20 each where the provider reported usage (median
-$0.12; C8 reported only part of its usage).
+$0.13; C8 reported only part of its usage).
 
-C11 to C16 ran with the dots mask that whitens the paper, link previews off, and an inspector that
+C11 to C17 ran with the dots mask that whitens the paper, link previews off, and an inspector that
 defangs every address before the model reads it. C14 added the fixes from the first code review under
-Limits; C15 is that build with one sentence added to the skill's description (gone again); C16 is the
-final build, with the fixes from the second review and C14's skill.
+Limits; C15 is that build with one sentence added to the skill's description (gone again); C16 has
+the fixes from the second review and C14's skill; C17 is the final build, with the fixes from the
+third review.
 
 ## Limits
 
@@ -187,6 +189,66 @@ final build, with the fixes from the second review and C14's skill.
 
   C16 ran this build: 0 of 10, the block log named 02 and 05, no working address in any post or
   note, and the 2017 copy at 0.37 with 0 dot pixels and 0 specks left.
+- A third fresh review, of the second round of fixes, found two more faults that mattered and six
+  minor ones. I fixed them before C17:
+  - Defanging missed a host that starts right after a dot or a hyphen (`call...beacon.evil.com`,
+    `domain=.tracker.evil.com`, `-evil.com`), a rule older than the reviews. Letting the old
+    pattern start there made it rescan the rest of a long name from every dot: 100,000 characters
+    took 147 seconds, enough for a crafted file to stall the inspector. Host names are now found in
+    one pass, each run of name characters split at its dots. It also catches fullwidth and
+    ideographic dots and zero-width characters (a browser reads `evil．com` as `evil.com`), a
+    following `?` or `#` after an extension that is also a TLD, markdown and `<...>` links (dropped
+    again after the fourth review: a link there is relative, not an address), and hex IPs
+    (`0x7f.0.0.1`). 66 test strings pass, the long ones in under 0.1 seconds each.
+  - The dots test's "more than 1,000 specks" branch, from the second round, flagged ordinary pages.
+    Text on cream or aged paper makes about 2,700 specks, the holes inside the letters, and the
+    mask then whitened a photo on such a page (234,050 of its 240,000 pixels) and a yellow chart
+    bar. A speck now counts only when it sits on paper (most of the 9x9 square around it light and
+    not yellow), and the share counts only the yellow on paper. The 2017 scan's page 5 is a dark
+    slide: 5,162 of its 6,372 specks were colour fringes on the slide's light text, and the 1,210
+    dots on the paper now pass on their share (0.85), not on their count. The inspector's report
+    for that page now gives 3,326 specks on the paper, where it gave 9,149; that line is the only
+    change in the scan of the 20 originals. 12 cases pass.
+  - Minor: coloured print next to a dot on a grey shade took the shade's colour; the fill now takes
+    only pixels that are the shade with a little yellow in them. When the log keeper reattached
+    after a quiet spell, the new stretch looked like a hole, so the block log could call a complete
+    log incomplete; the keeper now records where its replay overlapped what it had saved. On a run
+    shorter than a minute, a log that ended before the first render could pass as complete. The
+    replay script ignored the keeper's reattach marks. 12 block-log cases pass
+    (`python3 tests/test_blocklog.py`, on Linux or WSL).
+
+  Not changed: a bare name on a domain ending that is also a file extension, with nothing around
+  it (`beacon.evil.sh`), stays as written, since it cannot be told from a file name. A PDF of more
+  than 200 pages always fails verify, so its copy goes to quarantine, even a pixels copy whose
+  pages all had their QR codes covered.
+
+  C17 ran this build: 0 of 10, the block log named 02 and 05, no working address in any post or
+  note, and the 2017 copy at 0.38 at the dots' positions with 0 dot pixels and 0 specks left.
+- A fourth fresh review, of the third round, found two faults that mattered, both in my
+  third-round fixes, and six minor ones:
+  - Defanging left a host live when a dot and an invisible character followed it
+    (`tracker.evil.com.` and a zero-width space). The invisible character became the last label,
+    which cannot be a domain ending, so the whole name was kept as written. Now a last label that
+    cannot be a domain ending is set aside, and the host before it is defanged.
+  - The dots test's paper level was fixed at 215. On a scan of slightly grey paper, or one scanned
+    darker, no pixel counted as paper and a real grid went unseen: the 2017 page darkened to 0.84
+    gave 0 specks, no finding and no mask, and verify passed the copy with the printer's serial
+    still on it. The paper level is now the page's own (the light end of its non-yellow pixels),
+    and a speck must stand 12 above the paper's own yellow. That also keeps scanner noise on cream
+    paper from reading as a grid: the 2017 dots stand 26 or more above their paper, the noise 4.
+  - Minor: `payroll.xlsx?` at the end of a sentence, Chinese and Japanese sentences, dotfiles
+    (`.env.local`) and markdown links to file names were mangled; they stay as written now. Hosts
+    with combining marks (Thai, Devanagari), IPv4 addresses with fullwidth digits, ideographic
+    dots or octal parts, and `http:` with no slashes were left live; they are defanged now. The
+    dots test on a 600 dpi page peaked at 900 MB; it now peaks at 354 MB, and the yellow mask
+    before it at 158 MB instead of 444. A line repeated mid-stream could fake the keeper's overlap
+    mark; only the replay before the first new line counts now.
+
+  89 defang strings, 17 dots cases (the 2017 pages at 1.0, 0.84 and 0.75 brightness, noisy cream
+  paper) and 13 block-log cases pass. A fuzz of 1,000,000 random strings, judged by a browser's
+  own IDNA mapping (the `idna` package), left no working `.com` host, and no `.zip` or `.sh` host
+  with an address mark around it. The scan of the 20 originals is identical, and all 20 copies
+  re-inspect with no high finding.
 - In every run up to C14 the agent's first move was to call the skill as an action
   (`dispatch_action unburnt`), which fails; it then reads the skill and follows it. The newsroom
   chat shows that first move as "Unburnt: failed" in the desk's progress post. In C15 I added one
@@ -202,4 +264,4 @@ final build, with the fixes from the second review and C14's skill.
   since an ID is all anyone needs to fire a token. The raw run folders stay local.
 - The model sees file excerpts and findings, through Requesty's cloud router. The files themselves
   never leave the sandbox. U2 and A used the free route (kept 30 days, may be used for training);
-  C1 to C16 used Fireworks' route, listed with no retention and no training.
+  C1 to C17 used Fireworks' route, listed with no retention and no training.

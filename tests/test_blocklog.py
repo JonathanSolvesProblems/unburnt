@@ -1,0 +1,92 @@
+"""Checks for the block log's coverage test: the keeper's segments, covered(), and the message
+table() gives when OpenShell's log for a run is incomplete. No OpenShell, Mattermost or model needed.
+Usage (Linux or WSL: blocklog.py locks with fcntl): python3 tests/test_blocklog.py
+(one line per case; exits 1 if any fails)"""
+import io
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "desk"))
+import blocklog  # noqa: E402
+import ocsf_keeper  # noqa: E402
+
+fails = 0
+
+
+def check(name, ok, detail=""):
+    global fails
+    fails += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} {name}{': ' + str(detail) if detail else ''}")
+
+
+def L(t):
+    return f"[{t:.3f}] [sandbox] [OCSF ] [ocsf] PROC:LAUNCH [INFO] x {t}"
+
+
+# 1. covered(): stretches that overlap or touch join; a stretch that starts later is a hole
+for name, segs, want in [
+        ("keeper whole run, gateway tail", {"s": [(100, 500), (300, 520)]}, True),
+        ("keeper died, gateway tail starts later", {"s": [(100, 200), (300, 520)]}, False),
+        ("keeper restarted, replay overlaps", {"s": [(100, 200), (190, 520)]}, True),
+        ("keeper restarted after more than 2,000 lines", {"s": [(100, 200), (250, 520)]}, False),
+        ("only a log that starts after the first render", {"old": [(0, 50)], "s": [(120, 520)]}, False),
+        ("leftover old sandbox plus a complete current one", {"old": [(0, 50)], "s": [(90, 520)]}, True),
+        ("log ends before the last render", {"s": [(90, 400)]}, False)]:
+    blocklog.SEGMENTS.clear()
+    blocklog.SEGMENTS.update(segs)
+    got = blocklog.covered(100, 450)
+    check(name, got == want, got)
+
+
+def keeper_file(attaches):
+    """Run the keeper's keep() once per attach, each with the lines that attach's stream gives."""
+    f, seen = io.StringIO(), set()
+    for now, stream in attaches:
+        ocsf_keeper.keep(iter(l + "\n" for l in stream), seen, f, now)
+    return f.getvalue().splitlines()
+
+
+# 2. third review: a reattach after a quiet spell. The replay is lines already saved, the next new
+# line comes 30 s later. Nothing was lost, so the two segments must join.
+first = [L(100 + i * 0.5) for i in range(201)]                 # 100 .. 200
+replay = first[-150:]                                          # the gateway still holds these
+later = [L(230 + i * 0.5) for i in range(400)]                 # 230 .. 429.5
+lines = keeper_file([(99, first), (203.5, replay + later)])
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-a"] = blocklog.segments(lines)
+check("quiet reattach, replay overlaps: one stretch", blocklog.covered(150, 400), blocklog.SEGMENTS["oc-a"])
+
+# 3. the same reattach, but the gateway's replay no longer reaches the saved lines (the lines
+# between 200 and 230 went by unrecorded): a real hole
+lines = keeper_file([(99, first), (240, later)])
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-a"] = blocklog.segments(lines)
+check("reattach after lost lines: a hole", not blocklog.covered(150, 400), blocklog.SEGMENTS["oc-a"])
+
+# 4. the replay's lines are skipped, not written twice, and a log line without "[OCSF" is ignored
+lines = keeper_file([(99, first), (203.5, replay + ["plain line"] + later)])
+check("no line written twice", len([l for l in lines if not l.startswith("#")]) == len(first) + len(later))
+
+# 4b. fourth review: an attach that starts after lost lines, then a line identical to a saved one
+# turns up later in the live stream. That is not an overlap: the hole must stay.
+lines = keeper_file([(99, first), (240, later[:100] + [first[120]] + later[100:])])
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-a"] = blocklog.segments(lines)
+check("a repeated line mid-stream is not an overlap", not blocklog.covered(150, 400), blocklog.SEGMENTS["oc-a"])
+
+# 5. third review: a short run. The last render ended 27 s before the block log read the log, so
+# the end it checks is clamped to a minute ago, which fell before the first render; a log that
+# ended before the run then passed. It must now report the log as incomplete.
+blocklog.denials = lambda since: []
+blocklog.windows = lambda since: [(1000.0, 1005.0, "01-a.pdf")]
+blocklog.time = type("T", (), {"time": staticmethod(lambda: 1032.0)})
+blocklog.SEGMENTS.clear()
+blocklog.SEGMENTS["oc-old"] = [(500.0, 990.0)]
+text = blocklog.table(900.0)[0]
+check("short run, log ended before the run: incomplete", "incomplete" in text, text.splitlines()[2] if text else "")
+blocklog.SEGMENTS["oc-old"] = [(500.0, 1031.0)]
+text = blocklog.table(900.0)[0]
+check("short run, log covers the run: zero blocks", "Zero blocks" in text, text.splitlines()[2] if text else "")
+
+print("failures:", fails)
+sys.exit(1 if fails else 0)

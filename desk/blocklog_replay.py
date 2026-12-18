@@ -13,19 +13,20 @@ import blocklog  # noqa: E402
 
 run = Path(sys.argv[1])
 lines = set()  # a run folder may hold the full log and its DENIED lines: count each line once
-starts = []
+segs = []
 for f in glob.glob(str(run / "ocsf*.log")):
     text = open(f, encoding="utf-8").read().splitlines()
     lines |= {l.strip() for l in text if "DENIED" in l}
-    if "denials" not in Path(f).name:  # a full log: where it starts says whether it is complete
-        starts += [float(s[1]) for l in text if (s := blocklog.STAMP.match(l.strip()))]
+    if "denials" not in Path(f).name:  # a full log: its stretches say whether it is complete
+        segs += blocklog.segments([l.strip() for l in text])
 
 
 def denials(since):
     blocklog.SEGMENTS.clear()
-    # The saved log is one stretch. Only the DENIED lines were kept for the earliest runs: the check
-    # cannot be made, and the output says so below instead of warning or vouching.
-    blocklog.SEGMENTS["saved"] = [(min(starts), max(starts)) if starts else (0.0, float("inf"))]
+    # The saved logs' stretches, split at the keeper's "# attach" markers as the live block log
+    # splits them. Only the DENIED lines were kept for the earliest runs: the check cannot be made,
+    # and the output says so below instead of warning or vouching.
+    blocklog.SEGMENTS["saved"] = segs or [(0.0, float("inf"))]
     rows = []
     for ln in lines:
         m = blocklog.LINE.match(ln)
@@ -58,7 +59,7 @@ since = (start if start is not None else min(stamps + events)) - 60
 (blocklog.WORKSPACE / ".unburnt" / "activity.jsonl").write_text(activity)
 try:
     print(blocklog.table(since)[0])
-    if not starts:
+    if not segs:
         print("\n(Only OpenShell's DENIED lines were saved for this run, so this replay cannot check that the log covered the whole run.)")
 finally:
     import shutil

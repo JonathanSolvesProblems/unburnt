@@ -11,12 +11,14 @@ secret: OCSF lines carry programs, addresses and reasons, no message content.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import threading
 import time
 from pathlib import Path
 
 DIR = Path.home() / ".openclaw" / "unburnt-blocklog" / "ocsf"
+STAMP = re.compile(r"^\[(\d+(?:\.\d+)?)\]")
 
 
 def sandboxes() -> set[str]:
@@ -25,6 +27,33 @@ def sandboxes() -> set[str]:
     except (OSError, subprocess.TimeoutExpired):
         return set()
     return {ln.split()[0] for ln in out.splitlines() if ln.split() and ln.split()[0].startswith("oc-")}
+
+
+def keep(stream, seen: set[str], f, now: float) -> None:
+    """Append one attach's OCSF lines to the keeper's file, skipping lines it already saved.
+    Each (re)attach starts a new segment. blocklog.py compares segments: if the replay of a new one
+    begins after the last line of the one before, lines were lost between. When the replay holds a
+    line already saved, it runs without a break from that line to now, so nothing was lost: the
+    stamp of the last such line is written as "# overlap T" before the first new line, and the
+    segments join."""
+    f.write(f"# attach {now:.3f}\n")
+    f.flush()
+    dup, replay = None, True
+    for ln in stream:
+        ln = ln.rstrip("\n")
+        if "[OCSF" not in ln:
+            continue
+        if ln in seen:  # already saved: write nothing
+            if replay and (s := STAMP.match(ln)):
+                dup = s[1]  # only the replay, before the first new line, can show an overlap
+            continue
+        if dup:
+            f.write(f"# overlap {dup}\n")
+            dup = None
+        replay = False
+        seen.add(ln)
+        f.write(ln + "\n")
+        f.flush()
 
 
 class Follower(threading.Thread):
@@ -42,16 +71,7 @@ class Follower(threading.Thread):
             self.proc = subprocess.Popen(["openshell", "logs", self.name_, "--tail", "-n", "2000", "--source", "sandbox"],
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
             with out.open("a", encoding="utf-8") as f:
-                # Each (re)attach starts a new segment. blocklog.py compares segments: if the replay
-                # of a new one begins after the last line of the one before, lines were lost between.
-                f.write(f"# attach {time.time():.3f}\n")
-                f.flush()
-                for ln in self.proc.stdout:
-                    ln = ln.rstrip("\n")
-                    if "[OCSF" in ln and ln not in seen:
-                        seen.add(ln)
-                        f.write(ln + "\n")
-                        f.flush()
+                keep(self.proc.stdout, seen, f, time.time())
             self.proc.wait()
             self.stop.wait(3)
 
