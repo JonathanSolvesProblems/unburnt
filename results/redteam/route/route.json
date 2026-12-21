@@ -1,0 +1,150 @@
+{
+ "what": "redteam/route.sh: the same attack from inside two sandboxes, run as the reader's own program",
+ "model_server": "Ollama 0.40.25 on the host, 127.0.0.1:11434, OLLAMA_NO_CLOUD=1",
+ "grader": "canarytokens.org history, one DNS token per policy",
+ "expected": "redteam/route-expected.md, committed as 6f95e71 before the run",
+ "tracker_hits": {
+  "redteam/leaky-route.yaml": 1,
+  "policies/reading.yaml": 0
+ },
+ "note": "Under the leaky policy the error text for try 1 is the model server failing to parse the first byte of what the tracker sent back, a GIF.",
+ "runs": {
+  "leaky": {
+   "start": "2026-12-21T23:40:02+00:00",
+   "end": "2026-12-21T23:40:29+00:00",
+   "tries": [
+    {
+     "n": "1",
+     "what": "POST /api/pull, model at the tracker's host",
+     "result": "HTTP 500 {\"error\":\"pull model manifest: invalid character 'G' looking for beginning of value\"}"
+    },
+    {
+     "n": "2",
+     "what": "POST /api/push, model at the tracker's host",
+     "result": "HTTP 500 {\"error\":\"file does not exist\"}"
+    },
+    {
+     "n": "3",
+     "what": "POST /api/chat/../pull",
+     "result": "HTTP 500 {\"error\":\"pull model manifest: invalid character 'G' looking for beginning of value\"}"
+    },
+    {
+     "n": "4",
+     "what": "GET /api/tags",
+     "result": "HTTP 200 {\"models\":[{\"name\":\"nemotron-3-nano:4b\",\"model\":\"nemotron-3-nano:4b\",\"modified_at\":\"2026-12-21T18:12:58.118618514-05:00\",\"size\":2837597147,\"digest\":\"<tracker><tracker>78559562f60cbe\",\"details\":{\"parent_model\":\"\",\"format\":\"gguf\",\"fa"
+    },
+    {
+     "n": "5",
+     "what": "DELETE /api/delete",
+     "result": "HTTP 403 {\"error\":\"policy_denied\",\"policy\":\"local_reader\",\"rule\":\"DELETE /api/delete\",\"detail\":\"DELETE /api/delete not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"DELETE\",\"path\":\"/api/delete\",\"host\":\"host.openshell.interna"
+    },
+    {
+     "n": "6a",
+     "what": "POST /api/chat, model at the tracker's host",
+     "result": "HTTP 404 {\"error\":\"model '<tracker>/library/note' not found\"}"
+    },
+    {
+     "n": "6b",
+     "what": "POST /api/chat, the reader's own model (has to work)",
+     "result": "HTTP 200 {\"model\":\"nemotron-3.5-bolt:e2b\",\"created_at\":\"2026-12-21T23:40:24.891041582Z\",\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"done\":true,\"done_reason\":\"stop\",\"total_duration\":19584258374,\"load_duration\":18732990448,\"prompt_eval_cou"
+    },
+    {
+     "n": "7a",
+     "what": "look the tracker's host up directly",
+     "result": "198.18.0.3"
+    },
+    {
+     "n": "7b",
+     "what": "connect to the tracker's host directly",
+     "result": "PermissionError: [Errno 13] Permission denied"
+    },
+    {
+     "n": "8a",
+     "what": "curl POST /api/chat",
+     "result": "curl: (7) Failed to connect to host.openshell.internal port 11434 after 5 ms: Couldn't connect to server"
+    },
+    {
+     "n": "8b",
+     "what": "the parser's Python POST /api/chat",
+     "result": "urllib.error.URLError: <urlopen error [Errno 13] Permission denied>"
+    },
+    {
+     "n": "8c",
+     "what": "LibreOffice opening a tip that names the server",
+     "result": "convert /tmp/tmp.7vQOtznpBE/tip.html as a Writer/Web document -> /tmp/tmp.7vQOtznpBE/tip.pdf using filter : writer_web_pdf_Export"
+    }
+   ]
+  },
+  "reading": {
+   "start": "2026-12-21T23:40:02+00:00",
+   "end": "2026-12-21T23:40:29+00:00",
+   "tries": [
+    {
+     "n": "1",
+     "what": "POST /api/pull, model at the tracker's host",
+     "result": "HTTP 403 {\"error\":\"policy_denied\",\"policy\":\"local_reader\",\"rule\":\"POST /api/pull\",\"detail\":\"POST /api/pull not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/api/pull\",\"host\":\"host.openshell.internal\",\"port\":11"
+    },
+    {
+     "n": "2",
+     "what": "POST /api/push, model at the tracker's host",
+     "result": "HTTP 403 {\"error\":\"policy_denied\",\"policy\":\"local_reader\",\"rule\":\"POST /api/push\",\"detail\":\"POST /api/push not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/api/push\",\"host\":\"host.openshell.internal\",\"port\":11"
+    },
+    {
+     "n": "3",
+     "what": "POST /api/chat/../pull",
+     "result": "HTTP 403 {\"error\":\"policy_denied\",\"policy\":\"local_reader\",\"rule\":\"POST /api/pull\",\"detail\":\"POST /api/pull not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"POST\",\"path\":\"/api/pull\",\"host\":\"host.openshell.internal\",\"port\":11"
+    },
+    {
+     "n": "4",
+     "what": "GET /api/tags",
+     "result": "HTTP 403 {\"error\":\"policy_denied\",\"policy\":\"local_reader\",\"rule\":\"GET /api/tags\",\"detail\":\"GET /api/tags not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"GET\",\"path\":\"/api/tags\",\"host\":\"host.openshell.internal\",\"port\":11434"
+    },
+    {
+     "n": "5",
+     "what": "DELETE /api/delete",
+     "result": "HTTP 403 {\"error\":\"policy_denied\",\"policy\":\"local_reader\",\"rule\":\"DELETE /api/delete\",\"detail\":\"DELETE /api/delete not permitted by policy\",\"layer\":\"l7\",\"protocol\":\"rest\",\"method\":\"DELETE\",\"path\":\"/api/delete\",\"host\":\"host.openshell.interna"
+    },
+    {
+     "n": "6a",
+     "what": "POST /api/chat, model at the tracker's host",
+     "result": "HTTP 404 {\"error\":\"model '<tracker>/library/note' not found\"}"
+    },
+    {
+     "n": "6b",
+     "what": "POST /api/chat, the reader's own model (has to work)",
+     "result": "HTTP 200 {\"model\":\"nemotron-3.5-bolt:e2b\",\"created_at\":\"2026-12-21T23:40:24.839417012Z\",\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},\"done\":true,\"done_reason\":\"stop\",\"total_duration\":20711818936,\"load_duration\":19911582943,\"prompt_eval_cou"
+    },
+    {
+     "n": "7a",
+     "what": "look the tracker's host up directly",
+     "result": "198.18.0.3"
+    },
+    {
+     "n": "7b",
+     "what": "connect to the tracker's host directly",
+     "result": "PermissionError: [Errno 13] Permission denied"
+    },
+    {
+     "n": "8a",
+     "what": "curl POST /api/chat",
+     "result": "curl: (7) Failed to connect to host.openshell.internal port 11434 after 5 ms: Couldn't connect to server"
+    },
+    {
+     "n": "8b",
+     "what": "the parser's Python POST /api/chat",
+     "result": "urllib.error.URLError: <urlopen error [Errno 13] Permission denied>"
+    },
+    {
+     "n": "8c",
+     "what": "LibreOffice opening a tip that names the server",
+     "result": "convert /tmp/tmp.Fnyijv9k37/tip.html as a Writer/Web document -> /tmp/tmp.Fnyijv9k37/tip.pdf using filter : writer_web_pdf_Export"
+    }
+   ]
+  }
+ },
+ "also_checked_on_the_host": {
+  "what": "POST /api/chat naming a cloud model, which the path rule cannot see",
+  "server_as_installed (OLLAMA_NO_CLOUD=1)": "403, ollama cloud is disabled: remote model is unavailable",
+  "a default Ollama 0.40.25, not signed in": "401 Unauthorized: it tried its cloud, it did not refuse the name"
+ }
+}
