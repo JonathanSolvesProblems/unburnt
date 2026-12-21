@@ -118,8 +118,11 @@ ExecStart=/usr/bin/python3 $HOME/unburnt-bin/ocsf_keeper.py
 Restart=always
 
 [Install]
-WantedBy=default.target
+# started with the gateway, not by default.target: the gateway's own unit is After=default.target,
+# so WantedBy=default.target here made an ordering cycle and systemd dropped the keeper's start
+WantedBy=openshell-gateway.service
 EOF
+systemctl --user disable unburnt-ocsf-keeper.service 2>/dev/null || true   # drop an older default.target link
 systemctl --user daemon-reload
 systemctl --user enable --now unburnt-ocsf-keeper.service
 systemctl --user restart unburnt-ocsf-keeper.service
