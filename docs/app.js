@@ -106,9 +106,12 @@ function init(d) {
   $("#board .sqs.in").innerHTML = sqs(unburnt.map((x) => x.code));
   $("#board .btot.in").textContent = `${worst} of ${n.of}`;
   $("#board .blab.in").textContent = `Opened by an OpenClaw agent inside NVIDIA OpenShell, ${worst === 0 ? `in all ${unburnt.length} runs` : `at most, in one of ${unburnt.length} runs`}`;
-  $("#board .sqs:not(.in)").innerHTML = sqs(["N"]);
-  $("#board .btot:not(.in)").textContent = `${n.fired} of ${n.of}`;
-  $("#board").setAttribute("aria-label", `Trackers that called home: ${worst} of ${n.of} when an OpenClaw agent opened the files inside NVIDIA OpenShell, in all ${unburnt.length} runs; ${n.fired} of ${n.of} when they were opened normally on a laptop.`);
+  // what OpenShell itself stopped: the same agent, skill, model and files with the sandbox off
+  $("#board .sqs.off").innerHTML = sqs(["A"]);
+  $("#board .btot.off").textContent = `${a.fired} of ${a.of}`;
+  $("#board .sqs.lap").innerHTML = sqs(["N"]);
+  $("#board .btot.lap").textContent = `${n.fired} of ${n.of}`;
+  $("#board").setAttribute("aria-label", `Trackers that called home: ${worst} of ${n.of} when an OpenClaw agent opened the files inside NVIDIA OpenShell, in all ${unburnt.length} runs; ${a.fired} of ${a.of} with the same agent and the sandbox off; ${n.fired} of ${n.of} when they were opened normally on a laptop.`);
   $("#board").setAttribute("role", "img");
   // one security bag, as the desk sealed the file whose blocked calls the page leads with: VOID on
   // the seal, the bag number and its barcode, page one inside, the form filled in from the record

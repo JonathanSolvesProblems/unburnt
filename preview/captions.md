@@ -1,7 +1,7 @@
 Captions, one per image, in upload order. Nothing else goes in the caption field.
 
 01-cell.png
-An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, 10 of the 10 trackers called home. Through Unburnt, none did, in all 25 runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.
+An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, 10 of the 10 trackers called home; by the same agent with the sandbox off, 2. Through Unburnt, none did, in all 25 runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.
 
 02-flow.png
 The reporter asks in the newsroom chat. The OpenClaw agent runs on the host and sends every file to tools inside an OpenShell sandbox with no network. Safe copies and notes come back to the thread, then the host posts OpenShell's own log of what it refused.

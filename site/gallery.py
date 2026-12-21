@@ -104,14 +104,16 @@ def fonts(pg):
 
 
 def tally(size, short=False):
-    """The page's own win, drawn: each tracker opened normally, then through Unburnt."""
+    """The page's own win, drawn: each tracker through Unburnt, with the sandbox off, then opened normally."""
     n_hits = [f["hits"].get("N", 0) for f in token_files]
+    a_hits = [f["hits"].get("A", 0) for f in token_files]
     u_hits = [sum(f["hits"].get(s["code"], 0) for s in unb) for f in token_files]
     row = lambda cls, label, hits, num: (f'<div class="tw {cls}"><span class="lb">{e(label)}</span><span class="sqs">'
                                          + "".join(f'<span class="sq{" hit" if h else ""}"></span>' for h in hits) + f'</span><b>{num}</b></div>')
     # the win first, as on the page: inside OpenShell, then opened normally
     return (f'<div class="tally" style="--k:{size}"><p class="tl">Trackers that called home</p>'
             + row("in", f"Inside OpenShell, all {len(unb)} runs" if short else f"Opened by the OpenClaw agent inside OpenShell, all {len(unb)} runs", u_hits, f'{max(s["fired"] for s in unb)} of 10')
+            + row("", "Sandbox off" if short else "The same agent with the sandbox off", a_hits, f'{score["A"]["fired"]} of 10')
             + row("", "Opened normally on a laptop", n_hits, f'{score["N"]["fired"]} of 10') + '</div>')
 
 
@@ -190,7 +192,7 @@ with sync_playwright() as p:
         f"Recorded run {RUN}, {day}",
         f'<div class="hero1"><div>{tally(1.2)}<p class="why"><span class="mk"></span>Files {" and ".join(f[:2] for f in refused_files)} tried to call home while the desk opened them. OpenShell blocked every call.</p></div>'
         f'<div class="win">{img(cell_shot, "height:720px;width:auto;display:block")}</div></div>',
-        f"An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, {score['N']['fired']} of the 10 trackers called home. "
+        f"An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, {score['N']['fired']} of the 10 trackers called home; by the same agent with the sandbox off, {score['A']['fired']}. "
         f"Through Unburnt, none did, in all {len(unb)} runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.",
         ".hero1{display:grid;grid-template-columns:600px 1fr;gap:44px;height:100%;align-items:start} .win{justify-self:end;margin-top:-6px}"
         ".why{display:grid;grid-template-columns:auto 1fr;gap:16px;margin:60px 0 0;font-size:27px;line-height:1.35;color:var(--ink2);max-width:500px}"

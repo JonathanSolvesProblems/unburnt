@@ -134,6 +134,7 @@ code { font-family: var(--mono); font-size: .86em; font-variant-ligatures: none;
 .bgrid .btot { grid-column: 11; justify-self: end; font-weight: 800; line-height: .82; letter-spacing: -.03em; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
 .bgrid .btot.in { font-size: clamp(44px, 5vw, 64px); }
 .bgrid .btot:not(.in) { font-size: 2rem; }
+.bgrid .blab.off, .bgrid .blab.lap { margin-top: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 30px; }
 .ex-cap { position: absolute; left: 0; bottom: calc(100% + 10px); margin: 0; font-size: .8125rem; line-height: 1.4; color: var(--ink-2); max-width: 52ch; }
 .btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border-radius: 3px; font: 650 1rem/1 var(--text); text-decoration: none; background: var(--ink); color: var(--table); border: 0; cursor: pointer; }

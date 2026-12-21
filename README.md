@@ -181,7 +181,8 @@ own tests, built from the cases ten code reviews found. Both of these need
   `wsl.exe` session ends (`instanceIdleTimeout`), and the gateway and the sandbox stop with it, so
   a message posted then gets no reply. Keep a WSL terminal open while the desk is on duty, or set
   `instanceIdleTimeout=-1` under `[general]` in `%UserProfile%\.wslconfig`.
-- **Ten traps, one scored run per condition.** The tokens are canarytokens' public types. A
+- **Ten traps; one scored run for each comparison.** The desk itself was scored in 25 runs; the
+  laptop, sandbox-off and fooled-agent conditions once each. The tokens are canarytokens' public types. A
   tracker built for one target could use a reference these renderers treat differently; the
   sandbox still stops it from reaching out, but the note might not name it.
 - **Pixels copies lose text.** A pixels copy is an image of each page: safe to open and to publish,
