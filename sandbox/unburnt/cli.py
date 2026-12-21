@@ -20,8 +20,7 @@ from pathlib import Path
 from . import clean, inspect_file
 
 READER = ["/opt/unburnt-reader/bin/python3", "-I", str(Path(__file__).with_name("reader.py"))]
-PART = 5000  # characters handed to the reader at a time
-OVERLAP = 300  # so a sentence cut by one part is whole in the next
+LONGEST = 60_000  # characters of one file the reader is given; the rest is reported as not read
 
 
 def files_in(paths: list[str]) -> list[Path]:
@@ -29,25 +28,6 @@ def files_in(paths: list[str]) -> list[Path]:
     for p in map(Path, paths):
         out += sorted(x for x in p.iterdir() if x.is_file() and not x.name.startswith(".")) if p.is_dir() else [p]
     return out
-
-
-def parts_of(text: str) -> list[str]:
-    """Cut a long text into overlapping parts, at a paragraph or a sentence where there is one."""
-    text = re.sub(r"[ \t]+", " ", re.sub(r"\n\s*\n+", "\n\n", text)).strip()
-    out, at = [], 0
-    while at < len(text):
-        end = min(len(text), at + PART)
-        if end < len(text):
-            for mark in ("\n\n", ". ", "\n", " "):
-                cut = text.rfind(mark, at + PART // 2, end)
-                if cut > 0:
-                    end = cut + len(mark)
-                    break
-        out.append(text[at:end].strip())
-        if end >= len(text):
-            break
-        at = max(at + 1, end - OVERLAP)
-    return [p for p in out if p]
 
 
 def cmd_inspect(a) -> int:
@@ -78,7 +58,7 @@ def cmd_scan(a) -> int:
 
 
 def cmd_read(a) -> int:
-    """Every file's whole text goes to the reader. It answers with quotes; nothing else comes back."""
+    """Every file's whole text goes to the reader. Sentences from the file come back; nothing else."""
     save = Path(a.save) if a.save else None
     if save:
         save.mkdir(parents=True, exist_ok=True)
@@ -86,34 +66,32 @@ def cmd_read(a) -> int:
     for p in files_in(a.files):
         report = inspect_file.inspect(p)
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
-        parts = parts_of(text) if len(text) >= 40 else []
-        if not parts:
+        if len(text.strip()) < 40:
             print(f"READ {p.name}: no readable text in the file (a picture or a scan needs a person's eyes)\n")
             continue
-        run = subprocess.run(READER, input=json.dumps({"parts": parts}), capture_output=True, text=True, encoding="utf-8")
+        run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
         try:
             res = json.loads(run.stdout)
         except ValueError:
             print(f"READ {p.name}: NOT READ, the reader failed: {inspect_file.defang(run.stderr.strip()[-300:])}\n")
             failed += 1
             continue
-        res["file"] = p.name
-        done = [x for x in res["parts"] if x["read"]]
-        found = list({q["quote"]: q for x in res["parts"] for q in x["passages"]}.values())
-        dropped = sum(x["dropped"] for x in res["parts"])
-        lines = [f"READ {p.name}: {len(text)} characters, {len(done)} of {len(parts)} parts read by {res['model']} on this computer"]
-        if len(done) < len(parts):
-            failed += 1
-            why = next((x["error"] for x in res["parts"] if x["error"]), "the reader missed the control line put there to test it")
-            lines.append(f"! NOT FULLY READ ({why}): a person has to read this one")
-        lines += [f'- "{q["quote"]}"' + (f" ({q['gives_away']})" if q["gives_away"] else "") for q in found]
-        if not found:
+        problems = [res["error"]] if res["error"] else []
+        if not problems and res["read"] < res["parts"]:
+            problems.append(f"the reader missed the control line in {res['parts'] - res['read']} of {res['parts']} parts")
+        if len(text) > LONGEST:
+            problems.append(f"only the first {LONGEST:,} characters were read")
+        print(f"READ {p.name}: {len(text):,} characters, {res['sentences']} sentences, by {res['model']} on this computer")
+        lines = [f"! NOT FULLY READ ({'; '.join(problems)}): a person has to read this one"] if problems else []
+        lines += [f'- {"" if q["sure"] else "maybe: "}"{q["quote"]}"' + (f" ({q['gives_away']})" if q["gives_away"] else "")
+                  for q in sorted(res["passages"], key=lambda q: not q["sure"])]
+        if not res["passages"] and not problems:
             lines.append("- nothing in the words points to the source")
-        if dropped:
-            lines.append(f"  ({dropped} quote{'s' if dropped > 1 else ''} dropped: not word for word in the file)")
-        print(lines[0] + "\n" + inspect_file.defang("\n".join(lines[1:])) + "\n")  # the file's name stays as it is on disk
+        print(inspect_file.defang("\n".join(lines)) + "\n")
+        failed += bool(problems)
         if save:
-            (save / f"{p.name}.read.json").write_text(json.dumps(inspect_file.defang_tree(res), ensure_ascii=False, indent=1), encoding="utf-8")
+            res = {"file": p.name, "complete": not problems, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
+            (save / f"{p.name}.read.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0
 
 

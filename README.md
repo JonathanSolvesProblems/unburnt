@@ -6,7 +6,7 @@ images, remote templates, printer tracking dots, GPS, names, instructions writte
 and hands the reporter a clean copy and a risk note in the newsroom chat.
 
 In June 2017 a newsroom published a scanned document with the printer's yellow tracking dots
-still on it. Within days, [Errata Security decoded them in public](https://blog.erratasec.com/2017/06/how-intercept-outed-reality-winner.html): printer serial 29535218,
+still on it. The same day, [Errata Security decoded them in public](https://blog.erratasec.com/2017/06/how-intercept-outed-reality-winner.html): printer serial 29535218,
 printed 9 May 2017 at 6:20. Unburnt reads the same values from the same scan, inside the
 sandbox, and removes them from the copy it returns: on a page with dots, the paper is whitened,
 dots, halos and all.

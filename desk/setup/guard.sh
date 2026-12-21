@@ -1,0 +1,17 @@
+#!/bin/bash
+# Install the desk guard (desk/plugins/unburnt-guard): replies cannot fetch, host tools cannot open
+# addresses, and the sandbox cannot rewrite the desk's own instructions. Run again after changing
+# the skill or AGENTS.md: it takes the copy that later runs are restored to.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/../.." && pwd); export PATH="$HOME/.local/node/bin:$PATH"
+TO=~/unburnt-bin/unburnt-guard; mkdir -p "$TO" ~/.openclaw/unburnt-guard
+cp "$REPO"/desk/plugins/unburnt-guard/* "$TO"/
+cp "$REPO/skill/unburnt/SKILL.md" ~/unburnt-desk/skills/unburnt/SKILL.md
+node --input-type=module -e "
+import { takePristine } from '$TO/guard.js';
+console.log('installed copy of:', takePristine('$HOME/unburnt-desk', '$HOME/.openclaw/unburnt-guard/installed').join(', '));"
+openclaw plugins list 2>/dev/null | grep -q unburnt-guard || openclaw plugins install --link "$TO" --force --accept-capabilities 2>&1 | tail -1
+openclaw plugins enable unburnt-guard 2>&1 | tail -1
+# OpenClaw's memory plugin can go back over past sessions at night and write what it finds into the
+# workspace. On this desk that is tip content, so it stays off.
+openclaw config set plugins.entries.memory-core.config.dreaming.enabled false >/dev/null

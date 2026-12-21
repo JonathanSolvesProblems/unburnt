@@ -252,6 +252,8 @@ function init(d) {
     raf = requestAnimationFrame(step);
   };
   $("#play").onclick = play;
+  // the first view's button starts it too; the link itself still does the scrolling
+  $("#hero-replay").addEventListener("click", play);
   $("#end").onclick = () => { cancelAnimationFrame(raf); showAll(); };
   showAll();
   toTop();  // at rest the thread reads from the reporter's first post
@@ -296,7 +298,7 @@ function init(d) {
 
   // ----- check it yourself -----
   $("#check-list").innerHTML = [
-    `The trap set and the expected result of every run, committed before the first scored run: <a href="${blob("results/trapset.md")}">results/trapset.md</a>.`,
+    `The trap set and what I expected from each condition, committed before that condition was scored (the sandbox-off run has no written prediction): <a href="${blob("results/trapset.md")}">results/trapset.md</a>.`,
     `Each run's token history as read from canarytokens.org, with times and channel and no source addresses: <a href="${repo}/tree/main/results">results/history-*.json</a>. The runs and their limits: <a href="${blob("results/RESULTS.md")}">results/RESULTS.md</a>.`,
     `The policy the sandbox ran under, with no network rule at all: <a href="${blob("policies/sealed.yaml")}">policies/sealed.yaml</a>. OpenShell's full log for run ${esc(d.run)}: <a href="${blob(`results/run-${d.run}/ocsf.log`)}">ocsf.log</a>.`,
     `Rebuild the block log from the saved files with <code>python3 desk/blocklog_replay.py results/run-${esc(d.run)}</code>. Re-run the dots decode on the public 2017 scan with no key and no network: README, steps 1 and 2.`,

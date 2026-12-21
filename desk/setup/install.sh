@@ -79,7 +79,6 @@ echo "== 4. Sandbox image, sealed policy, desk agent and skill"
 mkdir -p ~/.openclaw/images ~/.openclaw/policies ~/unburnt-desk/tips/inbox ~/unburnt-desk/skills/unburnt
 cp "$ROOTFS" ~/.openclaw/images/unburnt-rootfs.tar && chmod 644 ~/.openclaw/images/unburnt-rootfs.tar
 cp "$REPO/policies/sealed.yaml" ~/.openclaw/policies/sealed.yaml && chmod 600 ~/.openclaw/policies/sealed.yaml
-cp "$REPO/skill/unburnt/SKILL.md" ~/unburnt-desk/skills/unburnt/SKILL.md
 openclaw agents list 2>/dev/null | grep -q "^- desk" || \
   openclaw agents add desk --workspace "$HOME/unburnt-desk" --model "$DESK_MODEL" --non-interactive | tail -1
 oc() { openclaw config set "$@" >/dev/null; }
@@ -132,10 +131,12 @@ systemctl --user stop openclaw-gateway
 for i in $(seq 1 20); do systemctl --user is-active --quiet openclaw-gateway || break; sleep 1; done
 sleep 2
 openclaw hooks enable unburnt-blocklog | tail -1
+echo "== 6. The guard for what happens outside the sandbox"
+bash "$REPO/desk/setup/guard.sh"
 systemctl --user start openclaw-gateway
 for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep 1; done
 
-echo "== 6. Check"
+echo "== 7. Check"
 openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
 # OpenShell's policy prover, on the policy a sandbox from the desk's image actually gets: it must
 # sit inside the newsroom's boundary (policies/boundary.yaml: no network, nothing writable but the
@@ -144,5 +145,7 @@ bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/sealed.yaml "$(mktemp -d)" | 
   && echo "policy: within the newsroom's boundary (openshell-prover)" \
   || { echo "policy: NOT proved within policies/boundary.yaml; do not run the desk"; exit 1; }
 openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
+echo "The agent sees each file's findings and the first 900 characters of its text. To have the whole text"
+echo "read by a model on this computer instead: bash desk/setup/local_reader.sh"
 echo "Done. Put tip files in ~/unburnt-desk/tips/inbox and run:"
 echo "  openclaw agent --agent desk -m 'New files in tips/inbox. Go through them with the unburnt skill.'"
