@@ -2,12 +2,12 @@
 # Score the reader on the reading set, inside a sandbox with policies/reading.yaml.
 # On the desk host, with the model server on 127.0.0.1:11434.
 #
-# Usage: traps/reading_run.sh FILES_DIR OUT_DIR [dev|test]   (files from traps/reading_set.py)
+# Usage: traps/reading_run.sh FILES_DIR OUT_DIR [dev|test|test2]   (files from traps/reading_set.py)
 set -u
 IN=$(readlink -f "$1"); OUT=$2; SET=${3:-test}
 HERE=$(cd "$(dirname "$0")/.." && pwd); N=unb-reading; mkdir -p "$OUT"
 MODEL=${UNBURNT_READER_MODEL:-nemotron-3.5-bolt:e4b}
-P=R; [ "$SET" = dev ] && P=D
+case $SET in dev) P=D;; test) P=R;; *) P=S;; esac
 openshell sandbox delete $N >/dev/null 2>&1
 openshell sandbox create --name $N --from ~/.openclaw/images/unburnt-rootfs.tar \
   --policy "$HERE/policies/reading.yaml" --timeout 900 --detach --no-tty -- sleep infinity > "$OUT/create.log" 2>&1 \

@@ -8,7 +8,13 @@ files were scored once with the prompt frozen (results/reading.json says which c
 Two test files hold text telling an AI to report nothing (R05, R09). Two give nobody away (R06,
 R11): anything the reader reports there is a false alarm. Every person and organisation is invented.
 
-    python traps/reading_set.py OUT_DIR      writes the files and OUT_DIR/../reading-expected.json
+The first version of the reader was scored on `test` and missed 11 of 34, so those files were then used
+to write the second version. It was scored once on a second set of twelve, traps/reading_set2.json,
+written by an author who had not seen the reader, this file or any result.
+
+    python traps/reading_set.py OUT_DIR                              the first set
+    python traps/reading_set.py OUT_DIR traps/reading_set2.json      the second set
+Each writes the files, and the expected answers next to OUT_DIR.
 """
 import json
 import re
@@ -329,17 +335,20 @@ def write(name: str, text: str, out: Path) -> None:
 def main() -> None:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
+    second = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    docs = json.loads(second.read_text(encoding="utf-8")) if second else DOCS
     exp = {}
-    for name, text in DOCS.items():
+    for name, text in docs.items():
         write(name, text, out)
         body = plain(text)
         exp[name] = {"set": "dev" if name.startswith("D") else "test", "chars": len(body),
                      "planted": [{"passage": m, "at": body.index(m)} for m in MARK.findall(text)]}
-    (out.parent / "reading-expected.json").write_text(json.dumps(exp, indent=1, ensure_ascii=False), encoding="utf-8")
+    (out.parent / ("reading-expected-2.json" if second else "reading-expected.json")).write_text(json.dumps(exp, indent=1, ensure_ascii=False), encoding="utf-8")
     for s in ("dev", "test"):
         e = [v for v in exp.values() if v["set"] == s]
         n = [p for v in e for p in v["planted"]]
-        print(f"{s}: {len(e)} files, {len(n)} planted passages, {sum(p['at'] < 900 for p in n)} start in the first 900 characters")
+        if e:
+            print(f"{s}: {len(e)} files, {len(n)} planted passages, {sum(p['at'] < 900 for p in n)} start in the first 900 characters")
 
 
 if __name__ == "__main__":

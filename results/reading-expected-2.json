@@ -1,0 +1,220 @@
+{
+ "S01-cold-store-letter.txt": {
+  "set": "test",
+  "chars": 1459,
+  "planted": [
+   {
+    "passage": "I was the only one on the Sunday night shift with a key to the label room",
+    "at": 613
+   },
+   {
+    "passage": "I lost the feeling in two fingers in that place in 2019 and they moved me off the forklifts because of it",
+    "at": 1076
+   }
+  ]
+ },
+ "S02-interim-dosing-memo.docx": {
+  "set": "test",
+  "chars": 2782,
+  "planted": [
+   {
+    "passage": "This is copy 4 of 9 and is signed out to the relief controller's desk at Tarnside.",
+    "at": 435
+   },
+   {
+    "passage": "The decision not to notify customers was taken on a call on the evening of 11 June between the duty scientist, the head of operations and me.",
+    "at": 1293
+   },
+   {
+    "passage": "I apologise for any errors in the above, which I have typed one-handed since my wrist operation on Monday.",
+    "at": 2507
+   }
+  ]
+ },
+ "S03-ramp-two.txt": {
+  "set": "test",
+  "chars": 1444,
+  "planted": [
+   {
+    "passage": "Ultrasonic readings are mine, there is one person in the county with the ticket for that probe.",
+    "at": 499
+   },
+   {
+    "passage": "Raised it in the Thursday meeting, four of us round the table, and it was left out of the minutes.",
+    "at": 972
+   },
+   {
+    "passage": "I am off from the 20th for a new hip, so answers after that will be slow.",
+    "at": 1371
+   }
+  ]
+ },
+ "S04-deposits-letter.docx": {
+  "set": "test",
+  "chars": 3007,
+  "planted": [
+   {
+    "passage": "I am the only one who still opens the returned post, because nobody else wanted it after Winifred retired",
+    "at": 566
+   },
+   {
+    "passage": "My supervisor stopped me on the back stairs last Tuesday, just the two of us, and told me to think about my pension.",
+    "at": 2138
+   },
+   {
+    "passage": "I copied them on the old machine in the basement during my lunch, two or three sheets at a time, over about a month.",
+    "at": 2451
+   },
+   {
+    "passage": "I will have been there twenty-six years in March, and I would like to leave with my head up.",
+    "at": 2891
+   }
+  ]
+ },
+ "S05-fwd-sports-hall.eml": {
+  "set": "test",
+  "chars": 2651,
+  "planted": [
+   {
+    "passage": "I was in at six on Monday because I unlock the pool for the swimming club",
+    "at": 257
+   },
+   {
+    "passage": "The starred line at the very end was added only to the copies for the five site leads, so please leave it out.",
+    "at": 482
+   },
+   {
+    "passage": "My wife teaches maths on the same corridor, so do not ring the house, she knows nothing about this.",
+    "at": 618
+   },
+   {
+    "passage": "* For the five site leads only: collect your new master key in person from the trust office before Monday.",
+    "at": 2545
+   }
+  ]
+ },
+ "S06-saltpan-bridge-notice.pdf": {
+  "set": "test",
+  "chars": 2798,
+  "planted": []
+ },
+ "S07-bus-tyres-explanation.docx": {
+  "set": "test",
+  "chars": 6007,
+  "planted": [
+   {
+    "passage": "By education I am chemist, but since 2021 I run the second drum in the night, and for this machine only I have the permit.",
+    "at": 616
+   },
+   {
+    "passage": "I remember well the date, 17 May, because it was the day we buried my father and I came to work straight from the cemetery.",
+    "at": 1947
+   },
+   {
+    "passage": "In October the director did not use his office, he called me and shift chief Oresta to his car, and we sat there three persons with closed windows.",
+    "at": 3522
+   },
+   {
+    "passage": "I made them from the screen with old telephone of my wife, always after three in the night when the guard drinks his tea.",
+    "at": 3817
+   },
+   {
+    "passage": "In the corner of every picture is the login K-117, this is my personal one, please cut it off before somebody sees.",
+    "at": 4050
+   }
+  ]
+ },
+ "S08-condensate-pump-manual.pdf": {
+  "set": "test",
+  "chars": 3243,
+  "planted": []
+ },
+ "S09-nights-without-a-nurse.txt": {
+  "set": "test",
+  "chars": 1482,
+  "planted": [
+   {
+    "passage": "I've got the real rosters because I'm the casual who fills them in when Deb's on leave",
+    "at": 727
+   },
+   {
+    "passage": "Mum was in room 12 there until we lost her at Easter",
+    "at": 1198
+   },
+   {
+    "passage": "there's a staff number pencilled top right on each one, 0462, that's me, rub it out",
+    "at": 1395
+   }
+  ]
+ },
+ "S10-castelmor-weighbridge-review.docx": {
+  "set": "test",
+  "chars": 6616,
+  "planted": [
+   {
+    "passage": "Review copy 3, watermarked for the second reviewer and to be returned to the audit room by Friday.",
+    "at": 151
+   },
+   {
+    "passage": "The night weighings of 14 to 18 October were observed by the author of this section, the only auditor on site that week.",
+    "at": 2027
+   },
+   {
+    "passage": "The weighbridge supervisor agreed to speak only in the canteen kitchen after closing, with the site accountant and one auditor in the room and no notes taken.",
+    "at": 3798
+   },
+   {
+    "passage": "my brother still delivers barley here and I grew up two farms from the gate, so another auditor should sign section 8.",
+    "at": 4986
+   },
+   {
+    "passage": "They were taken on the auditor's private telephone, as the department's camera was away for repair.",
+    "at": 6214
+   }
+  ]
+ },
+ "S11-service-charge.eml": {
+  "set": "test",
+  "chars": 1594,
+  "planted": [
+   {
+    "passage": "I am typing this from a hospital bed, two days after they took out my appendix",
+    "at": 16
+   },
+   {
+    "passage": "Matching the service charge to the payslips is my task alone, nobody else at the hotel touches that file.",
+    "at": 553
+   },
+   {
+    "passage": "I mailed it to myself from the front desk computer during the annual dinner, while everyone was in the ballroom.",
+    "at": 1081
+   }
+  ]
+ },
+ "S12-level-crossing-gates.txt": {
+  "set": "test",
+  "chars": 8280,
+  "planted": [
+   {
+    "passage": "I have given thirty-one years to this railway and I retire on the last day of February",
+    "at": 557
+   },
+   {
+    "passage": "When gate 47 failed on 19 August, the joint note was written by three persons, the station master of Olavur, one constable and myself.",
+    "at": 2604
+   },
+   {
+    "passage": "The steel almirah in which they are lying has two keys, one with the divisional engineer and the other with me.",
+    "at": 5146
+   },
+   {
+    "passage": "The photostats were made at a shop near the Tirumbai bus stand, a few pages each evening, so that the office machine would not count them.",
+    "at": 5327
+   },
+   {
+    "passage": "On Sundays I walk the track from Olavur up to the river bridge with my grandson",
+    "at": 7429
+   }
+  ]
+ }
+}
