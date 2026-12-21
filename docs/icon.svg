@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Unburnt">
-<rect width="64" height="64" rx="6" fill="#0e100e"/>
-<rect x="6" y="6" width="52" height="52" rx="3" fill="#1b1e1a"/>
-<rect x="12" y="12" width="40" height="40" fill="#8d8a2b"/>
-<path d="M12 52V12H52V16H16V52Z" fill="#9aaf9b"/>
+<rect width="64" height="64" rx="7" fill="#16171b"/>
+<g transform="translate(32 54) scale(.02504) translate(-757 -27)">
+<path fill="#d8392b" d="M104.36 -1730H1409.57V-1530H104.36Z"/>
+<path fill="#ecedef" d="M756.96 27.32Q549.18 27.32 403.39 -41.16Q257.59 -109.63 180.98 -240.22Q104.36 -370.81 104.36 -556.99V-1440H474.99V-564.7Q474.99 -428.97 546.31 -358.54Q617.63 -288.11 756.96 -288.11Q896.3 -288.11 967.62 -361.44Q1038.94 -434.77 1038.94 -587.91V-1440H1409.57V-556.99Q1409.57 -370.81 1333.03 -240.22Q1256.5 -109.63 1111.04 -41.16Q965.58 27.32 756.96 27.32Z"/>
+</g>
 </svg>

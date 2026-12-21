@@ -155,6 +155,13 @@ events.sort(key=lambda e: e["t"])
 
 # ---------- per file: note, thumbnail ----------
 CLEAN = ROOT / "tmp" / f"run-{LABEL}" / "clean"
+SCAN = ROOT / "data" / "public" / "intercept-2017-nsa-report.pdf"
+# a fresh clone has neither: stop before writing anything, rather than build a page with no thumbnails
+_missing = [p for p in (CLEAN, SCAN) if not p.exists()]
+if _missing:
+    sys.exit("build.py needs the run's own safe copies and the 2017 scan, which are not committed:\n  "
+             + "\n  ".join(str(p.relative_to(ROOT)) for p in _missing)
+             + "\nNothing was written; the committed docs/ is the page as built from them.")
 THUMBS = DOCS / "img" / "thumbs"
 THUMBS.mkdir(parents=True, exist_ok=True)
 # where a trap prints its token on the page (site/token_boxes.py finds them, inside the sandbox image)
@@ -240,7 +247,6 @@ for nf in sorted((RUN / "notes").glob("*.md")):
 
 # ---------- the 2017 dots: a crop of page 1, its yellow channel, and the safe copy ----------
 dots = None
-SCAN = ROOT / "data" / "public" / "intercept-2017-nsa-report.pdf"
 SAFE = CLEAN / "11-scanned-report-2017.unburnt.pdf"
 if SCAN.exists() and SAFE.exists():
     with fitz.open(SCAN) as doc:

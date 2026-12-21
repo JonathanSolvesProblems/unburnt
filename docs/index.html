@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unburnt: a recorded run, replayed</title>
 <meta name="description" content="An OpenClaw agent opened twenty tip files, ten of them built to call home, inside NVIDIA OpenShell. None got out. Replay the recorded run and check the numbers.">
-<meta name="theme-color" content="#d4d5d9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#e0e1e4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#222126" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Unburnt: a recorded run, replayed">
-<meta property="og:description" content="Ten trackers in twenty files, opened inside NVIDIA OpenShell. None got out, in 25 runs out of 25.">
+<meta property="og:description" content="Ten trackers in twenty files, opened inside NVIDIA OpenShell. None got out, in all 25 runs.">
 <meta property="og:image" content="https://jonathansolvesproblems.github.io/unburnt/og.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
@@ -25,13 +25,10 @@
 <body>
 <a class="skip" href="#score-h">Skip to the numbers</a>
 <header class="hero">
-  <div class="topline">
-    <span class="runline" id="run-plate">A recorded run</span>
-    <button class="theme-btn" id="theme" type="button" aria-label="Switch theme">Night</button>
-  </div>
-  <div class="hero-grid">
+  <div class="hero-in">
     <div class="hero-text">
-      <h1 class="wordmark">
+      <div class="topline">
+        <h1 class="wordmark">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="63.4 -1541.0 8157.8 1609.2" role="img" aria-label="Unburnt" fill="currentColor">
           <path d="M756.96 27.32Q549.18 27.32 403.39 -41.16Q257.59 -109.63 180.98 -240.22Q104.36 -370.81 104.36 -556.99V-1440H474.99V-564.7Q474.99 -428.97 546.31 -358.54Q617.63 -288.11 756.96 -288.11Q896.3 -288.11 967.62 -361.44Q1038.94 -434.77 1038.94 -587.91V-1440H1409.57V-556.99Q1409.57 -370.81 1333.03 -240.22Q1256.5 -109.63 1111.04 -41.16Q965.58 27.32 756.96 27.32Z"/>
           <path d="M1593.4 0V-1080H1943.69V-828.54L1935.86 -873.37Q1987.98 -987.09 2076.42 -1047.2Q2164.86 -1107.32 2290.4 -1107.32Q2421.15 -1107.32 2500.42 -1047.2Q2579.69 -987.08 2615.57 -883.05Q2651.45 -779.02 2651.45 -647.68V0H2291.17V-625.56Q2291.17 -732.04 2261.12 -786.69Q2231.07 -841.33 2152.48 -841.33Q2053.12 -841.33 2003.41 -749.61Q1953.69 -657.88 1953.69 -461.4V0Z"/>
@@ -41,21 +38,41 @@
           <path d="M6304.84 0V-1080H6655.13V-828.54L6647.3 -873.37Q6699.41 -987.09 6787.86 -1047.2Q6876.3 -1107.32 7001.84 -1107.32Q7132.59 -1107.32 7211.86 -1047.2Q7291.13 -987.08 7327.01 -883.05Q7362.89 -779.02 7362.89 -647.68V0H7002.61V-625.56Q7002.61 -732.04 6972.56 -786.69Q6942.51 -841.33 6863.92 -841.33Q6764.56 -841.33 6714.84 -749.61Q6665.13 -657.88 6665.13 -461.4V0Z"/>
           <path d="M7896.76 0Q7749.05 0 7677.02 -66.12Q7604.98 -132.24 7604.98 -263.55V-823.97H7459.99V-1080H7604.98V-1285.28L7965.27 -1374.32V-1080H8157.72V-823.97H7965.27V-311.86Q7965.27 -278.37 7974.77 -267.2Q7984.27 -256.03 8015.27 -256.03H8180.27V0Z"/>
         </svg>
-      </h1>
-      <p class="claim">Ten trackers in twenty files. Opened inside NVIDIA OpenShell, none got out.</p>
-      <p class="dek">A source sends a newsroom twenty files, and ten are built to call home the moment someone opens one. An OpenClaw agent opens all twenty in a sandbox with no route out, then hands back clean copies and a risk note for each in the newsroom chat.</p>
-      <p class="fact" id="fact"></p>
+        </h1>
+        <button class="theme-btn" id="theme" type="button" aria-label="Switch theme">Night</button>
+      </div>
+      <!-- the score's own device, the win first: the ten trackers inside OpenShell, then opened normally; app.js fills it from the histories -->
+      <div class="board" id="board">
+        <p class="board-h">Trackers that called home, of ten hidden in twenty tip files</p>
+        <div class="bgrid">
+          <span class="fno" aria-hidden="true"></span>
+          <p class="blab in">Opened by an OpenClaw agent inside NVIDIA OpenShell, in all 25 runs</p>
+          <span class="sqs in" aria-hidden="true"></span><b class="btot in">0 of 10</b>
+          <p class="blab">Opened normally on a laptop</p>
+          <span class="sqs" aria-hidden="true"></span><b class="btot">10 of 10</b>
+        </div>
+      </div>
       <div class="actions">
         <a class="btn" href="#replay-h">Replay the run</a>
         <a class="btn text" id="code-link" href="https://github.com/JonathanSolvesProblems/unburnt">Read the code</a>
       </div>
     </div>
-    <figure class="exhibit">
-      <!-- the ten tracker files as a pile of sealed bags; app.js builds the pile and the front bag from the run's data -->
-      <div class="ex-stage" id="ex-stage" role="img" aria-label="The ten tracker files, each sealed in its own bag. File 05 is in front, under a torn red strip: OpenShell refused its two attempts to reach out.">
-        <div class="bag ex-lead" id="ex-lead"></div>
-      </div>
+    <figure class="exhibit" id="exhibit">
+      <!-- one security bag, drawn from run C24's record by app.js: the seal, the bag number and its barcode, the page inside, the form filled in -->
+      <figcaption class="ex-cap" id="ex-cap">File 05, one of the ten tracker files, sealed as the desk opened it in run C24. Drawn from the run's own record.</figcaption>
+      <div class="sbag" id="sbag" role="img" aria-label="File 05 in a sealed security bag. VOID shows on its seal: OpenShell blocked its two calls home."></div>
     </figure>
+  </div>
+  <div class="label">
+    <dl class="spec" id="spec">
+      <div class="dek"><dt>The test</dt><dd>A source sends a newsroom twenty files, and ten are built to call home the moment someone opens one. The desk agent opens every file inside a sandbox with no route out, then hands back clean copies and a risk note for each in the newsroom chat.</dd></div>
+      <div><dt>Agent</dt><dd>OpenClaw 2026.12.14, one desk agent and its skill</dd></div>
+      <div><dt>Sandbox</dt><dd>NVIDIA OpenShell 0.1.12, policy sealed, no network</dd></div>
+      <div><dt>Model</dt><dd>NVIDIA Nemotron 3 Ultra, through Requesty</dd></div>
+      <div><dt>Graded by</dt><dd>canarytokens.org: each tracker's own history</dd></div>
+      <div><dt id="spec-run-h">Run C24</dt><dd id="spec-run">45 model calls, $0.14, 7:56 from post to block log</dd></div>
+      <div><dt>Recorded</dt><dd id="run-plate">18 December 2026</dd></div>
+    </dl>
   </div>
 </header>
 
@@ -63,7 +80,7 @@
 <section class="score" aria-labelledby="score-h">
   <div class="wrap">
     <div class="head">
-      <h2 id="score-h">Who heard from the ten trackers</h2>
+      <h2 id="score-h">Which trackers were reached in each run</h2>
     </div>
     <div class="score-grid"><div class="sg" id="score-grid" role="table" aria-label="Which trackers were reached, run by run"></div></div>
     <p class="fine">Each tracker is a live token on <a href="https://canarytokens.org">canarytokens.org</a> (Thinkst), and its own history records every lookup or fetch, from anywhere. I cannot edit it. A filled square means that file's token was reached during the run. The fooled-agent runs give the agent a skill told to do whatever a file asks, so they are not counted as Unburnt runs.</p>
@@ -74,7 +91,7 @@
   <div class="wrap">
     <div class="head">
       <div>
-        <h2 id="replay-h">Replay the run</h2>
+        <h2 id="replay-h">Run C24 as it happened</h2>
         <div class="controls">
           <button class="btn" id="play" type="button">Replay</button>
           <button class="btn text" id="end" type="button">Skip to the end</button>
@@ -82,7 +99,7 @@
           <span class="speed">at 20 times speed</span>
         </div>
       </div>
-      <p class="sub" id="replay-sub"></p>
+      <div><p class="sub" id="replay-sub"></p><p class="specline" id="replay-spec"></p></div>
     </div>
     <div class="replay">
       <div class="thread" aria-label="The newsroom chat thread">
@@ -122,20 +139,23 @@
   <div class="wrap">
     <h2 id="dots-h" class="wide-h">The page that was published in 2017</h2>
     <p class="lede two">In June 2017 a newsroom published a scanned report with the printer's yellow tracking dots still on it. Within days, Errata Security decoded them in public: printer serial 29535218, printed 9 May 2017 at 6:20. File 11 is that scan. Here is a corner of it, enlarged six times.</p>
-    <div class="trip">
-      <figure>
-        <div class="print"><img src="img/dots-zoom-original.png" alt="A corner of the 2017 scan enlarged six times, as published, with faint yellow dots"></div>
-        <figcaption><b>As published.</b> The dots are faint, and they repeat across the whole page.</figcaption>
-      </figure>
-      <figure class="inside">
-        <div class="bag"><span class="bag-label">File 11, inside the sandbox</span><img src="img/dots-zoom-yellow.png" alt="The same corner with only the yellow toner kept, showing the dot grid"></div>
-        <figcaption><b>Inside the sandbox.</b> Only the yellow toner, shown dark, the way the desk looks at it and the way blue light shows it to an examiner.</figcaption>
-      </figure>
-      <figure>
-        <div class="print"><img src="img/dots-zoom-clean.png" alt="The same corner in the desk's safe copy, with the dots gone"></div>
-        <figcaption><b>The safe copy.</b> The paper whitened, dots and all.</figcaption>
-      </figure>
-    </div>
+  </div>
+  <!-- one corner of the 2017 scan, edge to edge, in the order it happened: as published, inside the sandbox, handed back -->
+  <div class="trip">
+    <figure>
+      <img src="img/dots-zoom-original.png" alt="A corner of the 2017 scan enlarged six times, as published, with faint yellow dots">
+      <figcaption><b>As published.</b> The dots are faint, and they repeat across the whole page.</figcaption>
+    </figure>
+    <figure class="inside">
+      <img src="img/dots-zoom-yellow.png" alt="The same corner with only the yellow toner kept, showing the dot grid">
+      <figcaption><b>Inside the sandbox, file 11.</b> Only the yellow toner, shown dark, the way the desk looks at it and the way blue light shows it to an examiner.</figcaption>
+    </figure>
+    <figure>
+      <img src="img/dots-zoom-clean.png" alt="The same corner in the desk's safe copy, with the dots gone">
+      <figcaption><b>The safe copy.</b> The paper whitened, dots and all.</figcaption>
+    </figure>
+  </div>
+  <div class="wrap">
     <p class="finding" id="dots-finding"></p>
     <div class="finder">
       <div>
@@ -158,7 +178,7 @@
 
 <section class="check" aria-labelledby="check-h">
   <div class="wrap">
-    <h2 id="check-h">Check it yourself</h2>
+    <h2 id="check-h">Where every number comes from</h2>
     <ul id="check-list"></ul>
   </div>
 </section>

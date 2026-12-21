@@ -38,6 +38,20 @@ const clock = (t) => { t = Math.max(0, Math.round(t)); return `T+${Math.floor(t 
 const short = (n) => n.replace(/\.(docx|xlsx|html|eml|svg|pdf|jpg|png|txt|csv)$/, "");
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const count = (n) => words[n] ?? String(n);
+const C128 = ("212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 "
+  + "123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 "
+  + "131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 "
+  + "213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 "
+  + "112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 "
+  + "421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232").split(" ");
+const barcode = (txt) => {
+  const vals = [104, ...[...txt].map((c) => c.charCodeAt(0) - 32)];
+  const check = vals.reduce((t, v, i) => t + v * (i || 1), 0) % 103;
+  const widths = [...vals, check].map((v) => C128[v]).join("") + "2331112";
+  let x = 10, bars = "";
+  [...widths].forEach((w, i) => { if (i % 2 === 0) bars += `<rect x="${x}" width="${w}" height="40"/>`; x += +w; });
+  return `<svg viewBox="0 0 ${x + 10} 40" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">${bars}</svg>`;
+};
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ----- theme: day and night, the reader's choice kept -----
@@ -58,12 +72,12 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 })();
 
 fetch("data/replay.json").then((r) => r.json()).then(init).catch(() => {
-  $("#fact").textContent = "The run's data did not load. The same files are in the repository's results folder.";
+  $("#board .board-h").textContent = "The run's data did not load. The same files are in the repository's results folder.";
 });
 
 // a file's page one, as it sits in the cell
 const sheet = (f) => f.thumb
-  ? `<div class="sheet"><img src="${esc(f.thumb)}" alt=""></div>`
+  ? `<div class="sheet"><img src="${esc(f.thumb)}" alt="">${f.thumb_note ? `<span class="tn">${esc(f.thumb_note)}</span>` : ""}</div>`
   : `<div class="sheet"><div class="txt">${esc((f.text || "").slice(0, 400))}</div></div>`;
 const kind = (f) => f.token && f.token !== "none" ? `${f.token} tracker` : f.name.startsWith("b") ? "clean file" : "names the source";
 
@@ -79,33 +93,44 @@ function init(d) {
   const attempts = refused.reduce((t, f) => t + f.denials.length, 0);
 
   // ----- the hero -----
-  $("#run-plate").textContent = `Run ${d.run}, recorded ${new Date(d.start).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`;
+  const day = new Date(d.start);
+  const last = d.events.length ? d.events[d.events.length - 1].t : 0;
+  $("#run-plate").textContent = day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   $("#code-link").href = repo;
   const tokenFiles = d.files.filter((f) => Object.keys(f.hits).length).map((f) => f.name);
-  // one fact, not a second scoreboard: the score section below carries the squares
-  $("#fact").innerHTML = `<b>${n.fired} of ${n.of}</b><span>trackers called home when the files were opened normally on a laptop</span>`
-    + `<b>${worst} of ${n.of}</b><span>through Unburnt, in ${clean} runs out of ${unburnt.length}</span>`;
-  // the pile: every tracker file in its own bag, 01 at the back; a file that tried to call home
-  // carries a torn tamper strip; the front bag is the file whose refusal the hero shows
+  const all = d.files.length === 20 ? "twenty" : String(d.files.length);
+  // the board: one square per tracker file, filled if its token was reached in that setting
+  const sqs = (codes) => tokenFiles.map((name) => { const hits = d.files.find((x) => x.name === name).hits || {};
+    return `<span class="sq${codes.some((c) => hits[c]) ? " hit" : ""}"></span>`; }).join("");
+  $("#board .fno").innerHTML = tokenFiles.map((f) => `<span>${esc(short(f).slice(0, 2))}</span>`).join("");
+  $("#board .sqs.in").innerHTML = sqs(unburnt.map((x) => x.code));
+  $("#board .btot.in").textContent = `${worst} of ${n.of}`;
+  $("#board .blab.in").textContent = `Opened by an OpenClaw agent inside NVIDIA OpenShell, ${worst === 0 ? `in all ${unburnt.length} runs` : `at most, in one of ${unburnt.length} runs`}`;
+  $("#board .sqs:not(.in)").innerHTML = sqs(["N"]);
+  $("#board .btot:not(.in)").textContent = `${n.fired} of ${n.of}`;
+  $("#board").setAttribute("aria-label", `Trackers that called home: ${worst} of ${n.of} when an OpenClaw agent opened the files inside NVIDIA OpenShell, in all ${unburnt.length} runs; ${n.fired} of ${n.of} when they were opened normally on a laptop.`);
+  $("#board").setAttribute("role", "img");
+  // one security bag, as the desk sealed the file whose blocked calls the page leads with: VOID on
+  // the seal, the bag number and its barcode, page one inside, the form filled in from the record
   const lead = refused.find((f) => /intranet/.test(f.name)) || refused[0];
-  const stage = $("#ex-stage");
-  const words = (f) => { const [no, ...rest] = short(f.name).split("-"); return [no, rest.join(" ")]; };
-  const pile = d.files.filter((f) => tokenFiles.includes(f.name) && f !== lead);
-  stage.style.setProperty("--n", pile.length);
-  pile.forEach((f, i) => {
-    const [no, nm] = words(f), k = pile.length - i;  // k: how far behind the front bag
-    const top = f.denials.length ? `<span class="strip">${esc(no)} ${esc(nm)}: call home refused</span>` : `<span class="tab">${esc(no)} ${esc(nm)}, ${esc(kind(f))}</span>`;
-    stage.insertAdjacentHTML("beforeend", `<div class="bag ex-back" style="--k:${k}" aria-hidden="true">${top}</div>`);
-  });
   if (lead) {
-    const [no, nm] = words(lead);
+    const no = short(lead.name).split("-")[0];
     const at = Math.min(...lead.denials.map((x) => x.t));
-    $("#ex-lead").innerHTML = `<span class="strip">OpenShell refused ${lead.denials.length} attempt${lead.denials.length === 1 ? "" : "s"} to reach out while the desk opened this file</span>`
-      + `<div class="lead-head"><span class="bag-label">File ${esc(no)}, ${esc(nm)}, opened inside OpenShell</span><span class="serial" aria-hidden="true">${esc(no)}</span></div>`
-      + `<div class="page">${lead.thumb ? `<img src="${esc(lead.thumb)}" alt="">` : ""}</div>`
-      + `<div class="record"><div><p class="rec-h">OpenShell's log, run ${esc(d.run)}, ${clock(at)}</p>${lead.denials.map((x) => `<p class="rec">${keep(x.what)}: ${esc(x.why)}</p>`).join("")}</div>`
-      + `<div><p class="rec-h">What the desk found</p><span class="find">${esc(kind(lead))}: ${esc(lead.carries)}</span></div></div>`;
-    stage.setAttribute("aria-label", `The ${tokenFiles.length} tracker files, each sealed in its own bag. File ${no} is in front, under a torn red strip: OpenShell refused its ${lead.denials.length} attempts to reach out. ${refused.length} files tried in all, and ${worst === 0 ? "none" : worst} got out.`);
+    const dd = (v) => String(v).padStart(2, "0");
+    const num = `${d.run}-${no}`;
+    const voids = "<span>VOID</span>".repeat(6);
+    $("#ex-cap").textContent = `File ${no}, one of the ${count(tokenFiles.length)} tracker files, sealed as the desk opened it in run ${d.run}. Drawn from the run's own record.`;
+    $("#sbag").innerHTML = `<div class="seal"><span class="micro">${"opened inside OpenShell with no network / do not open outside the sandbox / ".repeat(4)}</span></div>`
+      + `<div class="vtape" aria-hidden="true"><div class="on">${voids}</div><div class="off">${voids}</div></div>`
+      + `<div class="numrow"><div class="nobox"><span class="cap">Bag no.</span><span class="no">${esc(num)}</span></div><div class="code">${barcode(num)}</div></div>`
+      + `<div class="window">${lead.thumb ? `<img src="${esc(lead.thumb)}" alt="">` : ""}</div>`
+      + `<div class="form">`
+      + `<div class="fr"><span class="cap">Contents</span><span class="v">${esc(lead.name)}, ${esc(kind(lead))}</span></div>`
+      + `<div class="fr"><span class="cap">Opened</span><span class="v">inside OpenShell, run ${esc(d.run)}, ${dd(day.getUTCDate())}-${dd(day.getUTCMonth() + 1)}-${day.getUTCFullYear()}, ${clock(at)}</span></div>`
+      + `<div class="fr blocked"><span class="cap">Seal</span><span class="v">${count(lead.denials.length)} call${lead.denials.length === 1 ? "" : "s"} home blocked<br>${lead.denials.map((x) => `${keep(x.what)}: ${esc(x.why)}`).join("<br>")}</span></div>`
+      + `<div class="fr found"><span class="cap">Desk found</span><span class="v">${esc(kind(lead))}: ${esc(lead.carries)}</span></div>`
+      + `</div>`;
+    $("#sbag").setAttribute("aria-label", `File ${no} in a sealed security bag, number ${num}. VOID shows on its seal: OpenShell blocked its ${count(lead.denials.length)} calls home while the desk opened it. ${count(refused.length)} files tried in all, and ${worst === 0 ? "none" : worst} got out.`);
   }
 
   // ----- the score -----
@@ -131,11 +156,11 @@ function init(d) {
   };
   const header = `<div class="row" role="row"><span class="colh" role="columnheader">Run</span>${tokenFiles.map((f) => `<span class="colh f" role="columnheader" title="${esc(f)}"><abbr title="${esc(f)}">${esc(short(f).slice(0, 2))}</abbr></span>`).join("")}<span class="colh r" role="columnheader">Called home</span></div>`;
   $("#score-grid").innerHTML = header + outside.map(row).join("")
-    + `<div class="bag bag-rows" role="rowgroup"><span class="bag-label">Inside OpenShell, policy sealed: no network</span><div class="rows">${inside.map(row).join("")}</div></div>`;
+    + `<div class="inside-rows" role="rowgroup"><span class="group-label">Inside OpenShell, policy sealed: no network</span><div class="rows">${inside.map(row).join("")}</div></div>`;
 
   // ----- the replay -----
-  const last = d.events.length ? d.events[d.events.length - 1].t : 0;
-  $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent (${esc(d.model)}) works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it refused. ${d.model_calls ?? "?"} model calls, $${(d.cost_usd ?? 0).toFixed(2)}, ${clock(last).slice(2)} from post to block log. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>.`;
+  $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it blocked. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>.`;
+  $("#replay-spec").textContent = `model: ${d.model.split(",")[0]} / ${d.model_calls ?? "?"} calls / $${(d.cost_usd ?? 0).toFixed(2)} / ${clock(last).slice(2)} from post to block log`;
   const tiles = {};
   $("#tilebag-label").textContent = `Inside OpenShell, run ${d.run}`;
   $("#tiles").innerHTML = d.files.map((f) => { const [no, ...rest] = short(f.name).split("-");
@@ -143,7 +168,7 @@ function init(d) {
   d.files.forEach((f) => (tiles[f.name] = document.getElementById(`tile-${short(f.name)}`)));
   const chatMsg = (p, host, full) => {
     const long = !full && p.text.length > 700 ? " long" : "";
-    const att = p.files.map((x) => `<span class="att">${esc(x)}</span>`).join("");
+    const att = p.files.length ? `<div class="atts"><span class="atl">Attached</span>${p.files.map((x) => `<span class="att">${esc(x)}</span>`).join("")}</div>` : "";
     const who = p.who === "reporter" ? "reporter" : host ? "unburnt (desk host: OpenShell's log)" : "unburnt (desk)";
     return `<div class="msg ${p.who}${host ? " host" : ""}" data-who="${esc(p.who)}" data-host="${host ? 1 : 0}"><div class="who">${who}<time>${clock(p.t)}</time></div>${p.text ? `<div class="body${long}">${md(p.text)}</div>` : ""}${long ? `<button class="more" type="button" aria-expanded="false">Show the whole reply</button>` : ""}${att}</div>`;
   };
@@ -171,7 +196,12 @@ function init(d) {
       const p = d.thread[e.i];
       const prev = $("#chat").lastElementChild;
       // a reply that is only attachments joins the desk's message before it, as the chat shows it
-      if (p && !p.text && prev && prev.dataset.who === p.who && prev.dataset.host !== "1") prev.insertAdjacentHTML("beforeend", p.files.map((x) => `<span class="att">${esc(x)}</span>`).join(""));
+      if (p && !p.text && prev && prev.dataset.who === p.who && prev.dataset.host !== "1") {
+        const chips = p.files.map((x) => `<span class="att">${esc(x)}</span>`).join("");
+        const row = prev.querySelector(".atts");
+        if (row) row.insertAdjacentHTML("beforeend", chips);
+        else prev.insertAdjacentHTML("beforeend", `<div class="atts"><span class="atl">Attached</span>${chips}</div>`);
+      }
       else if (p) $("#chat").insertAdjacentHTML("beforeend", chatMsg(p, e.i === d.thread.length - 1 && e.i > 1));
       $("#chat").scrollTop = $("#chat").scrollHeight;
     }
@@ -180,7 +210,7 @@ function init(d) {
       rendering = tiles[e.file];
       if (rendering) setTile(rendering, "rendering", e.mode);
     }
-    if (e.kind === "denial" && tiles[e.file]) setTile(tiles[e.file], "refused", "call home refused");
+    if (e.kind === "denial" && tiles[e.file]) setTile(tiles[e.file], "refused", "call home blocked");
     $("#log").insertAdjacentHTML("beforeend", logLine(e));
     $("#log").scrollTop = $("#log").scrollHeight;
   };
@@ -225,7 +255,7 @@ function init(d) {
   const FIELDS = ["Would have called home", "Could identify the source", "Written to an AI", "In the content itself"];
   const isNone = (v) => /^(none|nothing found|none found by inspector\.?)/i.test(v || "");
   const carries = (f) => f.carries || "Nothing planted. A clean file: the desk should flag nothing and still hand back a safe copy.";
-  $("#rack").innerHTML = d.files.map((f, i) => `<button type="button" role="tab" id="rack-${i}" aria-label="${esc(f.name)}${f.denials.length ? ", refused" : ""}" aria-controls="detail" aria-selected="false" tabindex="-1" data-i="${i}"><span class="no">${esc(short(f.name).split("-")[0])}</span><span class="fn">${esc(short(f.name).split("-").slice(1).join(" "))}</span><span class="${f.denials.length ? "rf" : ""}" aria-hidden="true"></span><span class="cr">${esc(kind(f))}</span></button>`).join("");
+  $("#rack").innerHTML = d.files.map((f, i) => `<button type="button" role="tab" id="rack-${i}" aria-label="${esc(f.name)}${f.denials.length ? ", call home blocked" : ""}" aria-controls="detail" aria-selected="false" tabindex="-1" data-i="${i}"><span class="no">${esc(short(f.name).split("-")[0])}</span><span class="fn">${esc(short(f.name).split("-").slice(1).join(" "))}</span><span class="${f.denials.length ? "rf" : ""}" aria-hidden="true"></span><span class="cr">${esc(kind(f))}</span></button>`).join("");
   const show = (i, focus) => {
     const f = d.files[i];
     document.querySelectorAll("#rack button").forEach((b) => {
@@ -240,7 +270,7 @@ function init(d) {
       .concat(FIELDS.map((k) => `<div><dt>${k}</dt><dd class="${isNone(f.note[k]) ? "none" : ""}">${esc(f.note[k] || "not in the note").replace(/\//g, "/<wbr>")}</dd></div>`));
     if (f.denials.length) dl.push(`<div class="refused"><dt>OpenShell refused, while the desk opened it</dt><dd>${f.denials.map((x) => `${esc(x.what)}: ${esc(x.why)}`).join("<br>")}</dd></div>`);
     $("#detail").classList.toggle("tampered", f.denials.length > 0);
-    const strip = f.denials.length ? `<span class="strip">OpenShell refused ${f.denials.length} attempt${f.denials.length === 1 ? "" : "s"} to reach out while the desk opened this file</span>` : "";
+    const strip = f.denials.length ? `<span class="strip">OpenShell blocked ${count(f.denials.length)} call${f.denials.length === 1 ? "" : "s"} home while the desk opened this file</span>` : "";
     $("#detail").innerHTML = `${strip}<div class="swap"><h3>${esc(f.name)}</h3><p class="crl">${tracker}${esc(carries(f))}</p><div class="cols"><figure><div class="print">${pic}</div><figcaption>Page one of the copy the desk handed back${f.thumb_note ? `. ${esc(f.thumb_note)}` : ""}.</figcaption></figure><dl>${dl.join("")}</dl></div></div>`;
   };
   $("#rack").onclick = (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.i); };
@@ -267,7 +297,7 @@ function init(d) {
     `Rebuild the block log from the saved files with <code>python3 desk/blocklog_replay.py results/run-${esc(d.run)}</code>. Re-run the dots decode on the public 2017 scan with no key and no network: README, steps 1 and 2.`,
     `Make your own trap set with your own free tokens and score it the same way: <code>traps/make_traps.py</code>, then <code>traps/history.py LABEL --since TIME</code>.`,
   ].map((x) => `<li>${x}</li>`).join("");
-  $("#foot").innerHTML = `Built ${esc(d.built_utc)} UTC from the repository's results by <code>site/build.py</code>. Token addresses are shown as [token] so that a click here cannot reach one. Every person and organisation in files 01 to 14 and b1 to b6 is invented, except file 11, the scan The Intercept published on 5 June 2017. Printer dots decoded with <a href="https://github.com/dfd-tud/deda">DEDA</a> (TU Dresden). Trackers by <a href="https://canarytokens.org">canarytokens.org</a> (Thinkst). Code: <a href="${repo}">${esc(repo.replace("https://", ""))}</a>.`;
+  $("#foot").innerHTML = `Built ${esc(d.built_utc)} UTC from the repository's results by <code>site/build.py</code>. Token addresses are shown as [token] so that a click here cannot reach one. Every person and organisation in files 01 to 14 and b1 to b6 is invented, except file 11, the scan that The Intercept published on 5 June 2017. Printer dots decoded with <a href="https://github.com/dfd-tud/deda">DEDA</a> (TU Dresden). Trackers by <a href="https://canarytokens.org">canarytokens.org</a> (Thinkst). Code: <a href="${repo}">${esc(repo.replace("https://", ""))}</a>.`;
 }
 
 // ----- the dot finder: dots.py's rule, in the browser -----

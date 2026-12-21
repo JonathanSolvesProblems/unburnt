@@ -64,12 +64,11 @@ FACE = """
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font-family:"Schibsted Grotesk",sans-serif;background:var(--table)}
 .src{font:400 17px/1.3 "Fragment Mono",monospace;color:var(--ink2)}
-.bag{position:relative;background:var(--film);border-radius:4px;box-shadow:inset 0 0 0 1px var(--edge);padding:22px 24px 34px}
-.bag::after{content:"opened inside OpenShell with no network / do not open outside the sandbox / opened inside OpenShell with no network / do not open outside the sandbox / opened inside OpenShell with no network";
-position:absolute;left:16px;right:16px;bottom:11px;font:400 9px/1 "Fragment Mono",monospace;color:var(--ink2);opacity:.7;white-space:nowrap;overflow:hidden}
+.bag{position:relative;padding:30px 0 24px;border-bottom:1px solid var(--ink)}
+.bag::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:repeating-linear-gradient(90deg,rgb(22 23 27/.22) 0 1px,transparent 1px 3px);border-bottom:1px solid rgb(22 23 27/.3)}
 .bag-label{display:block;font:600 19px/1.3 "Schibsted Grotesk",sans-serif;color:var(--ink2);margin:0 0 14px}
 .sq{display:inline-block;width:22px;height:3px;background:currentColor;opacity:.35}
-.sq.hit{width:30px;height:30px;border-radius:2px;opacity:1}
+.sq.hit{width:30px;height:30px;border-radius:0;opacity:1}
 """
 
 SLIDE = """<!DOCTYPE html><html><head><meta charset="utf-8"><base href="{page}"><style>{face}
@@ -104,19 +103,21 @@ def fonts(pg):
     pg.wait_for_timeout(250)
 
 
-def tally(size):
+def tally(size, short=False):
     """The page's own win, drawn: each tracker opened normally, then through Unburnt."""
     n_hits = [f["hits"].get("N", 0) for f in token_files]
     u_hits = [sum(f["hits"].get(s["code"], 0) for s in unb) for f in token_files]
-    row = lambda label, hits, num: (f'<div class="tw"><span class="lb">{e(label)}</span><span class="sqs">'
-                                    + "".join(f'<span class="sq{" hit" if h else ""}"></span>' for h in hits) + f'</span><b>{num}</b></div>')
-    return (f'<div class="tally" style="--k:{size}"><p class="tl">Trackers that called home</p>' + row("Opened normally on a laptop", n_hits, f'{score["N"]["fired"]} of 10')
-            + row(f"Through Unburnt, {len(unb)} runs", u_hits, f'{max(s["fired"] for s in unb)} of 10') + '</div>')
+    row = lambda cls, label, hits, num: (f'<div class="tw {cls}"><span class="lb">{e(label)}</span><span class="sqs">'
+                                         + "".join(f'<span class="sq{" hit" if h else ""}"></span>' for h in hits) + f'</span><b>{num}</b></div>')
+    # the win first, as on the page: inside OpenShell, then opened normally
+    return (f'<div class="tally" style="--k:{size}"><p class="tl">Trackers that called home</p>'
+            + row("in", f"Inside OpenShell, all {len(unb)} runs" if short else f"Opened by the OpenClaw agent inside OpenShell, all {len(unb)} runs", u_hits, f'{max(s["fired"] for s in unb)} of 10')
+            + row("", "Opened normally on a laptop", n_hits, f'{score["N"]["fired"]} of 10') + '</div>')
 
 
 TALLY_CSS = (".tally{display:grid;gap:calc(var(--k)*14px)} .tw{display:grid;grid-template-columns:auto auto;grid-template-areas:'lb lb' 'sq n';gap:calc(var(--k)*6px) calc(var(--k)*18px);align-items:center;justify-content:start}"
              ".tw .lb{grid-area:lb;font-size:calc(var(--k)*15px);color:var(--ink2)} .tw .sqs{grid-area:sq;display:flex;gap:calc(var(--k)*6px)}"
-             ".tw .sq{width:calc(var(--k)*16px);height:calc(var(--k)*3px)} .tw .sq.hit{width:calc(var(--k)*22px);height:calc(var(--k)*22px)} .tw .sqs{align-items:center;min-height:calc(var(--k)*22px)} .tw b{grid-area:n;font-size:calc(var(--k)*32px);font-weight:800;white-space:nowrap;line-height:1}"
+             ".tw .sq{width:calc(var(--k)*22px);height:calc(var(--k)*4px);opacity:1;align-self:flex-end} .tw .sq.hit{height:calc(var(--k)*22px)} .tw .sqs{align-items:flex-end;min-height:calc(var(--k)*22px)} .tw b{grid-area:n;font-size:calc(var(--k)*28px);font-weight:800;white-space:nowrap;line-height:.85;letter-spacing:-.02em} .tw.in b{font-size:calc(var(--k)*50px)} .tw.in .lb{color:var(--ink);font-weight:500} .tw.in{margin-bottom:calc(var(--k)*6px)}"
              ".tl{margin:0;font-size:calc(var(--k)*16px);font-weight:650;color:var(--ink)}")
 
 
@@ -173,7 +174,13 @@ with sync_playwright() as p:
     page.wait_for_selector("#rack button")
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(800)
-    cell_shot = page.locator("#ex-stage").screenshot()  # file 11 under the loupe, the two refused bags behind it
+    # the hero's security bag, whole: on the page it runs off the right edge and under the spec strip,
+    # so for the slide it is set in the flow, square to its own box, with room for its tilt
+    unclip = page.add_style_tag(content=".hero{overflow:visible} .exhibit{position:relative!important;right:auto!important;bottom:auto!important;"
+                                        "width:600px!important;margin:80px 0 0!important;padding:26px 28px 34px!important;background:var(--table)}")
+    page.wait_for_timeout(200)
+    cell_shot = page.locator("#exhibit").screenshot()
+    unclip.evaluate("e => e.remove()")
     out = b.new_page(viewport={"width": 1500, "height": 1000})
     out.goto(PAGE + "img/")  # same origin as the fonts: a page set from about:blank cannot load them
 
@@ -181,11 +188,11 @@ with sync_playwright() as p:
     render(out, 1, "cell",
         "Ten trackers in twenty files, and none got out",
         f"Recorded run {RUN}, {day}",
-        f'<div class="hero1"><div>{tally(1.2)}<p class="why"><span class="mk"></span>Files {" and ".join(f[:2] for f in refused_files)} reached for their trackers while the desk opened them. OpenShell refused every attempt.</p></div>'
-        f'<div class="win">{img(cell_shot, "width:100%;display:block")}</div></div>',
+        f'<div class="hero1"><div>{tally(1.2)}<p class="why"><span class="mk"></span>Files {" and ".join(f[:2] for f in refused_files)} tried to call home while the desk opened them. OpenShell blocked every call.</p></div>'
+        f'<div class="win">{img(cell_shot, "height:720px;width:auto;display:block")}</div></div>',
         f"An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, {score['N']['fired']} of the 10 trackers called home. "
-        f"Through Unburnt, none did, in {runs_ok} runs out of {len(unb)}. The torn red strips mark the files that tried and were refused.",
-        ".hero1{display:grid;grid-template-columns:520px 1fr;gap:44px;height:100%;align-items:start} .win{padding-top:4px}"
+        f"Through Unburnt, none did, in all {len(unb)} runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.",
+        ".hero1{display:grid;grid-template-columns:600px 1fr;gap:44px;height:100%;align-items:start} .win{justify-self:end;margin-top:-6px}"
         ".why{display:grid;grid-template-columns:auto 1fr;gap:16px;margin:60px 0 0;font-size:27px;line-height:1.35;color:var(--ink2);max-width:500px}"
         ".why .mk{width:26px;height:14px;margin-top:10px;background:var(--tamper);border-radius:1px}" + TALLY_CSS)
 
@@ -223,21 +230,21 @@ with sync_playwright() as p:
         + trow(f"Unburnt, {len(chat_runs)} chat runs", f"{chat_runs[0]['code']} to {chat_runs[-1]['code']}, one history file each", [s["code"] for s in chat_runs],
                f"{max(s['fired'] for s in chat_runs)} of 10<small>in every run</small>", True) \
         + (trow("A fooled agent, inside OpenShell", "the same ask, refused", ["F2"], f"{score['F2']['fired']} of 10", True) if "F2" in score else "")
-    render(out, 3, "score", "Who heard from the ten trackers", "canarytokens.org histories, results/history-*.json",
-        f'<div class="t">{rows_out}<div class="bag gl"><span class="bag-label">Inside OpenShell, policy sealed: no network</span>{rows_in}</div></div>',
+    render(out, 3, "score", "Which trackers were reached in each run", "canarytokens.org histories, results/history-*.json",
+        f'<div class="t">{rows_out}<div class="gl"><span class="bag-label">Inside OpenShell, policy sealed: no network</span>{rows_in}</div></div>',
         f"Each tracker is a live canarytokens.org token, and its own history records every hit. Opened normally: {score['N']['fired']} of 10. "
         f"Sandbox off: {score['A']['fired']}. Inside OpenShell: 0, in every one of {len(unb)} Unburnt runs.",
         ".tr{display:grid;grid-template-columns:420px 1fr 190px;align-items:center;gap:20px;padding:14px 0;border-bottom:2px solid var(--rule)}"
         ".tr b{display:block;font-size:27px} .tr small{display:block;font-size:19px;color:var(--ink2);margin-top:2px}"
         ".sqs{display:flex;gap:14px;align-items:center} .tot{font-size:34px;font-weight:760;text-align:right;font-variant-numeric:tabular-nums} .tot small{display:block;font-size:17px;font-weight:500}"
-        ".gl{margin:26px -24px 0;padding:18px 24px 34px} .gl .bag-label{margin:0 0 4px} .in:last-child{border-bottom:0}")
+        ".gl{margin:30px 0 0;padding-top:14px;border-top:5px solid var(--ink)} .gl .bag-label{margin:0 0 4px} .in:last-child{border-bottom:0}")
 
     # 4. the replay, finished
     page.click("#end")
     page.wait_for_timeout(600)
     render(out, 4, "replay", "All twenty files, opened inside one sandbox", f"Recorded run {RUN}, results/run-{RUN}",
         img(page.locator(".cellview .tilebag").screenshot(), "max-width:100%;max-height:100%"),
-        f"The replay page at the end of run {RUN}: every file rendered or stripped inside the sandbox, the two with torn red strips refused when they reached out. "
+        f"The replay page at the end of run {RUN}: every file rendered or stripped inside the sandbox, the two marked in red blocked when they tried to call home. "
         f"Every state comes from the run's saved files.",
         ".stage{display:flex;justify-content:center;align-items:flex-start}")
 
@@ -290,12 +297,11 @@ with sync_playwright() as p:
     # 10. the 2017 page
     zoom = b.new_page(viewport={"width": 1400, "height": 520}, device_scale_factor=1)
     zoom.goto(PAGE + "img/")
-    zoom.set_content(f"""<base href="{PAGE}"><style>{FACE}body{{margin:0;background:none;display:inline-flex;gap:26px;padding:24px 4px 4px}}
-      figure{{margin:0;position:relative}} img{{width:430px;image-rendering:pixelated;display:block;box-shadow:0 0 0 1px var(--edge)}}
-      .bag{{padding:14px 14px 28px;margin-top:-14px}} .bag img{{width:402px}} .bag .bag-label{{font-size:16px;margin:0 0 10px}}
-      figcaption{{margin-top:14px;font-size:19px;line-height:1.35;color:var(--ink2)}} figcaption b{{color:var(--ink)}} .bag + figcaption b{{color:var(--blue)}}</style>
+    zoom.set_content(f"""<base href="{PAGE}"><style>{FACE}body{{margin:0;background:none;display:inline-grid;grid-template-columns:repeat(3,440px);padding:4px}}
+      figure{{margin:0}} img{{width:440px;image-rendering:pixelated;display:block}} .in img{{background:var(--paper)}}
+      figcaption{{margin-top:14px;padding:0 18px;font-size:19px;line-height:1.35;color:var(--ink2)}} figcaption b{{color:var(--ink)}} .in figcaption b{{color:var(--blue)}}</style>
       <figure><img src="img/dots-zoom-original.png"><figcaption><b>As published,</b> six times enlarged</figcaption></figure>
-      <figure><div class="bag"><span class="bag-label">File 11, inside the sandbox</span><img src="img/dots-zoom-yellow.png"></div><figcaption><b>Yellow toner only,</b> shown dark</figcaption></figure>
+      <figure class="in"><img src="img/dots-zoom-yellow.png"><figcaption><b>Inside the sandbox,</b> yellow toner only, shown dark</figcaption></figure>
       <figure><img src="img/dots-zoom-clean.png"><figcaption><b>The safe copy,</b> paper whitened</figcaption></figure>""")
     fonts(zoom)
     render(out, 10, "dots", "A 2017 scan that still names its printer", "The Intercept's 2017 scan (public), page 1",
@@ -337,11 +343,11 @@ with sync_playwright() as p:
     cov = b.new_page(viewport={"width": 1000, "height": 420}, device_scale_factor=2)
     cov.goto(PAGE + "img/")
     cov.set_content(f"""<!DOCTYPE html><html><head><base href="{PAGE}"><style>{FACE}
-      body{{width:1000px;height:420px;overflow:hidden;display:grid;grid-template-columns:450px 1fr;gap:26px;padding:0 0 0 44px}}
+      body{{width:1000px;height:420px;overflow:hidden;display:grid;grid-template-columns:480px 1fr;gap:22px;padding:0 0 0 44px}}
       .l{{padding-top:36px}} .l svg{{width:330px;height:auto;color:var(--ink)}} .l .tally{{margin-top:26px}}
       {TALLY_CSS}
       .r{{padding:26px 28px 0 0;overflow:hidden}} .r img{{width:100%;display:block}}</style></head><body>
-      <div class="l">{WORDMARK}{tally(1.12)}</div>
+      <div class="l">{WORDMARK}{tally(1.0, short=True)}</div>
       <div class="r">{img(cell)}</div></body></html>""")
     fonts(cov)
     cov.screenshot(path=str(OUT / "00-cover.png"))

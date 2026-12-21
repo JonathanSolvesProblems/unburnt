@@ -62,7 +62,9 @@ were refused and 0 of 10 fired; with the sandbox off its lookup got out and 3 of
 page plays back the chat thread, each file as it renders and OpenShell's refusals as they happen,
 shows every risk note and safe copy, and runs the desk's dot finder on a scan of your own without
 uploading it. It is built from this repository's results by `python site/build.py`
-([docs/](docs/)).
+([docs/](docs/)), which also reads the run's own safe copies from its working folder; that folder
+is not committed, so on a fresh clone build.py stops without writing and the committed `docs/` is
+the page.
 
 ## How to run it
 
@@ -80,6 +82,11 @@ mkdir -p data/public && curl -L -o data/public/intercept-2017-nsa-report.pdf \
   "https://web.archive.org/web/20201118053838id_/https://assets.documentcloud.org/documents/3766950/NSA-Report-on-Russia-Spearphishing.pdf"
 docker run --rm --network none -v "$PWD/data/public:/in:ro" --entrypoint unburnt unburnt-sandbox:dev \
   inspect /in/intercept-2017-nsa-report.pdf
+
+# 2b. Or the dots decode alone, without Docker, on any OS
+pip install pymupdf deda
+python sandbox/decode_scan.py data/public/intercept-2017-nsa-report.pdf
+# page 1: printer serial 29535218, printed 2017-05-09 06:20:00 (Xerox/Dell/Epson)
 ```
 
 ```bash
@@ -110,9 +117,10 @@ canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their hi
 `redteam/run.sh` and `redteam/grade.py` run the red team against two tokens of your own.
 
 The inspector's address defanging, the dots mask and the block log's coverage check have their
-own tests, built from the cases ten code reviews found: `python tests/test_defang.py` (needs
-idna), `python tests/test_dots.py` (needs numpy, opencv-python, pillow and pymupdf; it uses the 2017 scan
-if step 2 downloaded it) and, on Linux or WSL, `python3 tests/test_blocklog.py`.
+own tests, built from the cases ten code reviews found. Both of these need
+`pip install idna numpy opencv-python pillow pymupdf`: `python tests/test_defang.py` and
+`python tests/test_dots.py` (it uses the 2017 scan if step 2 downloaded it). On Linux or WSL,
+`python3 tests/test_blocklog.py`.
 
 ## How it works
 
