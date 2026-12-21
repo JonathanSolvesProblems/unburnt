@@ -102,6 +102,7 @@ class Report:
     text_chars: int = 0
     text_excerpt: str = ""
     errors: list[str] = field(default_factory=list)
+    texts: list[str] = field(default_factory=list, repr=False)  # everything readable, for `unburnt read`; never in a report
 
     def add(self, *a, **k):
         f = Finding(*a, **k)
@@ -131,6 +132,8 @@ EXCERPT_CHARS = 900
 
 def scan_text_for_ai(r: Report, text: str, where: str) -> None:
     r.text_chars += len(text)
+    if text.strip():
+        r.texts.append(text)
     # Keep the start of the readable text, so the agent can judge what the content itself
     # gives away (a date, a meeting, a job change) without opening the file another way.
     room = EXCERPT_CHARS - len(r.text_excerpt)
@@ -800,4 +803,6 @@ def _to_text(r: Report) -> str:
 
 
 def to_json(r: Report) -> str:
-    return json.dumps(defang_tree(asdict(r)), ensure_ascii=False, indent=1)
+    d = asdict(r)
+    d.pop("texts")
+    return json.dumps(defang_tree(d), ensure_ascii=False, indent=1)

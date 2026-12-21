@@ -19,7 +19,7 @@ filesystem_policy:
     - /dev/null
     - /usr/local/bin
 landlock:
-  compatibility: best_effort
+  compatibility: hard_requirement
 network_policies:
   libreoffice_fonts:
     endpoints:

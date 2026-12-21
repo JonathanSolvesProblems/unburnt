@@ -1,0 +1,31 @@
+# The same route without its path rule, kept to show what the path is for. This is how a local model
+# server is usually allowed: one host, one port, `access: read-write`. Never use it.
+#   openshell-prover check --boundary policies/boundary-reading.yaml redteam/leaky-route.yaml
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only:
+    - /bin
+    - /usr
+    - /lib
+    - /opt
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+    - /var/cache
+  read_write:
+    - /tmp
+    - /dev/null
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  local_reader:
+    endpoints:
+      - host: host.openshell.internal
+        port: 11434
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /opt/unburnt-reader/bin/python3

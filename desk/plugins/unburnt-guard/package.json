@@ -1,0 +1,11 @@
+{
+  "name": "unburnt-guard",
+  "version": "1.0.0",
+  "description": "Closes the ways out of a tip desk that do not go through its sandbox.",
+  "type": "module",
+  "license": "MIT",
+  "openclaw": {
+    "extensions": ["./index.js"],
+    "compat": { "pluginApi": ">=2026.12.14" }
+  }
+}

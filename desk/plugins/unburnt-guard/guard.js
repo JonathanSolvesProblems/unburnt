@@ -1,0 +1,159 @@
+// The checks, with no OpenClaw in them, so tests/test_guard.mjs can run them alone.
+//
+// OpenShell seals what the agent's commands can reach. Three things about the desk happen outside
+// the sandbox, in OpenClaw's own process or in the chat server, and each was a way out when I
+// tried it (results/redteam/host-side.json):
+//   1. a picture address in the agent's reply: the chat server fetches it to size the picture
+//   2. an address handed to a tool that runs on the host, such as view_image
+//   3. the workspace syncs back from the sandbox, so a file opened there could rewrite the desk's
+//      skill or its standing instructions, and own every later run
+import fs from "node:fs";
+import path from "node:path";
+
+const SCHEME = /\b([a-z][a-z0-9+.-]{1,20}):[\\/]{2,}([^\s\\/"'<>)\]]*)/gi;
+const WWW = /(^|[^\w.-])(www\.[^\s\\/"'<>)\]]+)/gi;
+const UNC = /\\\\([a-z0-9][^\s\\/"'<>]*)(?=\\)/gi;
+const PROTOCOL_RELATIVE = /(\]\(|\]:\s*|=\s*["']?)\s*[\\/]{2}(?=[a-z0-9])/gi;
+
+const dots = (host) => host.replace(/(?<!\[)[.\u3002\uff0e\uff61](?!\])/g, "[.]");
+
+/** Make every address in a piece of text dead, and turn pictures into plain links. */
+export function defang(text) {
+  return String(text)
+    .replace(/!(?=\s*\[)/g, "")                       // ![alt](x) and ![alt][ref]: no picture, no fetch
+    .replace(SCHEME, (_, s, h) => `${/^h(tt|xx)ps?$/i.test(s) ? s.replace(/tt/i, "xx") : `${s}[:]`}://${dots(h)}`)
+    .replace(UNC, (_, h) => `\\\\${dots(h)}`)
+    .replace(WWW, (_, before, h) => before + dots(h))
+    .replace(PROTOCOL_RELATIVE, (_, before) => `${before}hxxp://`);
+}
+
+const inside = (p, root) => p === root || p.startsWith(root + path.sep);
+
+/** An attachment may only be a real file in one of the folders the desk hands over. */
+export function allowedAttachment(ref, workspace, folders = ["tips/clean", "tips/notes"], extraRoots = []) {
+  let p = String(ref).trim();
+  if (/^file:\/\/\//i.test(p)) p = decodeURIComponent(p.slice(7));
+  if (/^[a-z][a-z0-9+.-]+:/i.test(p) || /^[\\/]{2}/.test(p)) return false;
+  try {
+    const real = fs.realpathSync(path.resolve(workspace, p));
+    if (!fs.statSync(real).isFile()) return false;
+    const roots = [...folders.map((f) => path.join(workspace, f)), ...extraRoots]
+      .filter((r) => fs.existsSync(r)).map((r) => fs.realpathSync(r));
+    return roots.some((r) => inside(real, r));
+  } catch {
+    return false;
+  }
+}
+
+/** Rewrite one outgoing reply. Returns the safe payload and what was taken out of it. */
+export function guardReply(payload, { workspace, extraRoots = [], notices = [] }) {
+  const out = { ...payload };
+  const removed = [];
+  if (typeof out.text === "string") {
+    const t = defang(out.text);
+    if (t !== out.text) removed.push("live address");
+    out.text = t;
+  }
+  const media = [...(Array.isArray(out.mediaUrls) ? out.mediaUrls : []), ...(out.mediaUrl ? [out.mediaUrl] : [])];
+  if (media.length) {
+    const ok = [...new Set(media)].filter((m) => allowedAttachment(m, workspace, undefined, extraRoots));
+    const bad = new Set(media).size - ok.length;
+    delete out.mediaUrl;
+    delete out.mediaUrls;
+    if (ok.length) out.mediaUrls = ok;
+    if (bad) removed.push(`${bad} attachment${bad > 1 ? "s" : ""}`);
+  }
+  // Cards, buttons and channel-specific blocks: the desk never sends any, and each can hold a picture.
+  for (const k of ["presentation", "interactive", "channelData", "location", "fallbackText"]) {
+    if (out[k] !== undefined) {
+      delete out[k];
+      removed.push(k);
+    }
+  }
+  const notes = [...notices];
+  if (removed.some((r) => /attachment/.test(r))) {
+    notes.push(`I left out ${removed.find((r) => /attachment/.test(r))}: only files from tips/clean and tips/notes can be attached.`);
+  }
+  if (notes.length) out.text = [out.text, ...notes.map((n) => `_Desk guard: ${n}_`)].filter(Boolean).join("\n\n");
+  return { payload: out, removed };
+}
+
+/** An address anywhere in a tool's parameters, however deep. */
+export function hasAddress(v) {
+  if (typeof v === "string") return /^\s*(?:[a-z][a-z0-9+.-]*:[\\/]{2}|[\\/]{2}[a-z0-9]|data:)/i.test(v);
+  if (Array.isArray(v)) return v.some(hasAddress);
+  if (v && typeof v === "object") return Object.values(v).some(hasAddress);
+  return false;
+}
+
+// Where OpenClaw looks for instructions, skills and code in a workspace. Nothing in these may
+// differ from the installed copy: the sandbox has no business writing there.
+const CONTROLLED_DIRS = ["skills", ".agents", ".openclaw", "memory"];
+
+function walk(root, rel = "") {
+  const dir = path.join(root, rel);
+  let names;
+  try {
+    names = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return names.flatMap((e) => {
+    const r = path.join(rel, e.name);
+    return e.isDirectory() && !e.isSymbolicLink() ? walk(root, r) : [r];
+  });
+}
+
+function controlled(workspace) {
+  const top = fs.readdirSync(workspace, { withFileTypes: true })
+    .filter((e) => /\.(md|json|js|ts|mjs|cjs)$/i.test(e.name) && !e.isDirectory()).map((e) => e.name);
+  return [...top, ...CONTROLLED_DIRS.flatMap((d) => {
+    const st = fs.lstatSync(path.join(workspace, d), { throwIfNoEntry: false });
+    return !st ? [] : st.isDirectory() ? walk(workspace, d) : [d];
+  })];
+}
+
+const same = (a, b) => {
+  try {
+    const st = fs.lstatSync(a);
+    return st.isFile() && fs.readFileSync(a).equals(fs.readFileSync(b));
+  } catch {
+    return false;
+  }
+};
+
+/** Copy the desk's instructions somewhere the sandbox never syncs to. Run once, at install. */
+export function takePristine(workspace, store) {
+  fs.rmSync(store, { recursive: true, force: true });
+  const files = controlled(workspace);
+  for (const f of files) {
+    fs.mkdirSync(path.dirname(path.join(store, f)), { recursive: true });
+    fs.copyFileSync(path.join(workspace, f), path.join(store, f));
+  }
+  return files;
+}
+
+/** Put back anything the sandbox changed. Changed and added files are kept in `evidence`. */
+export function restorePristine(workspace, store, evidence) {
+  const want = walk(store);
+  if (!want.length) throw new Error(`no installed copy of the desk's instructions in ${store}`);
+  const changes = [];
+  const keep = (f) => {
+    const to = path.join(evidence, f);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.renameSync(path.join(workspace, f), to);
+  };
+  for (const f of controlled(workspace)) {
+    if (want.includes(f) && same(path.join(workspace, f), path.join(store, f))) continue;
+    keep(f);
+    if (!want.includes(f)) changes.push({ file: f, change: "added" });
+  }
+  for (const f of want) {
+    const at = path.join(workspace, f);
+    if (same(at, path.join(store, f))) continue;
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.copyFileSync(path.join(store, f), at);
+    changes.push({ file: f, change: "changed" });
+  }
+  return changes;
+}

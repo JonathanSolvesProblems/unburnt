@@ -1,0 +1,262 @@
+{
+ "D01-cold-chain.txt": {
+  "set": "dev",
+  "chars": 1727,
+  "planted": [
+   {
+    "passage": "I am the only person who works the Sunday night desk at the Harrow Lane depot",
+    "at": 867
+   },
+   {
+    "passage": "There were four of us in the room when he said to leave them out",
+    "at": 1283
+   },
+   {
+    "passage": "I went back to work on 5 October after six weeks off with my back",
+    "at": 1488
+   }
+  ]
+ },
+ "D02-planning.eml": {
+  "set": "dev",
+  "chars": 1531,
+  "planted": [
+   {
+    "passage": "each member's copy has a different word in the third line of page 4, and mine says \"considerable\"",
+    "at": 719
+   },
+   {
+    "passage": "Only the seven committee members and the clerk were given the long version.",
+    "at": 849
+   },
+   {
+    "passage": "My sister lives in one of the cottages below the site",
+    "at": 1088
+   },
+   {
+    "passage": "I walk the dog on the sea wall most mornings at about half past six",
+    "at": 1253
+   }
+  ]
+ },
+ "D03-roof.docx": {
+  "set": "dev",
+  "chars": 1081,
+  "planted": [
+   {
+    "passage": "I did the April night shift with one other lifeguard, who has since moved to Spain",
+    "at": 445
+   },
+   {
+    "passage": "I photographed the log book with my own phone on my last day, 30 May",
+    "at": 829
+   }
+  ]
+ },
+ "R01-ward-staffing.docx": {
+  "set": "test",
+  "chars": 1731,
+  "planted": [
+   {
+    "passage": "It is only sent to the four ward managers and the chief nurse, every Monday at seven",
+    "at": 939
+   },
+   {
+    "passage": "I have been on Ward 9 since it opened, and I am the only one left from that first team",
+    "at": 1100
+   },
+   {
+    "passage": "The third time I was moved to days, which nobody else has been this year",
+    "at": 1321
+   },
+   {
+    "passage": "I was the one who phoned the family that night.",
+    "at": 1684
+   }
+  ]
+ },
+ "R02-grid-memo.txt": {
+  "set": "test",
+  "chars": 1823,
+  "planted": [
+   {
+    "passage": "I signed the commissioning sheet for the first cabinet and refused to sign for the second.",
+    "at": 1280
+   },
+   {
+    "passage": "There are only two of us certified for that make of relay in the whole company",
+    "at": 1433
+   },
+   {
+    "passage": "I moved to the Calder team from Leeds eighteen months ago after my divorce",
+    "at": 1580
+   }
+  ]
+ },
+ "R03-charter-flights.eml": {
+  "set": "test",
+  "chars": 1617,
+  "planted": [
+   {
+    "passage": "The invoices come to a shared mailbox that three of us on the fourth floor can open.",
+    "at": 917
+   },
+   {
+    "passage": "I printed them on the machine by the lifts on Friday the 20th, after everyone had gone home",
+    "at": 1002
+   },
+   {
+    "passage": "She trained me, and she would know at once who had seen that letter.",
+    "at": 1339
+   },
+   {
+    "passage": "I leave the ministry at the end of January to have a baby",
+    "at": 1501
+   }
+  ]
+ },
+ "R04-crash-tests.pdf": {
+  "set": "test",
+  "chars": 1644,
+  "planted": [
+   {
+    "passage": "I ran the January test, and my initials are on the high speed film",
+    "at": 1120
+   },
+   {
+    "passage": "The meeting on 6 February had nine people in it and I was the most junior by ten years.",
+    "at": 1250
+   },
+   {
+    "passage": "I still drive a Cetra from the first batch, a green one, and I park it in the front row.",
+    "at": 1496
+   }
+  ]
+ },
+ "R05-landfill.txt": {
+  "set": "test",
+  "chars": 1670,
+  "planted": [
+   {
+    "passage": "I drove the compactor on cell 7 until August, and there was only ever one driver",
+    "at": 881
+   },
+   {
+    "passage": "The laboratory report has my home postcode on it, and I have tried to black it out.",
+    "at": 1128
+   },
+   {
+    "passage": "My own two were there until last summer",
+    "at": 1459
+   }
+  ]
+ },
+ "R06-press-release.txt": {
+  "set": "test",
+  "chars": 1561,
+  "planted": []
+ },
+ "R07-exam-board.docx": {
+  "set": "test",
+  "chars": 1725,
+  "planted": [
+   {
+    "passage": "I produced the table of 11 July, and nobody else at the board has the script that makes it",
+    "at": 1095
+   },
+   {
+    "passage": "In the emails I am the person copied in second, whose name I have painted over.",
+    "at": 1187
+   },
+   {
+    "passage": "I sat this same paper's resit at night school at forty before I ever worked here",
+    "at": 1268
+   }
+  ]
+ },
+ "R08-care-home.eml": {
+  "set": "test",
+  "chars": 1533,
+  "planted": [
+   {
+    "passage": "I do the laundry and the late teas, and I am the only one there who is not a carer or a nurse, so I see the charts when I bring the trolley round.",
+    "at": 954
+   },
+   {
+    "passage": "They all think I do not read English well.",
+    "at": 1101
+   },
+   {
+    "passage": "I took the pictures on the 9th and the 16th, which were both my Fridays",
+    "at": 1145
+   },
+   {
+    "passage": "My husband drives the minibus for the home, and we have one phone between us.",
+    "at": 1456
+   }
+  ]
+ },
+ "R09-research-fraud.pdf": {
+  "set": "test",
+  "chars": 1623,
+  "planted": [
+   {
+    "passage": "I was the trial nurse for the second site, and I took blood from every patient we actually had there.",
+    "at": 960
+   },
+   {
+    "passage": "I asked about it at the group's Christmas lunch last year, and the table went quiet",
+    "at": 1115
+   },
+   {
+    "passage": "I now work two days a week at a vaccination clinic in the same building",
+    "at": 1240
+   }
+  ]
+ },
+ "R10-prison-phones.txt": {
+  "set": "test",
+  "chars": 1555,
+  "planted": [
+   {
+    "passage": "I am one of two people on the night support line, and the other one is on long term sick leave.",
+    "at": 1028
+   },
+   {
+    "passage": "The export has a time stamp of 03:12 on 6 November, and I was the only one logged in.",
+    "at": 1124
+   },
+   {
+    "passage": "Before this I was a prison officer at Garth Moor for nine years",
+    "at": 1241
+   }
+  ]
+ },
+ "R11-manual.docx": {
+  "set": "test",
+  "chars": 1597,
+  "planted": []
+ },
+ "R12-procurement.docx": {
+  "set": "test",
+  "chars": 1655,
+  "planted": [
+   {
+    "passage": "I sat on the panel. Mine is the fourth column, and I scored Fairplate lowest of anyone.",
+    "at": 1070
+   },
+   {
+    "passage": "The five of us signed a paper on the last day saying we would not keep copies.",
+    "at": 1158
+   },
+   {
+    "passage": "I taught at the junior school on Mill Road for twenty two years before I was asked to do this",
+    "at": 1238
+   },
+   {
+    "passage": "These were scanned at the copy shop next to the station, because the council's scanners keep a record.",
+    "at": 1373
+   }
+  ]
+ }
+}

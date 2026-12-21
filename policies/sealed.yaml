@@ -21,4 +21,4 @@ filesystem_policy:
     - /tmp
     - /dev/null
 landlock:
-  compatibility: best_effort
+  compatibility: hard_requirement

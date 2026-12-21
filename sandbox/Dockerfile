@@ -26,6 +26,12 @@ ENV PATH="/opt/unburnt/bin:${PATH}"
 RUN echo /usr/lib/python3/dist-packages > "$(/opt/unburnt/bin/python3 -c 'import site; print(site.getsitepackages()[0])')/system-dist.pth" \
     && /opt/unburnt/bin/python3 -c "from libmat2 import parser_factory; import pymupdf, cv2, PIL"
 
+# The reader's own interpreter: a real copy, so OpenShell can tell it from every other Python in the
+# box and give the one route in policies/reading.yaml to it alone. No packages: it needs none.
+RUN /usr/bin/python3 -m venv --copies --without-pip /opt/unburnt-reader \
+    && test "$(readlink -f /opt/unburnt-reader/bin/python3)" = /opt/unburnt-reader/bin/python3 \
+    && /opt/unburnt-reader/bin/python3 -I -c "import json, urllib.request, zlib"
+
 # The inspector and cleaner the agent runs. A rootfs export drops ENV, so the command is a
 # script on the default PATH that names the venv's interpreter itself.
 COPY unburnt /opt/unburnt/src/unburnt

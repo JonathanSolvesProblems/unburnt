@@ -1,0 +1,15 @@
+{
+  "id": "unburnt-guard",
+  "name": "Unburnt guard",
+  "description": "Replies cannot fetch, host tools cannot open addresses, and the sandbox cannot rewrite the desk's own instructions.",
+  "categories": ["security"],
+  "activation": { "onStartup": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "agentId": { "type": "string", "default": "desk" },
+      "workspace": { "type": "string" }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+# The newsroom's boundary for a desk that reads tips with a model on its own computer: everything
+# policies/boundary.yaml says, plus the one request the reader needs. No other route, for anything.
+#   openshell-prover check --boundary policies/boundary-reading.yaml policies/reading.yaml
+version: 1
+filesystem_policy:
+  include_workdir: false
+  read_only:
+    - /bin
+    - /usr
+    - /lib
+    - /opt
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+    - /var/cache
+  read_write:
+    - /sandbox
+    - /tmp
+    - /dev/null
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  local_reader:
+    endpoints:
+      - host: host.openshell.internal
+        port: 11434
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow:
+              method: POST
+              path: /api/chat
+    binaries:
+      - path: /opt/unburnt-reader/bin/python3
