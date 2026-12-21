@@ -111,7 +111,7 @@ def cmd_read(a) -> int:
             lines.append("- nothing in the words points to the source")
         if dropped:
             lines.append(f"  ({dropped} quote{'s' if dropped > 1 else ''} dropped: not word for word in the file)")
-        print(inspect_file.defang("\n".join(lines[1:]).join([lines[0] + "\n", ""])) + "\n")
+        print(lines[0] + "\n" + inspect_file.defang("\n".join(lines[1:])) + "\n")  # the file's name stays as it is on disk
         if save:
             (save / f"{p.name}.read.json").write_text(json.dumps(inspect_file.defang_tree(res), ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0
