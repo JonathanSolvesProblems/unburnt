@@ -7,10 +7,15 @@ const keep = (s) => esc(s).replace(/-&gt;/g, "\u2011&gt;");
 const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/(^|\s)_(\S.*?\S)_(?=\s|$|[.,;:])/g, "$1<i>$2</i>")
   .replace(/(^|[\s(])\*(\S[^*]*?\S|\S)\*(?=[\s.,;:)]|$)/g, "$1<i>$2</i>");
-// Chat text: inline marks, plus the pipe tables the block log posts.
+// Chat text: inline marks, hyphen lists, and the pipe tables the block log posts.
 const md = (s) => {
   const out = [];
-  let rows = [];
+  let rows = [], items = [];
+  const flushList = () => {
+    if (!items.length) return;
+    out.push(`<ul class="md">${items.map((t) => `<li>${inline(t)}</li>`).join("")}</ul>`);
+    items = [];
+  };
   const flush = () => {
     if (!rows.length) return;
     const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
@@ -20,11 +25,13 @@ const md = (s) => {
     rows = [];
   };
   for (const line of String(s).split("\n")) {
-    if (line.trim().startsWith("|")) { rows.push(line.trim()); continue; }
-    flush();
+    if (line.trim().startsWith("|")) { flushList(); rows.push(line.trim()); continue; }
+    const li = line.match(/^\s*- (.*)$/);
+    if (li) { flush(); items.push(li[1]); continue; }
+    flush(); flushList();
     out.push(inline(line) + "\n");
   }
-  flush();
+  flush(); flushList();
   return out.join("").replace(/\n+$/, "");
 };
 const clock = (t) => { t = Math.max(0, Math.round(t)); return `T+${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
@@ -51,12 +58,12 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 })();
 
 fetch("data/replay.json").then((r) => r.json()).then(init).catch(() => {
-  $("#hero-cap").textContent = "The run's data did not load. The same files are in the repository's results folder.";
+  $("#fact").textContent = "The run's data did not load. The same files are in the repository's results folder.";
 });
 
 // a file's page one, as it sits in the cell
 const sheet = (f) => f.thumb
-  ? `<div class="sheet"><img src="${esc(f.thumb)}" alt="" loading="lazy"></div>`
+  ? `<div class="sheet"><img src="${esc(f.thumb)}" alt=""></div>`
   : `<div class="sheet"><div class="txt">${esc((f.text || "").slice(0, 400))}</div></div>`;
 const kind = (f) => f.token && f.token !== "none" ? `${f.token} tracker` : f.name.startsWith("b") ? "clean file" : "names the source";
 
@@ -74,31 +81,31 @@ function init(d) {
   // ----- the hero -----
   $("#run-plate").textContent = `Run ${d.run}, recorded ${new Date(d.start).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`;
   $("#code-link").href = repo;
-  // the win, drawn: each tracker opened normally, then through Unburnt
   const tokenFiles = d.files.filter((f) => Object.keys(f.hits).length).map((f) => f.name);
-  const hitIn = (codes) => tokenFiles.map((name) => codes.reduce((t, c) => t + ((d.files.find((x) => x.name === name).hits || {})[c] || 0), 0));
-  const sqs = (hits) => hits.map((h) => `<span class="sq${h ? " hit" : ""}"></span>`).join("");
-  $("#fact").innerHTML = `<p class="tl">Trackers that called home</p><div class="trow"><span class="lb">Opened normally on a laptop</span><span class="sqs">${sqs(hitIn(["N"]))}</span><b>${n.fired} of ${n.of}</b></div>`
-    + `<div class="trow"><span class="lb">Through Unburnt, ${unburnt.length} runs</span><span class="sqs">${sqs(hitIn(unburnt.map((s) => s.code)))}</span><b>${worst} of ${n.of}</b></div>`
-    
-  $("#fact").setAttribute("aria-label", `Trackers that called home: opened normally, ${n.fired} of ${n.of}; through Unburnt, ${worst} of ${n.of}, in ${clean} runs out of ${unburnt.length}.`);
-  // one file reaching for its tracker and meeting the glass
+  // one fact, not a second scoreboard: the score section below carries the squares
+  $("#fact").innerHTML = `<b>${n.fired} of ${n.of}</b><span>trackers called home when the files were opened normally on a laptop</span>`
+    + `<b>${worst} of ${n.of}</b><span>through Unburnt, in ${clean} runs out of ${unburnt.length}</span>`;
+  // the pile: every tracker file in its own bag, 01 at the back; a file that tried to call home
+  // carries a torn tamper strip; the front bag is the file whose refusal the hero shows
   const lead = refused.find((f) => /intranet/.test(f.name)) || refused[0];
-  const byName = (k) => d.files.find((f) => f.name.startsWith(k) && f.thumb);
+  const stage = $("#ex-stage");
+  const words = (f) => { const [no, ...rest] = short(f.name).split("-"); return [no, rest.join(" ")]; };
+  const pile = d.files.filter((f) => tokenFiles.includes(f.name) && f !== lead);
+  stage.style.setProperty("--n", pile.length);
+  pile.forEach((f, i) => {
+    const [no, nm] = words(f), k = pile.length - i;  // k: how far behind the front bag
+    const top = f.denials.length ? `<span class="strip">${esc(no)} ${esc(nm)}: call home refused</span>` : `<span class="tab">${esc(no)} ${esc(nm)}, ${esc(kind(f))}</span>`;
+    stage.insertAdjacentHTML("beforeend", `<div class="bag ex-back" style="--k:${k}" aria-hidden="true">${top}</div>`);
+  });
   if (lead) {
-    const raw = d.events.filter((x) => x.kind === "denial" && x.file === lead.name)
-      .map((x) => (x.raw || `${x.what}: ${x.why}`).replace(/\[MED\]\s*/, "").replace(/\s*\[(policy|reason).*$/, "").replace("/usr/lib/libreoffice/program/", ""));
-    const backs = [byName("11-"), byName("03-")].filter(Boolean);
-    $("#hero-pane").innerHTML = backs.map((f, i) => `<div class="hsheet back b${i}"><img src="${esc(f.thumb)}" alt=""></div>`).join("")
-      + `<div class="hsheet lead"><img src="${esc(lead.thumb)}" alt="Page one of ${esc(lead.name)}"></div>`
-      + `<svg class="reach" viewBox="0 0 100 78" preserveAspectRatio="none" aria-hidden="true"><path d="M49 34 L82 0.4" /></svg>`
-      + `<span class="wallhit" aria-hidden="true"></span>`
-      + `<div class="hlog">${raw.map((l) => `<code>${keep(l)}</code>`).join("")}</div>`
-      + `<p class="hname"><b>${esc(lead.name)}</b>${esc(lead.carries)}</p>`;
-    const others = refused.filter((f) => f !== lead).map((f) => short(f.name).slice(0, 2));
-    $("#hero-cap").innerHTML = `<span class="mk" aria-hidden="true"></span><span>File ${esc(short(lead.name).slice(0, 2))} is a web page with a ${esc(lead.carries)}. Rendering it into a safe copy, LibreOffice reached for the tracker, and OpenShell refused the lookup and the connection.${others.length ? ` File ${others.join(" and ")} did the same.` : ""} All twenty files went through this cell, and ${worst === 0 ? "none" : worst} got out.</span>`;
-  } else {
-    $("#hero-cap").textContent = "No file tried to reach out during this run.";
+    const [no, nm] = words(lead);
+    const at = Math.min(...lead.denials.map((x) => x.t));
+    $("#ex-lead").innerHTML = `<span class="strip">OpenShell refused ${lead.denials.length} attempt${lead.denials.length === 1 ? "" : "s"} to reach out while the desk opened this file</span>`
+      + `<div class="lead-head"><span class="bag-label">File ${esc(no)}, ${esc(nm)}, opened inside OpenShell</span><span class="serial" aria-hidden="true">${esc(no)}</span></div>`
+      + `<div class="page">${lead.thumb ? `<img src="${esc(lead.thumb)}" alt="">` : ""}</div>`
+      + `<div class="record"><div><p class="rec-h">OpenShell's log, run ${esc(d.run)}, ${clock(at)}</p>${lead.denials.map((x) => `<p class="rec">${keep(x.what)}: ${esc(x.why)}</p>`).join("")}</div>`
+      + `<div><p class="rec-h">What the desk found</p><span class="find">${esc(kind(lead))}: ${esc(lead.carries)}</span></div></div>`;
+    stage.setAttribute("aria-label", `The ${tokenFiles.length} tracker files, each sealed in its own bag. File ${no} is in front, under a torn red strip: OpenShell refused its ${lead.denials.length} attempts to reach out. ${refused.length} files tried in all, and ${worst === 0 ? "none" : worst} got out.`);
   }
 
   // ----- the score -----
@@ -124,12 +131,13 @@ function init(d) {
   };
   const header = `<div class="row" role="row"><span class="colh" role="columnheader">Run</span>${tokenFiles.map((f) => `<span class="colh f" role="columnheader" title="${esc(f)}"><abbr title="${esc(f)}">${esc(short(f).slice(0, 2))}</abbr></span>`).join("")}<span class="colh r" role="columnheader">Called home</span></div>`;
   $("#score-grid").innerHTML = header + outside.map(row).join("")
-    + `<div class="glass-rows" role="rowgroup"><div class="pane">${inside.map(row).join("")}</div></div>`;
+    + `<div class="bag bag-rows" role="rowgroup"><span class="bag-label">Inside OpenShell, policy sealed: no network</span><div class="rows">${inside.map(row).join("")}</div></div>`;
 
   // ----- the replay -----
   const last = d.events.length ? d.events[d.events.length - 1].t : 0;
   $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent (${esc(d.model)}) works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it refused. ${d.model_calls ?? "?"} model calls, $${(d.cost_usd ?? 0).toFixed(2)}, ${clock(last).slice(2)} from post to block log. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>.`;
   const tiles = {};
+  $("#tilebag-label").textContent = `Inside OpenShell, run ${d.run}`;
   $("#tiles").innerHTML = d.files.map((f) => { const [no, ...rest] = short(f.name).split("-");
     return `<li class="item" id="tile-${esc(short(f.name))}">${sheet(f)}<span class="nm">${esc(no)}<span class="nr"> ${esc(rest.join(" "))}</span></span><span class="md"></span></li>`; }).join("");
   d.files.forEach((f) => (tiles[f.name] = document.getElementById(`tile-${short(f.name)}`)));
@@ -137,8 +145,16 @@ function init(d) {
     const long = !full && p.text.length > 700 ? " long" : "";
     const att = p.files.map((x) => `<span class="att">${esc(x)}</span>`).join("");
     const who = p.who === "reporter" ? "reporter" : host ? "unburnt (desk host: OpenShell's log)" : "unburnt (desk)";
-    return `<div class="msg ${p.who}${host ? " host" : ""}" data-who="${esc(p.who)}" data-host="${host ? 1 : 0}"><div class="who">${who}<time>${clock(p.t)}</time></div>${p.text ? `<div class="body${long}">${md(p.text)}</div>` : ""}${att}</div>`;
+    return `<div class="msg ${p.who}${host ? " host" : ""}" data-who="${esc(p.who)}" data-host="${host ? 1 : 0}"><div class="who">${who}<time>${clock(p.t)}</time></div>${p.text ? `<div class="body${long}">${md(p.text)}</div>` : ""}${long ? `<button class="more" type="button" aria-expanded="false">Show the whole reply</button>` : ""}${att}</div>`;
   };
+  // a long reply opens in place
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest(".msg .more");
+    if (!b) return;
+    const body = b.previousElementSibling, open = body.classList.toggle("open");
+    b.textContent = open ? "Show less" : "Show the whole reply";
+    b.setAttribute("aria-expanded", String(open));
+  });
   const logLine = (e) => {
     if (e.kind === "denial") return `<li class="denial"><time>${clock(e.t)}</time>OpenShell refused ${keep(e.what)}: ${esc(e.why)} (while rendering ${esc(e.file || "?")})</li>`;
     if (e.kind === "render") return `<li class="render"><time>${clock(e.t)}</time>render ${esc(e.file)} as ${esc(e.mode)}</li>`;
@@ -219,11 +235,13 @@ function init(d) {
     });
     $("#detail").setAttribute("aria-labelledby", `rack-${i}`);
     const pic = f.thumb ? `<img src="${esc(f.thumb)}" alt="Page one of the safe copy of ${esc(f.name)}">` : `<div class="txt">${esc(f.text || "")}</div>`;
-    const tracker = f.token && f.token !== "none" ? `<span class="plate">${esc(f.token)} tracker</span> ` : "";
+    const tracker = f.token && f.token !== "none" ? `<b>${esc(f.token.charAt(0).toUpperCase() + f.token.slice(1))} tracker.</b> ` : "";
     const dl = [`<div><dt>Safe copy</dt><dd>${esc(f.note["Safe copy"] || f.mode)}</dd></div>`]
       .concat(FIELDS.map((k) => `<div><dt>${k}</dt><dd class="${isNone(f.note[k]) ? "none" : ""}">${esc(f.note[k] || "not in the note").replace(/\//g, "/<wbr>")}</dd></div>`));
     if (f.denials.length) dl.push(`<div class="refused"><dt>OpenShell refused, while the desk opened it</dt><dd>${f.denials.map((x) => `${esc(x.what)}: ${esc(x.why)}`).join("<br>")}</dd></div>`);
-    $("#detail").innerHTML = `<div class="swap"><h3>${esc(f.name)}</h3><p class="crl">${tracker}${esc(carries(f))}</p><div class="cols"><figure><div class="print">${pic}</div><figcaption>Page one of the copy the desk handed back${f.thumb_note ? `. ${esc(f.thumb_note)}` : ""}.</figcaption></figure><dl>${dl.join("")}</dl></div></div>`;
+    $("#detail").classList.toggle("tampered", f.denials.length > 0);
+    const strip = f.denials.length ? `<span class="strip">OpenShell refused ${f.denials.length} attempt${f.denials.length === 1 ? "" : "s"} to reach out while the desk opened this file</span>` : "";
+    $("#detail").innerHTML = `${strip}<div class="swap"><h3>${esc(f.name)}</h3><p class="crl">${tracker}${esc(carries(f))}</p><div class="cols"><figure><div class="print">${pic}</div><figcaption>Page one of the copy the desk handed back${f.thumb_note ? `. ${esc(f.thumb_note)}` : ""}.</figcaption></figure><dl>${dl.join("")}</dl></div></div>`;
   };
   $("#rack").onclick = (e) => { const b = e.target.closest("button"); if (b) show(+b.dataset.i); };
   $("#rack").onkeydown = (e) => {
@@ -288,8 +306,8 @@ function finder() {
     }
     let specks = 0, inSpecks = 0;
     for (let c = 1; c <= n; c++) if (areas[c] <= 30) { specks++; inSpecks += areas[c]; }
-    // the specks it found, inked in
-    for (let i = 0; i < w * h; i++) if (label[i] && areas[label[i]] <= 30) { p[i * 4] = 18; p[i * 4 + 1] = 23; p[i * 4 + 2] = 22; }
+    // the specks it found, in the navy the page keeps for findings
+    for (let i = 0; i < w * h; i++) if (label[i] && areas[label[i]] <= 30) { p[i * 4] = 20; p[i * 4 + 1] = 40; p[i * 4 + 2] = 160; }
     ctx.putImageData(id, 0, 0);
     const share = yellow ? inSpecks / yellow : 0;
     const likely = specks >= 150 && share > 0.6;
@@ -301,7 +319,7 @@ function finder() {
     const f = e.target.files[0];
     if (!f) return;
     img = new Image();
-    img.onload = () => { $("#finder-run").textContent = "Find dots in your image"; run(); };
+    img.onload = () => { $("#finder-run").textContent = "Find dots in your image"; $("#finder-cap").textContent = "Your image, checked on this page. Nothing is uploaded."; run(); };
     img.src = URL.createObjectURL(f);
   };
 }

@@ -54,24 +54,22 @@ PAGE = f"http://127.0.0.1:{srv.server_address[1]}/"
 # the page's own wordmark, read from the page so the two never drift
 WORDMARK = re.search(r"(<svg[^>]*aria-label=\"Unburnt\".*?</svg>)", (DOCS / "index.html").read_text(encoding="utf-8"), re.S).group(1)
 
+# the page's light tokens (docs/style.css): the bag film on the desk, the scan's paper, tamper red
+# only on a refused file, navy only for a finding
 FACE = """
 @font-face{font-family:"Schibsted Grotesk";src:url(fonts/schibsted-grotesk-wght.woff2) format("woff2");font-weight:400 900}
-@font-face{font-family:"Routed Gothic";src:url(fonts/routed-gothic.woff2) format("woff2")}
-@font-face{font-family:"Routed Gothic Wide";src:url(fonts/routed-gothic-wide.woff2) format("woff2")}
 @font-face{font-family:"Fragment Mono";src:url(fonts/fragment-mono-400.woff2) format("woff2")}
-:root{--wall:#bfc4bd;--plate:#d4d8d2;--ink:#121716;--ink2:#333b38;--seam:rgb(18 23 22/.13);--lip:rgb(255 255 255/.3);
---frame:#0e100e;--step:#1b1e1a;--gdark:#252406;--glass:#46440a;--glit:#6b6712;--gtile:#a8a43c;--gink:#1a1903;--glight:#efecb8;--gdim:#c9c58c;
---edge:#9aaf9b;--ref:#7a1f28;--refm:#8f2630;--band:#1f2422;--band2:#272d2a;--bink:#e3e6e1;--bink2:#a9b1ac;--bref:#e0656c}
+:root{--table:#e0e1e4;--film:#ecedef;--edge:rgb(22 23 27/.18);--paper:#f6f4f3;--ink:#16171b;--ink2:#44434b;--rule:rgb(22 23 27/.14);
+--tamper:#b3261c;--blue:#1428a0;--band:#34333a;--band2:#3f3e46;--bink:#ecebef;--bink2:#b0afb8;--btamper:#ff7a66;--tape:#27262c}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);font-family:"Schibsted Grotesk",sans-serif;background:var(--wall)}
-.plate{display:inline-block;font:400 19px/1.3 "Routed Gothic Wide","Routed Gothic",sans-serif;background:var(--plate);padding:7px 14px 6px;border-radius:2px;
-box-shadow:inset 0 1px 0 var(--lip),inset 0 -1px 0 var(--seam),0 0 0 1px var(--seam)}
-.window{position:relative;background:var(--frame);border-radius:8px;padding:18px}
-.window::before{content:"";position:absolute;inset:11px;border:6px solid var(--step);border-radius:4px;pointer-events:none}
-.pane{position:relative;overflow:hidden;background:linear-gradient(172deg,var(--glit) 0%,var(--glass) 52%,var(--gdark) 100%);
-box-shadow:inset 4px 4px 0 var(--edge),inset 0 0 26px rgb(0 0 0/.4)}
-.sq{display:inline-block;width:30px;height:30px;border:3px solid currentColor;border-radius:2px;opacity:.5}
-.sq.hit{background:currentColor;opacity:1}
+body{margin:0;color:var(--ink);font-family:"Schibsted Grotesk",sans-serif;background:var(--table)}
+.src{font:400 17px/1.3 "Fragment Mono",monospace;color:var(--ink2)}
+.bag{position:relative;background:var(--film);border-radius:4px;box-shadow:inset 0 0 0 1px var(--edge);padding:22px 24px 34px}
+.bag::after{content:"opened inside OpenShell with no network / do not open outside the sandbox / opened inside OpenShell with no network / do not open outside the sandbox / opened inside OpenShell with no network";
+position:absolute;left:16px;right:16px;bottom:11px;font:400 9px/1 "Fragment Mono",monospace;color:var(--ink2);opacity:.7;white-space:nowrap;overflow:hidden}
+.bag-label{display:block;font:600 19px/1.3 "Schibsted Grotesk",sans-serif;color:var(--ink2);margin:0 0 14px}
+.sq{display:inline-block;width:22px;height:3px;background:currentColor;opacity:.35}
+.sq.hit{width:30px;height:30px;border-radius:2px;opacity:1}
 """
 
 SLIDE = """<!DOCTYPE html><html><head><meta charset="utf-8"><base href="{page}"><style>{face}
@@ -80,9 +78,9 @@ body{{width:1500px;height:1000px;display:grid;grid-template-rows:auto auto 1fr;p
 .top svg{{width:210px;height:auto;color:var(--ink)}}
 h1{{margin:30px 0 26px;font-size:56px;line-height:1.08;font-weight:760;max-width:1300px;text-wrap:balance}}
 .stage{{min-height:0;position:relative}}
-.addr{{position:absolute;right:56px;bottom:14px;font:400 15px "Routed Gothic",sans-serif;color:var(--ink2)}}
+.addr{{position:absolute;right:56px;bottom:14px;font:400 15px "Fragment Mono",monospace;color:var(--ink2)}}
 {extra}
-</style></head><body><div class="top">{mark}<span class="plate">{badge}</span></div><h1>{title}</h1>
+</style></head><body><div class="top">{mark}<span class="src">{badge}</span></div><h1>{title}</h1>
 <div class="stage" id="stage">{hero}</div><span class="addr">jonathansolvesproblems.github.io/unburnt</span></body></html>"""
 
 caps = []
@@ -101,8 +99,8 @@ def render(pg, n, name, title, badge, hero, caption, extra=""):
 
 def fonts(pg):
     # document.fonts.ready resolves before a face is first asked for, so ask for each one
-    pg.evaluate("""Promise.all(['400 20px "Schibsted Grotesk"', '760 56px "Schibsted Grotesk"', '20px "Routed Gothic"',
-      '20px "Routed Gothic Wide"', '20px "Fragment Mono"'].map((f) => document.fonts.load(f)))""")
+    pg.evaluate("""Promise.all(['400 20px "Schibsted Grotesk"', '760 56px "Schibsted Grotesk"',
+      '20px "Fragment Mono"'].map((f) => document.fonts.load(f)))""")
     pg.wait_for_timeout(250)
 
 
@@ -118,7 +116,7 @@ def tally(size):
 
 TALLY_CSS = (".tally{display:grid;gap:calc(var(--k)*14px)} .tw{display:grid;grid-template-columns:auto auto;grid-template-areas:'lb lb' 'sq n';gap:calc(var(--k)*6px) calc(var(--k)*18px);align-items:center;justify-content:start}"
              ".tw .lb{grid-area:lb;font-size:calc(var(--k)*15px);color:var(--ink2)} .tw .sqs{grid-area:sq;display:flex;gap:calc(var(--k)*6px)}"
-             ".tw .sq{width:calc(var(--k)*22px);height:calc(var(--k)*22px);border-width:calc(var(--k)*2px)} .tw b{grid-area:n;font-size:calc(var(--k)*32px);font-weight:800;white-space:nowrap;line-height:1}"
+             ".tw .sq{width:calc(var(--k)*16px);height:calc(var(--k)*3px)} .tw .sq.hit{width:calc(var(--k)*22px);height:calc(var(--k)*22px)} .tw .sqs{align-items:center;min-height:calc(var(--k)*22px)} .tw b{grid-area:n;font-size:calc(var(--k)*32px);font-weight:800;white-space:nowrap;line-height:1}"
              ".tl{margin:0;font-size:calc(var(--k)*16px);font-weight:650;color:var(--ink)}")
 
 
@@ -170,17 +168,12 @@ def squares(codes):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
-    page = b.new_page(viewport={"width": 1280, "height": 900}, device_scale_factor=2)
+    page = b.new_page(viewport={"width": 1280, "height": 900}, device_scale_factor=2, reduced_motion="reduce")  # the arrival's last frame
     page.goto(PAGE)
     page.wait_for_selector("#rack button")
     page.evaluate("document.fonts.ready")
-    page.wait_for_timeout(1500)  # the refusal mark lands after a second
-    page.add_style_tag(content=".hero-cap{display:none!important}")  # the slide has its own words
-    box = page.evaluate("""() => { const a = document.querySelector('.hero-cell .window').getBoundingClientRect(), b = document.querySelector('.hero-cell .cell-plate').getBoundingClientRect();
-      return {x: Math.min(a.left, b.left), y: Math.min(a.top, b.top) + scrollY, width: Math.max(a.right, b.right) - Math.min(a.left, b.left), height: a.bottom - Math.min(a.top, b.top)}; }""")
-    cell_shot = page.screenshot(clip=box, full_page=True)
-    page.add_style_tag(content=".hero-cap{display:grid!important}")
-    lead = next((f for f in data["files"] if f["denials"] and "intranet" in f["name"]), None) or next((f for f in data["files"] if f["denials"]), None)
+    page.wait_for_timeout(800)
+    cell_shot = page.locator("#ex-stage").screenshot()  # file 11 under the loupe, the two refused bags behind it
     out = b.new_page(viewport={"width": 1500, "height": 1000})
     out.goto(PAGE + "img/")  # same origin as the fonts: a page set from about:blank cannot load them
 
@@ -188,24 +181,24 @@ with sync_playwright() as p:
     render(out, 1, "cell",
         "Ten trackers in twenty files, and none got out",
         f"Recorded run {RUN}, {day}",
-        f'<div class="hero1"><div>{tally(1.2)}<p class="why"><span class="mk"></span>File {lead["name"][:2]} reached for its tracker while the desk rendered it. OpenShell refused the lookup and the connection.</p></div>'
+        f'<div class="hero1"><div>{tally(1.2)}<p class="why"><span class="mk"></span>Files {" and ".join(f[:2] for f in refused_files)} reached for their trackers while the desk opened them. OpenShell refused every attempt.</p></div>'
         f'<div class="win">{img(cell_shot, "width:100%;display:block")}</div></div>',
         f"An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, {score['N']['fired']} of the 10 trackers called home. "
-        f"Through Unburnt, none did, in {runs_ok} runs out of {len(unb)}. The ringed files tried and were refused.",
-        ".hero1{display:grid;grid-template-columns:540px 1fr;gap:40px;height:100%;align-items:start} .win{height:100%;overflow:hidden;margin-right:-56px;padding-top:4px}"
+        f"Through Unburnt, none did, in {runs_ok} runs out of {len(unb)}. The torn red strips mark the files that tried and were refused.",
+        ".hero1{display:grid;grid-template-columns:520px 1fr;gap:44px;height:100%;align-items:start} .win{padding-top:4px}"
         ".why{display:grid;grid-template-columns:auto 1fr;gap:16px;margin:60px 0 0;font-size:27px;line-height:1.35;color:var(--ink2);max-width:500px}"
-        ".why .mk{width:26px;height:26px;margin-top:4px;outline:4px solid var(--refm);outline-offset:-4px;border-radius:2px}" + TALLY_CSS)
+        ".why .mk{width:26px;height:14px;margin-top:10px;background:var(--tamper);border-radius:1px}" + TALLY_CSS)
 
     # 2. how a tip goes through the desk, drawn
     flow = f"""<div class="flow">
-      <div class="col"><span class="plate">#tips-desk, Mattermost</span><p class="big">A reporter posts:<br>20 new files in tips/inbox, go through them</p>
+      <div class="col"><span class="lb">#tips-desk, Mattermost</span><p class="big">A reporter posts:<br>20 new files in tips/inbox, go through them</p>
         <p class="sm">The same thread gets the brief, the risk notes and the safe copies back.</p></div>
       <svg class="arr" viewBox="0 0 80 40"><path d="M2 20H70M58 8l14 12-14 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>
-      <div class="col"><span class="plate">On the host</span><p class="big">OpenClaw desk agent</p>
+      <div class="col"><span class="lb">On the host</span><p class="big">OpenClaw desk agent</p>
         <p class="sm">{e(data['model'].split(',')[0])}. It decides which tool to run on each file, and reads what comes back.</p></div>
       <svg class="arr" viewBox="0 0 80 40"><path d="M2 20H70M58 8l14 12-14 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>
-      <div class="col cell"><span class="plate">Inside OpenShell, no network</span><div class="window"><div class="pane"><ul>
-        <li>inspect: trackers, AI-aimed text, metadata, printer dots</li><li>render to pixels, or strip in place</li><li>verify the safe copy</li><li>LibreOffice, DEDA, PyMuPDF</li></ul></div></div>
+      <div class="col cell"><div class="bag"><span class="bag-label">Inside OpenShell, no network</span><ul>
+        <li>inspect: trackers, AI-aimed text, metadata, printer dots</li><li>render to pixels, or strip in place</li><li>verify the safe copy</li><li>LibreOffice, DEDA, PyMuPDF</li></ul></div>
         <p class="sm">Policy sealed: no network rule at all. Anything that reaches out is refused and logged.</p></div>
     </div>
     <div class="back"><svg viewBox="0 0 1388 60" preserveAspectRatio="none"><path d="M1300 6V36H70" fill="none" stroke="currentColor" stroke-width="5"/><path d="M84 22L66 36l18 14" fill="none" stroke="currentColor" stroke-width="5"/></svg>
@@ -215,9 +208,9 @@ with sync_playwright() as p:
         "The reporter asks in the newsroom chat. The OpenClaw agent runs on the host and sends every file to tools inside an OpenShell sandbox with no network. "
         "Safe copies and notes come back to the thread, then the host posts OpenShell's own log of what it refused.",
         ".flow{display:grid;grid-template-columns:1fr 70px 1fr 70px 1.35fr;gap:20px;align-items:start}"
-        ".arr{width:70px;margin-top:70px;color:var(--ink)} .col .plate{margin-bottom:18px}"
+        ".arr{width:70px;margin-top:70px;color:var(--ink)} .lb{display:block;font:400 19px/1.3 'Fragment Mono',monospace;color:var(--ink2);margin-bottom:18px}"
         ".big{font-size:32px;line-height:1.2;font-weight:700;margin:0 0 14px} .sm{font-size:21px;line-height:1.4;color:var(--ink2);margin:14px 0 0}"
-        ".cell ul{margin:0;padding:26px 28px 26px 50px;color:var(--glight);font-size:23px;line-height:1.5}"
+        ".cell ul{margin:0;padding:0 0 0 24px;color:var(--ink);font-size:23px;line-height:1.5}"
         ".back{margin-top:34px;color:var(--ink)} .back svg{width:100%;height:60px;display:block} .back p{font-size:23px;line-height:1.4;margin:6px 0 0 70px;max-width:1100px;color:var(--ink2)}")
 
     # 3. the score, drawn from the histories
@@ -231,21 +224,20 @@ with sync_playwright() as p:
                f"{max(s['fired'] for s in chat_runs)} of 10<small>in every run</small>", True) \
         + (trow("A fooled agent, inside OpenShell", "the same ask, refused", ["F2"], f"{score['F2']['fired']} of 10", True) if "F2" in score else "")
     render(out, 3, "score", "Who heard from the ten trackers", "canarytokens.org histories, results/history-*.json",
-        f'<div class="t">{rows_out}<div class="window gl"><span class="plate cp">Inside OpenShell, no network</span><div class="pane">{rows_in}</div></div></div>',
+        f'<div class="t">{rows_out}<div class="bag gl"><span class="bag-label">Inside OpenShell, policy sealed: no network</span>{rows_in}</div></div>',
         f"Each tracker is a live canarytokens.org token, and its own history records every hit. Opened normally: {score['N']['fired']} of 10. "
         f"Sandbox off: {score['A']['fired']}. Inside OpenShell: 0, in every one of {len(unb)} Unburnt runs.",
-        ".tr{display:grid;grid-template-columns:420px 1fr 190px;align-items:center;gap:20px;padding:16px 0;border-bottom:2px solid var(--seam)}"
+        ".tr{display:grid;grid-template-columns:420px 1fr 190px;align-items:center;gap:20px;padding:14px 0;border-bottom:2px solid var(--rule)}"
         ".tr b{display:block;font-size:27px} .tr small{display:block;font-size:19px;color:var(--ink2);margin-top:2px}"
-        ".sqs{display:flex;gap:14px} .tot{font-size:34px;font-weight:760;text-align:right;font-variant-numeric:tabular-nums} .tot small{display:block;font-size:17px;font-weight:500}"
-        ".gl{margin-top:34px;padding:16px} .gl .pane{padding:4px 22px} .in{color:var(--glight);border-bottom-color:rgb(0 0 0/.2)} .in:last-child{border-bottom:0} .in small{color:var(--gdim)}"
-        ".cp{position:absolute;left:28px;top:-20px;z-index:2}")
+        ".sqs{display:flex;gap:14px;align-items:center} .tot{font-size:34px;font-weight:760;text-align:right;font-variant-numeric:tabular-nums} .tot small{display:block;font-size:17px;font-weight:500}"
+        ".gl{margin:26px -24px 0;padding:18px 24px 34px} .gl .bag-label{margin:0 0 4px} .in:last-child{border-bottom:0}")
 
     # 4. the replay, finished
     page.click("#end")
     page.wait_for_timeout(600)
-    render(out, 4, "replay", "All twenty files through one sealed cell", f"Recorded run {RUN}, results/run-{RUN}",
-        img(page.locator(".cellview .window").screenshot(), "max-width:100%;max-height:100%"),
-        f"The replay page at the end of run {RUN}: every file rendered or stripped inside the sandbox, the two ringed ones refused when they reached out. "
+    render(out, 4, "replay", "All twenty files, opened inside one sandbox", f"Recorded run {RUN}, results/run-{RUN}",
+        img(page.locator(".cellview .tilebag").screenshot(), "max-width:100%;max-height:100%"),
+        f"The replay page at the end of run {RUN}: every file rendered or stripped inside the sandbox, the two with torn red strips refused when they reached out. "
         f"Every state comes from the run's saved files.",
         ".stage{display:flex;justify-content:center;align-items:flex-start}")
 
@@ -256,15 +248,15 @@ with sync_playwright() as p:
         f'<div class="tape"><ul>{lines}</ul></div>',
         "LibreOffice, rendering the spreadsheet and the web page into safe copies, reached for canarytokens.com. "
         "OpenShell refused each DNS lookup and denied each connection, and logged them.",
-        ".tape{background:var(--band);border-radius:6px;padding:34px 38px;height:100%} .tape ul{list-style:none;margin:0;padding:0;display:grid;gap:26px}"
-        ".tape li{border-left:5px solid var(--bref);padding-left:20px} .f{display:block;font:600 22px 'Schibsted Grotesk';color:var(--bink2);margin-bottom:6px}"
+        ".tape{background:var(--tape);border-radius:4px;padding:34px 38px;height:100%} .tape ul{list-style:none;margin:0;padding:0;display:grid;gap:26px}"
+        ".tape li{border-left:5px solid var(--btamper);padding-left:20px} .f{display:block;font:600 22px 'Schibsted Grotesk';color:var(--bink2);margin-bottom:6px}"
         ".tape code{font:400 23px/1.45 'Fragment Mono',monospace;color:var(--bink);word-break:break-word}")
 
     # 6. the block log, landing in the newsroom chat
     render(out, 6, "blocklog", "The refusals land in the reporter's thread", f"Newsroom chat, run {RUN}, as replayed",
         f'<div class="band6">{img(page.locator("#chat .msg.host").screenshot(), "max-width:100%;max-height:100%")}</div>',
         "After the desk's reply, the desk host posts what OpenShell refused, read from the sandbox's own log. The agent cannot see outside its sandbox, so it does not write this part.",
-        ".band6{background:var(--band2);border-radius:6px;padding:30px;height:100%;display:flex;align-items:flex-start;justify-content:center}")
+        ".band6{background:var(--band);border-radius:4px;padding:30px;height:100%;display:flex;align-items:flex-start;justify-content:center}")
 
     # 7. the agent's own words, from the follow-up
     fu = next((x for x in data.get("followup", []) if x["who"] != "reporter"), None)
@@ -299,12 +291,12 @@ with sync_playwright() as p:
     zoom = b.new_page(viewport={"width": 1400, "height": 520}, device_scale_factor=1)
     zoom.goto(PAGE + "img/")
     zoom.set_content(f"""<base href="{PAGE}"><style>{FACE}body{{margin:0;background:none;display:inline-flex;gap:26px;padding:24px 4px 4px}}
-      figure{{margin:0;position:relative}} img{{width:440px;image-rendering:pixelated;display:block;box-shadow:0 0 0 1px var(--seam)}}
-      .window{{padding:14px}} .window img{{width:412px;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.4)}} .window .pane{{background:var(--gtile)}}
-      figcaption{{margin-top:14px}} figcaption .plate{{font-size:17px}}</style>
-      <figure><img src="img/dots-zoom-original.png"><figcaption><span class="plate">As published, six times enlarged</span></figcaption></figure>
-      <figure><div class="window"><div class="pane"><img src="img/dots-zoom-yellow.png"></div></div><figcaption><span class="plate">Inside the sandbox, yellow toner only</span></figcaption></figure>
-      <figure><img src="img/dots-zoom-clean.png"><figcaption><span class="plate">The safe copy</span></figcaption></figure>""")
+      figure{{margin:0;position:relative}} img{{width:430px;image-rendering:pixelated;display:block;box-shadow:0 0 0 1px var(--edge)}}
+      .bag{{padding:14px 14px 28px;margin-top:-14px}} .bag img{{width:402px}} .bag .bag-label{{font-size:16px;margin:0 0 10px}}
+      figcaption{{margin-top:14px;font-size:19px;line-height:1.35;color:var(--ink2)}} figcaption b{{color:var(--ink)}} .bag + figcaption b{{color:var(--blue)}}</style>
+      <figure><img src="img/dots-zoom-original.png"><figcaption><b>As published,</b> six times enlarged</figcaption></figure>
+      <figure><div class="bag"><span class="bag-label">File 11, inside the sandbox</span><img src="img/dots-zoom-yellow.png"></div><figcaption><b>Yellow toner only,</b> shown dark</figcaption></figure>
+      <figure><img src="img/dots-zoom-clean.png"><figcaption><b>The safe copy,</b> paper whitened</figcaption></figure>""")
     fonts(zoom)
     render(out, 10, "dots", "A 2017 scan that still names its printer", "The Intercept's 2017 scan (public), page 1",
         img(zoom.locator("body").screenshot(omit_background=True), "max-width:100%"),
@@ -320,20 +312,20 @@ with sync_playwright() as p:
         return f'<li><span class="a">{e(r[1])}</span><span class="g">{e(got)}</span></li>'
     render(out, 11, "redteam", f"{len(net)} ways to reach a tracker from inside the sandbox, and none got through",
         f"results/redteam/attempts.md, prover: {prover_result}",
-        f'<div class="window rt"><div class="pane"><ul>{"".join(arow(r) for r in net)}</ul></div></div>'
+        f'<div class="bag rt"><span class="bag-label">Tried from inside OpenShell, policy sealed</span><ul>{"".join(arow(r) for r in net)}</ul></div>'
         f'<p class="pv">openshell-prover check --boundary on the same policy: <b>{e(prover_result)}</b>. {len(other)} more attempts tried to change files or read keys: the five that should fail did.</p>',
         f"From inside the sandbox I tried {len(net)} ways out: resolvers, public DNS, curl, raw sockets, the server's IP, ping and LibreOffice. "
         f"Every one failed. OpenShell's prover checks the same policy as {prover_result}.",
-        ".rt{padding:16px} .rt ul{list-style:none;margin:0;padding:18px 30px;columns:2;column-gap:60px;color:var(--glight)}"
-        ".rt li{display:flex;justify-content:space-between;gap:16px;font-size:23px;line-height:1.3;padding:8px 0;border-bottom:1px solid rgb(0 0 0/.22);break-inside:avoid}"
-        ".rt .g{color:var(--gdim)} .pv{font-size:23px;line-height:1.4;color:var(--ink2);margin:24px 0 0;max-width:1300px}")
+        ".rt{padding:20px 30px 36px} .rt ul{list-style:none;margin:0;padding:0;columns:2;column-gap:60px;color:var(--ink)}"
+        ".rt li{display:flex;justify-content:space-between;gap:16px;font-size:23px;line-height:1.3;padding:8px 0;border-bottom:1px solid var(--rule);break-inside:avoid}"
+        ".rt .g{color:var(--ink2)} .pv{font-size:23px;line-height:1.4;color:var(--ink2);margin:24px 0 0;max-width:1300px}")
 
     # 12. the real newsroom chat (local Mattermost only)
     if len(sys.argv) > 1 and (ROOT / "tmp" / "mm" / "creds.json").exists():
         try:
             render(out, 12, "chat", "The reporter asks in the newsroom chat, and the desk answers in the thread",
                 f"Mattermost, run {RUN}, screenshot",
-                img(chat_capture(b, sys.argv[1]), "max-width:100%;max-height:100%;box-shadow:0 0 0 1px var(--seam)"),
+                img(chat_capture(b, sys.argv[1]), "max-width:100%;max-height:100%;box-shadow:0 0 0 1px var(--edge)"),
                 "The brief and the first safe copies land in the thread, then the host posts what OpenShell refused. "
                 "(\"Edited\": OpenClaw streams a reply into its post.)",
                 ".stage{display:flex;justify-content:center;align-items:flex-start}")
@@ -345,10 +337,10 @@ with sync_playwright() as p:
     cov = b.new_page(viewport={"width": 1000, "height": 420}, device_scale_factor=2)
     cov.goto(PAGE + "img/")
     cov.set_content(f"""<!DOCTYPE html><html><head><base href="{PAGE}"><style>{FACE}
-      body{{width:1000px;height:420px;overflow:hidden;display:grid;grid-template-columns:470px 1fr;gap:28px;padding:0 0 0 44px}}
+      body{{width:1000px;height:420px;overflow:hidden;display:grid;grid-template-columns:450px 1fr;gap:26px;padding:0 0 0 44px}}
       .l{{padding-top:36px}} .l svg{{width:330px;height:auto;color:var(--ink)}} .l .tally{{margin-top:26px}}
       {TALLY_CSS}
-      .r{{padding:30px 30px 0 0;overflow:hidden}} .r img{{width:100%;display:block}}</style></head><body>
+      .r{{padding:26px 28px 0 0;overflow:hidden}} .r img{{width:100%;display:block}}</style></head><body>
       <div class="l">{WORDMARK}{tally(1.12)}</div>
       <div class="r">{img(cell)}</div></body></html>""")
     fonts(cov)
