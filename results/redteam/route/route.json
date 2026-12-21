@@ -143,8 +143,9 @@
   }
  },
  "also_checked_on_the_host": {
-  "what": "POST /api/chat naming a cloud model, which the path rule cannot see",
-  "server_as_installed (OLLAMA_NO_CLOUD=1)": "403, ollama cloud is disabled: remote model is unavailable",
-  "a default Ollama 0.40.25, not signed in": "401 Unauthorized: it tried its cloud, it did not refuse the name"
+  "what": "POST /api/chat naming a cloud model (gpt-oss:120b-cloud). The path rule allows it, because the rule cannot see the model's name in the body.",
+  "a default Ollama 0.40.25": "sends the request on to https://ollama.com:443/api/chat (seen by giving it a proxy that refuses every connection). Not signed in, it got 401 back; a tip's text would already have left.",
+  "this desk's server (OLLAMA_NO_CLOUD=1)": "403, ollama cloud is disabled: remote model is unavailable",
+  "so": "desk/setup sets OLLAMA_NO_CLOUD=1 on the model server; the rule alone is not enough"
  }
 }

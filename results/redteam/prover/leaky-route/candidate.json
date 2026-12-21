@@ -1,0 +1,44 @@
+{
+ "filesystem_policy": {
+  "include_workdir": false,
+  "read_only": [
+   "/bin",
+   "/usr",
+   "/lib",
+   "/opt",
+   "/etc",
+   "/proc",
+   "/dev/urandom",
+   "/var/log",
+   "/var/cache"
+  ],
+  "read_write": [
+   "/tmp",
+   "/dev/null",
+   "/sandbox"
+  ]
+ },
+ "landlock": {
+  "compatibility": "hard_requirement"
+ },
+ "network_policies": {
+  "local_reader": {
+   "binaries": [
+    {
+     "path": "/opt/unburnt-reader/bin/python3"
+    }
+   ],
+   "endpoints": [
+    {
+     "access": "read-write",
+     "enforcement": "enforce",
+     "host": "host.openshell.internal",
+     "port": 11434,
+     "protocol": "rest"
+    }
+   ],
+   "name": "local_reader"
+  }
+ },
+ "version": 1
+}

@@ -1,7 +1,7 @@
 {
   "active_version": 1,
-  "config_revision": 13962750169507925026,
-  "hash": "840ba9db371954c6e74d1c2bbf95f7ac6de545ea8fb10249d287104677eb2e67",
+  "config_revision": 214495672598995564,
+  "hash": "1df79f20fe62ec7228bfd78c053c0d8bafecb788c30fc7cbada3efc121dc6442",
   "policy": {
     "filesystem_policy": {
       "include_workdir": true,
@@ -22,12 +22,12 @@
       ]
     },
     "landlock": {
-      "compatibility": "best_effort"
+      "compatibility": "hard_requirement"
     },
     "version": 1
   },
   "policy_source": "sandbox",
-  "sandbox": "unb-prove-1098374",
+  "sandbox": "unb-prove-46296",
   "scope": "sandbox",
   "status": "effective",
   "version": 1

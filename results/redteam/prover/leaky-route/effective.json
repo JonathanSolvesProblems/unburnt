@@ -1,0 +1,53 @@
+{
+  "active_version": 1,
+  "config_revision": 15113073851659910396,
+  "hash": "47569caaa264353198f71f32460c0cbde2f980ad324eb0460400b533c0e6ee1f",
+  "policy": {
+    "filesystem_policy": {
+      "include_workdir": true,
+      "read_only": [
+        "/bin",
+        "/usr",
+        "/lib",
+        "/opt",
+        "/etc",
+        "/proc",
+        "/dev/urandom",
+        "/var/log",
+        "/var/cache"
+      ],
+      "read_write": [
+        "/tmp",
+        "/dev/null"
+      ]
+    },
+    "landlock": {
+      "compatibility": "hard_requirement"
+    },
+    "network_policies": {
+      "local_reader": {
+        "binaries": [
+          {
+            "path": "/opt/unburnt-reader/bin/python3"
+          }
+        ],
+        "endpoints": [
+          {
+            "access": "read-write",
+            "enforcement": "enforce",
+            "host": "host.openshell.internal",
+            "port": 11434,
+            "protocol": "rest"
+          }
+        ],
+        "name": "local_reader"
+      }
+    },
+    "version": 1
+  },
+  "policy_source": "sandbox",
+  "sandbox": "unb-prove-49700",
+  "scope": "sandbox",
+  "status": "effective",
+  "version": 1
+}

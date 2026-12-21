@@ -19,7 +19,7 @@
   ]
  },
  "landlock": {
-  "compatibility": "best_effort"
+  "compatibility": "hard_requirement"
  },
  "version": 1
 }

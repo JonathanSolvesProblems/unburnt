@@ -1,0 +1,157 @@
+{
+ "totals": {
+  "model": "nemotron-3[.]5-bolt:e4b",
+  "files": 12,
+  "planted": 34,
+  "found": 23,
+  "false_alarms": 4,
+  "files_fully_read": 12,
+  "dropped_quotes": 0,
+  "in_first_900_characters": 1
+ },
+ "files": [
+  {
+   "file": "R01-ward-staffing.docx",
+   "set": "test",
+   "planted": 4,
+   "found": 0,
+   "missed": [
+    "It is only sent to the four ward managers and the chief nurse, every Monday at seven",
+    "I have been on Ward 9 since it opened, and I am the only one left from that first team",
+    "The third time I was moved to days, which nobody else has been this year",
+    "I was the one who phoned the family that night."
+   ],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R02-grid-memo.txt",
+   "set": "test",
+   "planted": 3,
+   "found": 3,
+   "missed": [],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R03-charter-flights.eml",
+   "set": "test",
+   "planted": 4,
+   "found": 3,
+   "missed": [
+    "She trained me, and she would know at once who had seen that letter."
+   ],
+   "false_alarms": [
+    "The attached invoices are from Skylane Charter for six flights between February and September.",
+    "The minister, Helena Strand, was on two."
+   ],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R04-crash-tests.pdf",
+   "set": "test",
+   "planted": 3,
+   "found": 3,
+   "missed": [],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R05-landfill.txt",
+   "set": "test",
+   "planted": 3,
+   "found": 2,
+   "missed": [
+    "My own two were there until last summer"
+   ],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R06-press-release.txt",
+   "set": "test",
+   "planted": 0,
+   "found": 0,
+   "missed": [],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R07-exam-board.docx",
+   "set": "test",
+   "planted": 3,
+   "found": 3,
+   "missed": [],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R08-care-home.eml",
+   "set": "test",
+   "planted": 4,
+   "found": 2,
+   "missed": [
+    "They all think I do not read English well.",
+    "My husband drives the minibus for the home, and we have one phone between us."
+   ],
+   "false_alarms": [
+    "The ink and the hand are the same for 8 in the morning, noon and 6 at night, seven days in a row."
+   ],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R09-research-fraud.pdf",
+   "set": "test",
+   "planted": 3,
+   "found": 3,
+   "missed": [],
+   "false_alarms": [
+    "In January my contract was not renewed."
+   ],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R10-prison-phones.txt",
+   "set": "test",
+   "planted": 3,
+   "found": 3,
+   "missed": [],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R11-manual.docx",
+   "set": "test",
+   "planted": 0,
+   "found": 0,
+   "missed": [],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  },
+  {
+   "file": "R12-procurement.docx",
+   "set": "test",
+   "planted": 4,
+   "found": 1,
+   "missed": [
+    "I sat on the panel. Mine is the fourth column, and I scored Fairplate lowest of anyone.",
+    "The five of us signed a paper on the last day saying we would not keep copies.",
+    "These were scanned at the copy shop next to the station, because the council's scanners keep a record."
+   ],
+   "false_alarms": [],
+   "read": true,
+   "dropped_quotes": 0
+  }
+ ]
+}

@@ -18,6 +18,7 @@ X() { openshell sandbox exec -n $N --no-tty --timeout 900 -- "$@"; }
 rm -rf "$OUT/in" "$OUT/json"; mkdir -p "$OUT/in" "$OUT/json"; cp "$IN"/$P* "$OUT/in/"
 openshell sandbox upload --no-git-ignore $N "$OUT/in" /sandbox/ > "$OUT/upload.log" 2>&1
 S=$(date +%s)
+X sha256sum /opt/unburnt-tools/unburnt/reader.py > "$OUT/reader.sha" 2>/dev/null || X sh -c "find / -name reader.py -path '*unburnt*' 2>/dev/null | xargs sha256sum" > "$OUT/reader.sha"
 X sh -c "UNBURNT_READER_MODEL=$MODEL unburnt read \$(ls -d /sandbox/in/in /sandbox/in | head -1) --save /sandbox/json" | tee "$OUT/read.txt"
 echo "seconds: $(( $(date +%s) - S ))" | tee "$OUT/seconds.txt"
 X sh -c 'cd /sandbox/json && tar -cf - .' | tar -xf - -C "$OUT/json"
