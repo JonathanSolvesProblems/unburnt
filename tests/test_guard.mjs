@@ -78,7 +78,7 @@ test("anything the sandbox writes over the desk's instructions is put back", () 
     "changed AGENTS.md", "changed skills/unburnt/SKILL.md"]);
   assert.equal(fs.readFileSync(path.join(ws, "skills/unburnt/SKILL.md"), "utf8"), "the skill");
   assert.equal(fs.readFileSync(path.join(ws, "AGENTS.md"), "utf8"), "standing orders");
-  assert.ok(!fs.existsSync(path.join(ws, "skills/planted/SKILL.md")));
+  assert.ok(!fs.existsSync(path.join(ws, "skills/planted")));
   assert.equal(fs.readFileSync(path.join(ev, "skills/planted/SKILL.md"), "utf8"), "bad");
   assert.deepEqual(restorePristine(ws, store, ev), []);
 });

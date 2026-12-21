@@ -2,15 +2,16 @@
 # Prove a desk policy stays inside the newsroom's boundary, with OpenShell's policy prover, on the
 # policy a real sandbox actually got. On the desk host after desk/setup/install.sh.
 #
-# Usage: redteam/prove.sh POLICY.yaml OUT_DIR
+# Usage: redteam/prove.sh POLICY.yaml OUT_DIR [BOUNDARY.yaml]   (default: policies/boundary.yaml)
 #
 # Makes a sandbox from the desk's own image with POLICY, reads its effective policy back from the
 # gateway (openshell policy get --full), writes the sandbox's working folder in place of
 # include_workdir (the prover cannot resolve an image's workdir by itself), then checks it against
-# policies/boundary.yaml with openshell-prover. Deletes the sandbox. Prints the prover's verdict.
+# the boundary with openshell-prover. Deletes the sandbox. Prints the prover's verdict.
 set -u
 POLICY=$(readlink -f "$1"); OUT=$2
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+BOUNDARY=$(readlink -f "${3:-$HERE/policies/boundary.yaml}")
 N=unb-prove-$$  # sandbox names are at most 19 characters
 mkdir -p "$OUT"
 openshell sandbox create --name $N --from ~/.openclaw/images/unburnt-rootfs.tar \
@@ -36,4 +37,4 @@ if fs.get("include_workdir"):
 json.dump(pol, open(sys.argv[3], "w"), indent=1)
 print(f"effective policy {eff.get('hash', '')[:12]}, workdir {sys.argv[2]}")
 PY
-openshell-prover check --boundary "$HERE/policies/boundary.yaml" "$OUT/candidate.json" | tee "$OUT/prover.txt"
+openshell-prover check --boundary "$BOUNDARY" "$OUT/candidate.json" | tee "$OUT/prover.txt"

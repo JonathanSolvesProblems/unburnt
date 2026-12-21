@@ -148,6 +148,16 @@ export function restorePristine(workspace, store, evidence) {
     keep(f);
     if (!want.includes(f)) changes.push({ file: f, change: "added" });
   }
+  // A planted skill leaves its folder behind; take the empty ones away too.
+  for (const c of changes) {
+    for (let d = path.dirname(path.join(workspace, c.file)); inside(d, workspace) && d !== path.resolve(workspace); d = path.dirname(d)) {
+      try {
+        fs.rmdirSync(d); // refuses a folder with anything in it
+      } catch {
+        break;
+      }
+    }
+  }
   for (const f of want) {
     const at = path.join(workspace, f);
     if (same(at, path.join(store, f))) continue;
