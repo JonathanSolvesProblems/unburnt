@@ -14,16 +14,18 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from pathlib import Path
 
 import fitz  # PyMuPDF
 
-DEDA = shutil.which("deda_parse_print") or str(Path(sys.executable).parent / "deda_parse_print")
+# pip puts the command in the interpreter's scripts folder, which is not always on PATH (pip install --user)
+DEDA = shutil.which("deda_parse_print") or shutil.which("deda_parse_print", path=sysconfig.get_path("scripts"))
 
 
 def main(pdf: Path) -> int:
-    if not shutil.which(DEDA) and not Path(DEDA).exists() and not Path(DEDA + ".exe").exists():
+    if not DEDA:
         print("deda_parse_print not found: pip install deda")
         return 2
     found = 0
@@ -42,7 +44,11 @@ def main(pdf: Path) -> int:
                 ppi = round(w / (rects[0].width / 72))
                 img = Path(tmp) / f"p{page.number + 1}-{xref}.png"
                 pix.save(img)
-                res = subprocess.run([DEDA, "-d", str(ppi), str(img)], capture_output=True, timeout=180)
+                try:
+                    res = subprocess.run([DEDA, "-d", str(ppi), str(img)], capture_output=True, timeout=180)
+                except subprocess.TimeoutExpired:
+                    print(f"page {page.number + 1}: DEDA took over 3 minutes; skipped")
+                    continue
                 text = res.stdout.decode("utf-8", "replace")
                 if "Decoded:" not in text:
                     print(f"page {page.number + 1}: no dots decoded ({ppi} ppi)")

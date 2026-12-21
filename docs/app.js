@@ -111,7 +111,7 @@ function init(d) {
   $("#board .btot.off").textContent = `${a.fired} of ${a.of}`;
   $("#board .sqs.lap").innerHTML = sqs(["N"]);
   $("#board .btot.lap").textContent = `${n.fired} of ${n.of}`;
-  $("#board").setAttribute("aria-label", `Trackers that called home: ${worst} of ${n.of} when an OpenClaw agent opened the files inside NVIDIA OpenShell, in all ${unburnt.length} runs; ${a.fired} of ${a.of} with the same agent and the sandbox off; ${n.fired} of ${n.of} when they were opened normally on a laptop.`);
+  $("#board").setAttribute("aria-label", `Trackers that called home: ${worst} of ${n.of} when an OpenClaw agent opened the files inside NVIDIA OpenShell, ${worst === 0 ? `in all ${unburnt.length} runs` : `at most, in one of ${unburnt.length} runs`}; ${a.fired} of ${a.of} with the same agent and the sandbox off; ${n.fired} of ${n.of} when they were opened normally on a laptop.`);
   $("#board").setAttribute("role", "img");
   // one security bag, as the desk sealed the file whose blocked calls the page leads with: VOID on
   // the seal, the bag number and its barcode, page one inside, the form filled in from the record
@@ -163,6 +163,8 @@ function init(d) {
 
   // ----- the replay -----
   $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it blocked. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>.`;
+  $("#spec-run-h").textContent = `Run ${d.run}`;
+  $("#spec-run").textContent = `${d.model_calls ?? "?"} model calls, $${(d.cost_usd ?? 0).toFixed(2)}, ${clock(last).slice(2)} from post to block log`;
   $("#replay-spec").textContent = `model: ${d.model.split(",")[0]} / ${d.model_calls ?? "?"} calls / $${(d.cost_usd ?? 0).toFixed(2)} / ${clock(last).slice(2)} from post to block log`;
   const tiles = {};
   $("#tilebag-label").textContent = `Inside OpenShell, run ${d.run}`;

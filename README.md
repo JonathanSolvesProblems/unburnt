@@ -86,7 +86,8 @@ docker run --rm --network none -v "$PWD/data/public:/in:ro" --entrypoint unburnt
 # 2b. Or the dots decode alone, without Docker, on any OS
 pip install pymupdf deda
 python sandbox/decode_scan.py data/public/intercept-2017-nsa-report.pdf
-# page 1: printer serial 29535218, printed 2017-05-09 06:20:00 (Xerox/Dell/Epson)
+# page 1: printer serial 29535218, printed 2017-05-09 06:20:00 (Xerox/Dell/Epson), 128 ppi
+# pages 2 to 5: no dots decoded
 ```
 
 ```bash
