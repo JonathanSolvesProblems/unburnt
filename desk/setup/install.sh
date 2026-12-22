@@ -78,7 +78,10 @@ systemctl --user restart requesty-relay.service
 echo "== 4. Sandbox image, sealed policy, desk agent and skill"
 mkdir -p ~/.openclaw/images ~/.openclaw/policies ~/unburnt-desk/tips/inbox ~/unburnt-desk/skills/unburnt
 cp "$ROOTFS" ~/.openclaw/images/unburnt-rootfs.tar && chmod 644 ~/.openclaw/images/unburnt-rootfs.tar
-cp "$REPO/policies/sealed.yaml" ~/.openclaw/policies/sealed.yaml && chmod 600 ~/.openclaw/policies/sealed.yaml
+# Run again on a desk that reads with a local model (local_reader.sh), it keeps that one route, and proves it below.
+POLICY=sealed; BOUNDARY=boundary
+case "$(openclaw config get plugins.entries.openshell.config.policy 2>/dev/null || true)" in *reading.yaml*) POLICY=reading; BOUNDARY=boundary-reading;; esac
+cp "$REPO/policies/$POLICY.yaml" ~/.openclaw/policies/$POLICY.yaml && chmod 600 ~/.openclaw/policies/$POLICY.yaml
 openclaw agents list 2>/dev/null | grep -q "^- desk" || \
   openclaw agents add desk --workspace "$HOME/unburnt-desk" --model "$DESK_MODEL" --non-interactive | tail -1
 oc() { openclaw config set "$@" >/dev/null; }
@@ -89,12 +92,17 @@ oc agents.defaults.sandbox.workspaceAccess rw
 oc plugins.entries.openshell.enabled true
 oc plugins.entries.openshell.config.mode mirror
 oc plugins.entries.openshell.config.from "$HOME/.openclaw/images/unburnt-rootfs.tar"
-oc plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/sealed.yaml"
+oc plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/$POLICY.yaml"
 # The first sandbox made from a new image took 16 minutes on my laptop (4.5 GB to unpack), later ones seconds.
 # At 600 the agent's first command gave up before the sandbox existed. Step 7 makes that first one.
 oc plugins.entries.openshell.config.timeoutSeconds 1800
 oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls","write","edit","view_image"]'
-oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}"
+# A desk that runs on a local model (local_agent.sh) stays on it: moving it to a cloud model unasked would send
+# the next tip there.
+case "$(openclaw config get agents.entries.desk.model 2>/dev/null || true)" in
+  *ollama/*) echo "the desk stays on its local model; to leave it: bash desk/setup/local_agent.sh off";;
+  *) oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}";;
+esac
 oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
 oc "agents.defaults.models[\"$DESK_FALLBACK\"]" '{}'
 oc tools.elevated.enabled false
@@ -142,11 +150,11 @@ echo "== 7. Check"
 openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
 # OpenShell's policy prover, on the policy a sandbox from the desk's image actually gets: it must
 # sit inside the newsroom's boundary (policies/boundary.yaml: no network, nothing writable but the
-# workspace and /tmp). One sandbox is made and deleted, which also leaves the unpacked image ready for the
+# workspace and /tmp; boundary-reading.yaml adds the one route to a local model). One sandbox is made and deleted, which also leaves the unpacked image ready for the
 # desk's first run. After rebuilding the image, run this script or redteam/prove.sh before a tip arrives.
-bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/sealed.yaml "$(mktemp -d)" | grep -q "^result: within_boundary" \
+bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/$POLICY.yaml "$(mktemp -d)" "$REPO/policies/$BOUNDARY.yaml" | grep -q "^result: within_boundary" \
   && echo "policy: within the newsroom's boundary (openshell-prover)" \
-  || { echo "policy: NOT proved within policies/boundary.yaml; do not run the desk"; exit 1; }
+  || { echo "policy: NOT proved within policies/$BOUNDARY.yaml; do not run the desk"; exit 1; }
 openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
 echo "The agent sees each file's findings and the first 900 characters of its text. To have the whole text"
 echo "read by a model on this computer instead: bash desk/setup/local_reader.sh"

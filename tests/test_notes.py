@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sandbox"))
-from unburnt import notes  # noqa: E402
+from unburnt import cli, notes  # noqa: E402
 
 fails = 0
 
@@ -107,6 +107,39 @@ with tempfile.TemporaryDirectory() as td:
     put("01-minutes.docx", body="other bytes")
     run()
     check("not even the old line, once it is scanned", "What to do:" not in note("01-minutes.docx") and "NONE YET" in note("01-minutes.docx"), note("01-minutes.docx"))
+
+    # A name that looks like a list is still a name.
+    names = ["1. Contract.pdf", "2-letter.docx", "Contract.pdf"]
+    check("a file called \"1. Contract.pdf\" gets its line", notes.advice_in("1. Contract.pdf: Hold it.\n- 2-letter.docx: Fine.\n3) Contract.pdf: Ask.", names)
+          == {"1. Contract.pdf": "Hold it.", "2-letter.docx": "Fine.", "Contract.pdf": "Ask."}, notes.advice_in("1. Contract.pdf: Hold it.\n- 2-letter.docx: Fine.\n3) Contract.pdf: Ask.", names))
+
+    # A scan that was cut short: the next one, for new files only, still briefs on the files nobody was told about.
+    (tips / "a").mkdir()
+    for n in ("one.txt", "two.txt"):
+        (tips / "a" / n).write_text(f"the text of {n}")
+    kept = tips / "kept"
+    batch = lambda: json.loads((kept / notes.BATCH).read_text())  # noqa: E731
+    cli.main(["scan", str(tips / "a"), "--save", str(kept)])
+    (tips / "a" / "three.txt").write_text("the text of three.txt")
+    cli.main(["scan", str(tips / "a"), "--new", "--save", str(kept)])
+    check("files scanned before the cut are still in the batch", batch() == ["one.txt", "three.txt", "two.txt"], batch())
+    (kept / notes.TOLD).write_text(json.dumps(["one.txt", "three.txt"]))
+    (tips / "a" / "one.txt").write_text("another file under the old name")
+    cli.main(["scan", str(tips / "a"), "--new", "--save", str(kept)])
+    check("files the reporter was told about are not, unless they are new again", batch() == ["one.txt", "two.txt"], batch())
+    check("and a file that is new again has not been told", json.loads((kept / notes.TOLD).read_text()) == ["three.txt"], (kept / notes.TOLD).read_text())
+
+    # The model server was down: the file is read again, one that was read whole is not.
+    p = tips / "a" / "two.txt"
+    for kept_as, again in (({"complete": False}, True), ({"complete": True}, False), ({"complete": False, "no_text": True}, False), ({}, False)):
+        (kept / "x.json").write_text(json.dumps({"sha256": cli.digest(p), **kept_as}))
+        check(f"kept as {kept_as}: {'read again' if again else 'not read again'}", cli.already(kept / "x.json", p) != again)
+
+    # Two files with one stem keep two copies.
+    from unburnt import clean  # noqa: E402
+    (tips / "a" / "one.pdf").write_text("x")
+    check("memo.docx and memo.pdf do not share a copy", {clean.copy_name(tips / "a" / n, ".pdf") for n in ("one.txt", "one.pdf", "two.txt")}
+          == {"one.txt.unburnt.pdf", "one.pdf.unburnt.pdf", "two.unburnt.pdf"})
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)

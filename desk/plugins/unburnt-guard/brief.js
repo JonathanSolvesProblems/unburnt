@@ -29,10 +29,9 @@ const json = (dir, f) => {
   }
 };
 
-/** Files of the last batch whose scan found something that points at one person or place, most first. */
+/** The files whose scan found something that points at one person or place, most first. */
 function pointers(reports, files) {
-  const batch = json(reports, "batch.json");
-  return files.filter((f) => !Array.isArray(batch) || batch.includes(f)).map((f) => {
+  return files.map((f) => {
     const by = new Map(); // one fact for each kind of thing: eleven commenters are one fact with eleven names
     for (const x of json(reports, `${f}.json`)?.findings ?? []) {
       if (x.severity !== "high" || (x.kind !== "printer_dots" && x.kind !== "identifies_source")) continue;
@@ -58,17 +57,28 @@ export function factsOf(workspace) {
   const notes = names(at("notes")).filter((f) => f.endsWith(".md"));
   const noteText = notes.map((f) => text(at("notes"), f));
   const reports = names(at("reports")).filter((f) => f.endsWith(".json")).map((f) => text(at("reports"), f));
+  // The brief is about the files of the last scan. The others had theirs, some of them on another day.
+  const batch = json(at("reports"), ".batch.json");
+  const files = names(at("inbox")).filter((f) => !Array.isArray(batch) || batch.includes(f));
   return {
-    files: names(at("inbox")),
+    files,
     known: new Set(["inbox", "clean", "notes"].flatMap((d) => names(at(d)))),
-    pointers: pointers(at("reports"), names(at("inbox"))),
-    quarantined: notes.filter((f, i) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[i])).map((f) => f.slice(0, -3)),
+    pointers: pointers(at("reports"), files),
+    quarantined: notes.filter((f, i) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[i])).map((f) => f.slice(0, -3)).filter((f) => files.includes(f)),
     // A checksum is not a finding, and it holds many digits.
     all: [...noteText, ...reports].join("\n").replace(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g, ""),
     digest: names(at("reports")).includes("digest.txt") ? text(at("reports"), "digest.txt").split("\nNEXT:")[0].slice(0, 6000) : "",
     // Changes when a note does, so the desk knows when it owes the reporter a new brief.
     mark: notes.length ? crypto.createHash("sha256").update(noteText.join("\n")).digest("hex") : null,
   };
+}
+
+/** Write down which files the reporter has had a brief for, where the next scan looks (`unburnt scan --new`). */
+export function reported(workspace, files) {
+  const dir = path.join(workspace, "tips", "reports");
+  const had = json(dir, ".told.json");
+  const here = names(path.join(workspace, "tips", "inbox"));
+  fs.writeFileSync(path.join(dir, ".told.json"), JSON.stringify(here.filter((f) => files.includes(f) || (Array.isArray(had) && had.includes(f)))));
 }
 
 const joined = (s) => s.replace(/(?<=\d)[^\w\s]+(?=\d)/g, "");
@@ -99,7 +109,9 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
   const odd = strangers(said, `${facts.all}\n${asked}`);
   if (odd.length) out.push({ kind: "number", what: odd, say: `${odd.join(", ")} ${odd.length > 1 ? "are" : "is"} in none of the notes` });
   const stems = [...facts.known].map((f) => f.toLowerCase());
-  const ghosts = [...new Set((said.match(FILE) ?? []).filter((f) => !stems.some((k) => k === f.toLowerCase() || k.endsWith(f.toLowerCase())) && !asked.includes(f)))];
+  const written = facts.all.toLowerCase(); // a file inside an email or an archive is named in the notes only
+  const ghosts = [...new Set((said.match(FILE) ?? []).filter((f) => !stems.some((k) => k === f.toLowerCase() || k.endsWith(f.toLowerCase()))
+    && !written.includes(f.toLowerCase()) && !asked.includes(f)))];
   if (ghosts.length) out.push({ kind: "file", what: ghosts, say: `there is no file called ${ghosts.join(", ")}` });
   if (owed) {
     const named = facts.files.filter((f) => said.includes(f) || said.includes(f.replace(/\.\w+$/, "")));

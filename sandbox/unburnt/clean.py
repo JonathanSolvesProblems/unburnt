@@ -139,6 +139,12 @@ NO_PAGES = {"application/octet-stream", "application/x-dosexec", "application/x-
 OFFICE = {".docx", ".docm", ".doc", ".dotx", ".rtf", ".odt", ".xlsx", ".xlsm", ".xls", ".ods", ".csv", ".pptx", ".pptm", ".ppt", ".odp"}
 
 
+def copy_name(src: Path, end: str) -> str:
+    """memo.docx and memo.pdf can arrive together, and the second copy must not replace the first."""
+    twin = any(p.stem == src.stem and p.name != src.name for p in src.parent.iterdir() if p.is_file())
+    return f"{src.name if twin else src.stem}.unburnt{end}"
+
+
 def _image_pdf(src: Path, out: Path) -> Path:
     """Every page of a scan, the right way up, one page dot per image dot unless the scan says it is finer."""
     with Image.open(src) as im:
@@ -324,7 +330,7 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
             raise RuntimeError("no pages rendered")
         doc.set_metadata({})
         doc.del_xml_metadata()
-        out = out_dir / f"{src.stem}.unburnt.pdf"
+        out = out_dir / copy_name(src, ".pdf")
         doc.save(out, garbage=4, deflate=True)
         doc.close()
     return {"mode": "pixels", "output": str(out), "pages": len(done), "dpi": dpi,
@@ -339,7 +345,7 @@ def strip(src: Path, out_dir: Path) -> dict:
     from libmat2 import parser_factory
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"{src.stem}.unburnt{src.suffix}"
+    out = out_dir / copy_name(src, src.suffix)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / src.name
         shutil.copyfile(src, tmp)  # contents only: no timestamps or owner carried over

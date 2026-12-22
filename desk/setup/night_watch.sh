@@ -16,9 +16,10 @@ old=$(openclaw automations list --json 2>/dev/null | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
 jobs = d if isinstance(d, list) else d.get('jobs') or d.get('automations') or []
-print(' '.join(j['id'] for j in jobs if j.get('name') == '$NAME'))" || true)
+print(' '.join(j['id'] for j in jobs if j.get('name') == '$NAME'))") \
+  || { echo "could not read the list of automations, so nothing was changed. Is the gateway up? (openclaw gateway status)"; exit 1; }
 for id in $old; do openclaw automations rm "$id" >/dev/null && echo "removed the earlier watch"; done
-[ "${1:-on}" = off ] && exit 0
+[ "${1:-on}" = off ] && { echo "the night watch is off"; exit 0; }
 
 CHANNEL=$(python3 -c "import json, os; print(json.load(open(os.path.expanduser('~/unburnt-bin/mm.json')))['channel_id'])")
 cp "$REPO/desk/inbox_watch.py" ~/unburnt-bin/

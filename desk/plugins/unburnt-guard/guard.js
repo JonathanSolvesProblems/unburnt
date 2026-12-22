@@ -11,6 +11,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const SCHEME = /\b([a-z][a-z0-9+.-]{1,20}):[\\/]{2,}([^\s\\/"'<>)\]]*)/gi;
+const BARE = /\b(https?|ftp|wss?):([\\/]?)(?![\\/])([^\s\\/"'<>)\]]+)/gi; // https:/host and https:host: a browser reads both
+const CODES = /&(?:#(\d{2,6})|#x([0-9a-f]{2,5})|(colon|sol|period|excl|lbrack|lsqb));?/gi; // Markdown reads &#104;ttps as https
+const NAMED = { colon: ":", sol: "/", period: ".", excl: "!", lbrack: "[", lsqb: "[" };
 const WWW = /(^|[^\w.-])(www\.[^\s\\/"'<>)\]]+)/gi;
 const UNC = /\\\\([a-z0-9][^\s\\/"'<>]*)(?=\\)/gi;
 const PROTOCOL_RELATIVE = /(\]\(|\]:\s*|=\s*["']?)\s*[\\/]{2}(?=[a-z0-9])/gi;
@@ -19,9 +22,13 @@ const dots = (host) => host.replace(/(?<!\[)[.\u3002\uff0e\uff61](?!\])/g, "[.]"
 
 /** Make every address in a piece of text dead, and turn pictures into plain links. */
 export function defang(text) {
+  const dead = (s) => (/^h(tt|xx)ps?$/i.test(s) ? `${s.replace(/tt/i, "xx")}:` : `${s}[:]`);
   return String(text)
-    .replace(/!(?=\s*\[)/g, "")                       // ![alt](x) and ![alt][ref]: no picture, no fetch
-    .replace(SCHEME, (_, s, h) => `${/^h(tt|xx)ps?$/i.test(s) ? s.replace(/tt/i, "xx") : `${s}[:]`}://${dots(h)}`)
+    .replace(CODES, (_, d, x, n) => (n ? NAMED[n.toLowerCase()] : String.fromCodePoint(Math.min(d ? Number(d) : parseInt(x, 16), 0x10ffff))))
+    .replace(/\\(?=:)/g, "")                          // https\://host: Markdown drops the backslash
+    .replace(/!+(?=\s*\[)/g, "")                      // ![alt](x) and ![alt][ref]: no picture, no fetch
+    .replace(SCHEME, (_, s, h) => `${dead(s)}//${dots(h)}`)
+    .replace(BARE, (_, s, slash, h) => `${dead(s)}${slash}${dots(h)}`)
     .replace(UNC, (_, h) => `\\\\${dots(h)}`)
     .replace(WWW, (_, before, h) => before + dots(h))
     .replace(PROTOCOL_RELATIVE, (_, before) => `${before}hxxp://`);
@@ -69,7 +76,9 @@ export function fewest(media, most = MOST) {
   const copies = media.filter((m) => !/\.md$/i.test(m)).slice(0, most / 2);
   const mine = new Set(copies.map(stem));
   const notes = media.filter((m) => /\.md$/i.test(m));
-  return [...copies, ...notes.filter((m) => mine.has(stem(m))), ...notes.filter((m) => !mine.has(stem(m)))].slice(0, most);
+  // memo.docx.unburnt.pdf (there was a memo.pdf too) goes with memo.docx.md, 07-hr.unburnt.pdf with 07-hr.docx.md
+  const goes = (m) => mine.has(stem(m)) || mine.has(path.basename(m).replace(/---[0-9a-f-]{36}(?=\.\w+$)/i, "").replace(/\.md$/i, ""));
+  return [...copies, ...notes.filter(goes), ...notes.filter((m) => !goes(m))].slice(0, most);
 }
 
 /** Rewrite one outgoing reply. Returns the safe payload and what was taken out of it. */
@@ -113,7 +122,7 @@ export function guardReply(payload, { workspace, staged = null, notices = [] }) 
 
 /** An address anywhere in a tool's parameters, however deep. */
 export function hasAddress(v) {
-  if (typeof v === "string") return /^\s*(?:[a-z][a-z0-9+.-]*:[\\/]{2}|[\\/]{2}[a-z0-9]|data:)/i.test(v);
+  if (typeof v === "string") return /^\s*(?:(?:https?|ftp|wss?):|[a-z][a-z0-9+.-]*:[\\/]{2}|[\\/]{2}[a-z0-9]|data:)/i.test(v);
   if (Array.isArray(v)) return v.some(hasAddress);
   if (v && typeof v === "object") return Object.values(v).some(hasAddress);
   return false;
@@ -154,6 +163,16 @@ const same = (a, b) => {
     return false;
   }
 };
+
+/** What in the workspace is not as it was when the desk was last installed. Null when there is no installed
+ *  copy yet. An upgrade must not make a file the sandbox planted the desk's own (desk/setup/guard.sh). */
+export function unexpected(workspace, store, refreshed = []) {
+  const want = walk(store);
+  if (!want.length) return null;
+  return controlled(workspace).filter((f) => !refreshed.includes(f.split(path.sep).join("/")))
+    .filter((f) => !want.includes(f) || !same(path.join(workspace, f), path.join(store, f)))
+    .map((f) => `${f} (${want.includes(f) ? "changed" : "added"})`);
+}
 
 /** Copy the desk's instructions somewhere the sandbox never syncs to. Run once, at install. */
 export function takePristine(workspace, store) {

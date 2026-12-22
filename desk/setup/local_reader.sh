@@ -13,9 +13,11 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd); export PATH="$HOME/.local/node/bin:$PATH"
 MODEL=${UNBURNT_READER_MODEL:-nemotron-3.5-bolt:e4b}; OLLAMA=v0.40.25
 use() {
-  cp "$REPO/policies/$1.yaml" ~/.openclaw/policies/"$1".yaml && chmod 600 ~/.openclaw/policies/"$1".yaml
-  bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/"$1".yaml "$(mktemp -d)" "$REPO/policies/$2.yaml" | grep -q "^result: within_boundary" \
+  # Proved first, on a copy: the desk may be running on the file of this name right now.
+  local try; try=$(mktemp -d); cp "$REPO/policies/$1.yaml" "$try/$1.yaml"; chmod 600 "$try/$1.yaml"
+  bash "$REPO/redteam/prove.sh" "$try/$1.yaml" "$(mktemp -d)" "$REPO/policies/$2.yaml" | grep -q "^result: within_boundary" \
     || { echo "policy $1: NOT proved within policies/$2.yaml; nothing changed"; exit 1; }
+  mv "$try/$1.yaml" ~/.openclaw/policies/"$1".yaml
   openclaw config set plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/$1.yaml" >/dev/null
   systemctl --user restart openclaw-gateway
   echo "the desk now runs on policies/$1.yaml (proved within policies/$2.yaml)"

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { factsOf, problems, stillStarting } from "./brief.js";
+import { factsOf, problems, reported, stillStarting } from "./brief.js";
 import { guardReply, hasAddress, restorePristine } from "./guard.js";
 
 const HOME = path.join(os.homedir(), ".openclaw", "unburnt-guard");
@@ -67,7 +67,22 @@ export default {
 
     // The last answer of a turn, before anyone sees it. Twice at most it goes back to the agent; after
     // that it goes out with the problem written under it (needs hooks.allowConversationAccess).
-    let open = null;
+    // By conversation: a brief written for the night watch must not mark the reporter's own chat.
+    const open = new Map();
+    const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+    const failedBrief = (key, text) => {
+      if (open.has(key)) return key;
+      // A brief from its own session can be delivered under the channel's name: then its words say whose it is.
+      return [...open.keys()].find((k) => flat(text).length > 40 && open.get(k).said.includes(flat(text).slice(0, 200)));
+    };
+    const delivered = (mark, files) => {
+      fs.writeFileSync(TOLD, mark);
+      try {
+        reported(workspace, files);
+      } catch (e) {
+        log({ guard: "brief", reported: String(e?.message ?? e) });
+      }
+    };
     api.on("before_agent_finalize", (event, ctx) => {
       if (!isDesk(event, ctx)) return;
       if (stillStarting(event.messages)) { // the first sandbox after a change to its image takes minutes, and a small model gives up
@@ -75,20 +90,22 @@ export default {
         const instruction = `${CHECK} nothing has failed. The sandbox was still being made when your command ran. Run the same command again now, and carry on with the skill from there.`;
         return { action: "revise", reason: instruction, retry: { instruction, idempotencyKey: "unburnt-starting", maxAttempts: 3 } };
       }
+      const key = keyOf(event, ctx) ?? "";
       const facts = factsOf(workspace);
       const owed = Boolean(facts.mark) && facts.mark !== told();
       const found = problems(event.lastAssistantMessage, facts, { owed, asked: askedIn(event.messages) });
       if (!found.length) {
-        if (owed) fs.writeFileSync(TOLD, facts.mark);
-        open = null;
+        if (owed) delivered(facts.mark, facts.files);
+        open.delete(key);
         return;
       }
       const why = found.map((p) => p.say).join("; ");
-      open = { found, why, mark: facts.mark, digest: found.some((p) => p.kind !== "number" && p.kind !== "file") ? facts.digest : "" };
+      const digest = found.some((p) => p.kind !== "number" && p.kind !== "file") ? facts.digest : "";
+      open.set(key, { why, digest, mark: owed ? facts.mark : null, files: facts.files, said: flat(event.lastAssistantMessage) });
       log({ guard: "brief", sentBack: found.map((p) => p.kind), what: found.flatMap((p) => p.what) });
       const instruction = [
         `${CHECK} your answer was not sent to the reporter, because ${why}.`,
-        open.digest && `What the tools found:\n${open.digest}`,
+        digest && `What the tools found:\n${digest}`,
         "Write the whole brief again as your answer, in the order step 5 of the skill gives, with the MEDIA lines last."
         + " Copy numbers and file names from the notes or leave them out. No announcement and no word about this check: the reporter reads only what you write next.",
       ].filter(Boolean).join("\n\n");
@@ -100,10 +117,12 @@ export default {
       if (!isDesk(event, ctx)) return;
       try {
         check("before the reply");
-        if (open && event.payload?.text) { // sent although it did not pass: say so, and give the facts
-          notices.push(`I could not get this brief right: ${open.why}. Check it against the notes.${open.digest ? ` What the tools found:_\n\n${open.digest}\n\n_End of the tools' list.` : ""}`);
-          if (open.mark) fs.writeFileSync(TOLD, open.mark);
-          open = null;
+        const key = event.payload?.text ? failedBrief(keyOf(event, ctx) ?? "", event.payload.text) : undefined;
+        if (key !== undefined) { // sent although it did not pass: say so, and give the facts
+          const was = open.get(key);
+          notices.push(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? ` What the tools found:_\n\n${was.digest}\n\n_End of the tools' list.` : ""}`);
+          if (was.mark) delivered(was.mark, was.files);
+          open.delete(key);
         }
         const { payload, removed } = guardReply(event.payload, { workspace, staged, notices });
         notices = [];

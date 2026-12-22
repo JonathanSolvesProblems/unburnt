@@ -34,11 +34,29 @@ def files_in(paths: list[str]) -> list[Path]:
 
 
 def already(kept: Path, p: Path) -> bool:
-    """Is what we kept about this very file? A new file may arrive under an old name."""
+    """Is what we kept about this very file, and whole? A new file may arrive under an old name, and a file
+    whose words could not be read while the model server was down has to be read again."""
     try:
-        return json.loads(kept.read_text(encoding="utf-8")).get("sha256") == digest(p)
+        was = json.loads(kept.read_text(encoding="utf-8"))
+        return was.get("sha256") == digest(p) and bool(was.get("complete", True) or was.get("no_text"))
     except (OSError, ValueError, AttributeError):
         return False
+
+
+def not_told(save: Path) -> list[str]:
+    """Files of earlier scans that no brief has covered yet. A scan that was cut short must not drop them. The
+    guard keeps the list of what the reporter has been told; without it, a file with a note and a line is done."""
+    def kept(name: str) -> list[str] | None:
+        try:
+            v = json.loads((save / name).read_text(encoding="utf-8"))
+            return v if isinstance(v, list) else None
+        except (OSError, ValueError):
+            return None
+    told = kept(notes.TOLD)
+    before = kept(notes.BATCH) or []
+    if told is not None:
+        return [n for n in before if n not in told]
+    return [n for n in before if "\nWhat to do: " not in notes.text_of(save.parent / "notes" / f"{n}.md")]
 
 
 def digest(p: Path) -> str:
@@ -63,7 +81,11 @@ def cmd_scan(a) -> int:
         return 0
     if save:
         save.mkdir(parents=True, exist_ok=True)
-        (save / notes.BATCH).write_text(json.dumps([p.name for p in files]), encoding="utf-8")
+        earlier = [n for n in not_told(save) if a.new and (Path(a.dir) / n).is_file()]
+        (save / notes.BATCH).write_text(json.dumps(sorted({p.name for p in files} | set(earlier))), encoding="utf-8")
+        told = save / notes.TOLD
+        if told.is_file():  # a file that came again under an old name is news
+            told.write_text(json.dumps([n for n in json.loads(told.read_text(encoding="utf-8")) if n not in {p.name for p in files}]), encoding="utf-8")
     for p in files:
         r = inspect_file.inspect(p)
         print(inspect_file.to_text(r))
@@ -87,7 +109,9 @@ def cmd_read(a) -> int:
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
         if len(text.strip()) < 40:  # nothing, or a few words of a scan: too little to judge, so the words themselves are the answer
             few = inspect_file.defang(" ".join(text.split()))
-            print(f"READ {p.name}: " + (f'only these words in the file: "{few}"' if few else "no readable text in the file") + " (a picture or a scan needs a person's eyes)\n")
+            missed = inspect_file.defang("; ".join(report.errors))[:300]
+            print(f"READ {p.name}: " + (f'only these words in the file: "{few}"' if few else "no readable text in the file")
+                  + (f" (! parts of it could not be opened: {missed})" if missed else " (a picture or a scan needs a person's eyes)") + "\n")
             if save:
                 (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "no_text": True, "words": few, "complete": False, "passages": []},
                                                                      ensure_ascii=False), encoding="utf-8")
@@ -100,7 +124,9 @@ def cmd_read(a) -> int:
             failed += 1
             continue
         problems = [res["error"]] if res["error"] else []
-        if not problems and res["read"] < res["parts"]:
+        if report.errors:  # what the inspector could not open, the reader never saw
+            problems.append("part of the file could not be opened: " + "; ".join(report.errors)[:200])
+        if not res["error"] and res["read"] < res["parts"]:
             problems.append(f"the reader missed the control line in {res['parts'] - res['read']} of {res['parts']} parts")
         if len(text) > LONGEST:
             problems.append(f"only the first {LONGEST:,} characters were read")
@@ -141,7 +167,8 @@ def cmd_clean(a) -> int:
     print(json.dumps(inspect_file.defang_tree(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
-    left = [f for f in v.findings if f.severity == "high"]
+    # A stripped copy keeps its pictures, so dots that are only suspected in them count too.
+    left = [f for f in v.findings if f.severity == "high" or a.mode == "strip" and f.kind == "printer_dots"]
     name = Path(res["output"]).name
     copied(src, out_dir, mode=a.mode, output=str(res["output"]), high_left=None if v.errors else len(left),
            dot_pages=res.get("pages_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)

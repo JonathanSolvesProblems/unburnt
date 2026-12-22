@@ -26,16 +26,42 @@ class Piece:
 
 
 def safe_name(name: str) -> str:
-    """The file's own name with nothing in it that means something to a shell, a path or LibreOffice."""
+    """The file's own name with nothing in it that means something to a shell, a path or LibreOffice. Cut by
+    bytes, as Linux counts them: 80 Chinese characters are 240."""
+    def cut(s: str, most: int) -> str:
+        return s.encode("utf-8", "ignore")[:most].decode("utf-8", "ignore")
     name = re.sub(r"[^\w.\- ]", "_", Path(name.replace("\\", "/")).name).strip(". ") or "file"
     stem, dot, end = name.rpartition(".")
-    return f"{stem[:80]}.{end[:10]}" if dot else name[:80]
+    return f"{cut(stem, 120)}.{cut(end, 10)}" if dot else cut(name, 120)
+
+
+OOXML_NAMES = (".docx", ".docm", ".dotx", ".dotm", ".xlsx", ".xlsm", ".xltx", ".xltm", ".pptx", ".pptm", ".potx", ".potm", ".ppsx", ".ppsm")
+
+
+def office_zip(p: Path) -> str | None:
+    """An Office file is a zip too. Its own list of parts says so, whatever the file is called."""
+    try:
+        with zipfile.ZipFile(p) as z:
+            names = {n.replace("\\", "/").lstrip("/").lower() for n in z.namelist()}
+    except (zipfile.BadZipFile, OSError, ValueError):
+        return None
+    return "ooxml" if "[content_types].xml" in names else "odf" if "content.xml" in names else None
 
 
 def kind(p: Path, mime: str) -> str | None:
-    if mime == "message/rfc822" or p.suffix.lower() == ".eml":
+    end = p.suffix.lower()
+    if end == ".zip":
+        return "archive"
+    if mime == "message/rfc822" or end in (".eml", ".mht", ".mhtml") or mime.startswith(("text/", "message/", "application/x-mime")) and _is_mail(p):
         return "email"
-    return "archive" if mime == "application/zip" or p.suffix.lower() == ".zip" else None
+    return "archive" if (mime == "application/zip" or end in OOXML_NAMES and zipfile.is_zipfile(p)) and not office_zip(p) else None
+
+
+def _is_mail(p: Path) -> bool:
+    """A web page saved as one file is an email inside, and Word saves it under the name .doc."""
+    with p.open("rb") as f:
+        head = f.read(4000)
+    return bool(re.search(rb"^MIME-Version:", head, re.I | re.M) and re.search(rb"^Content-Type:\s*multipart/", head, re.I | re.M))
 
 
 def of_email(msg: email.message.EmailMessage) -> tuple[list[tuple[str, str]], list[Piece]]:
@@ -95,8 +121,14 @@ def opened(p: Path, mime: str) -> list[Piece] | None:
         return None
     msg = email.message_from_bytes(p.read_bytes(), policy=email.policy.default)
     bodies, attached = of_email(msg)
-    plain = [b for t, b in bodies if t == "text/plain" and not re.search(r"<(?:html|img|link|body)\b", b, re.I)]
-    words = "\n\n".join(plain or [_words(b) for _, b in bodies]).strip()
+    plain = "\n\n".join(b for t, b in bodies if t == "text/plain" and not re.search(r"<(?:html|img|link|body)\b", b, re.I)).strip()
+    rich = "\n\n".join(_words(b) for t, b in bodies if t != "text/plain" or re.search(r"<(?:html|img|link|body)\b", b, re.I)).strip()
+    # Most messages say everything twice, as text and as a web page. The one that says more goes in the copy,
+    # and the other with it when it says something else.
+    words, other = sorted((plain, rich), key=len, reverse=True) if 2 * len(plain) < len(rich) else (plain, rich)
+    has, more = (set(re.findall(r"\w+", x.lower())) for x in (words, other))
+    if more and len(more - has) > 0.3 * len(more):
+        words += "\n\n" + other
     head = [f"Subject: {msg.get('Subject', '(none)')}", f"Date: {msg.get('Date', '(none)')}", "Sender and delivery details: left out of this copy, see the note"]
     head += [f"Attached: {', '.join(a.name for a in attached)}"] * bool(attached)
     return [Piece("message.txt", ("\n".join(head) + "\n\n" + (words or "(no text)") + "\n").encode("utf-8-sig")), *attached]

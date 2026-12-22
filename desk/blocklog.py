@@ -307,6 +307,18 @@ def table(since: float) -> tuple[str, int, list[str]]:
     return "\n".join(lines), n, keys
 
 
+def run_start(sent: float) -> float | None:
+    """When the run that ended in this post began: the first line of the sandbox that was busy last before it. The
+    night watch posts on its own, with no request above it, and each of its runs gets a sandbox of its own."""
+    log_lines()
+    spans = []
+    for lines in LINES.values():
+        stamps = [t for t in (float(m[1]) for m in map(STAMP.match, lines) if m) if t <= sent + 60]
+        if stamps:
+            spans.append((max(stamps), min(stamps)))
+    return max(spans)[1] if spans else None
+
+
 def mm(method: str, path: str, body: dict | None = None) -> dict:
     c = json.loads(CREDS.read_text())
     req = urllib.request.Request(c["base_url"].rstrip("/") + "/api/v4" + path, method=method,
@@ -327,6 +339,8 @@ def post_under(post_id: str, wait: float) -> int:
         # The post time is the chat server's clock and the log stamps are the sandbox VM's: a minute
         # of slack keeps a VM clock that runs behind from dropping the first refusals.
         since = rp["create_at"] / 1000 - 60
+        if rp.get("user_id") == p.get("user_id"):  # the desk's own post starts this thread
+            since = max((run_start(p["create_at"] / 1000) or since) - 60, since - 6 * 3600)
         sf = STATE / f"{root}.json"
         done = set(json.loads(sf.read_text())) if sf.exists() else set()
         text, n, keys = table(since)

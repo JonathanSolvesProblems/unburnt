@@ -232,5 +232,19 @@ check("another program on the route is called out", "Check this" in text and "cu
 text = with_lines([])
 check("no route used: the sealed wording", "`sealed`" in text and "let one thing through" not in text, text)
 
+# 12. The night watch's brief starts its own thread, so the run began before the thread did
+line = lambda t: R.format(t=f"{t:.3f}") + "SSH:OPEN [INFO] ALLOWED x"  # noqa: E731
+
+
+def two_boxes():
+    blocklog.LINES.clear()
+    blocklog.LINES.update({"oc-day": [line(100.0), line(400.0)], "oc-night": ["# attach", line(1000.0), line(1500.0), line(1700.0)]})
+    return dict(blocklog.LINES)
+
+
+blocklog.log_lines = two_boxes
+check("a brief with no request above it: the run starts with its own sandbox", blocklog.run_start(1710.0) == 1000.0, blocklog.run_start(1710.0))
+check("an earlier run is not mixed in", blocklog.run_start(420.0) == 100.0, blocklog.run_start(420.0))
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)

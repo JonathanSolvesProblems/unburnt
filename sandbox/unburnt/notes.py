@@ -21,7 +21,7 @@ ADDRESS = re.compile(r"h(?:xx|tt)ps?://[^\s\"'<>]+|\\\\[^\s\"'<>]+")
 
 
 NO_TEXT = "no text to read"
-BATCH = "batch.json"
+BATCH, TOLD = ".batch.json", ".told.json"  # the files the next brief is about, and those the reporter has had one for
 READY = """NEXT: every note is written. Your next message is the brief itself, for the reporter, with nothing before it:
 - one line of counts
 - the three that matter most, worst first (the first three above unless you have a reason), each with what was found, as printed above, and what the reporter should do about it
@@ -40,12 +40,16 @@ def load(p: Path, sha: str) -> dict | None:
         return None
 
 
+def text_of(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 def kept_line(note: Path, sha: str) -> str | None:
     """The agent's line from the note as it stands: files done on an earlier day keep theirs."""
-    try:
-        old = note.read_text(encoding="utf-8")
-    except OSError:
-        return None
+    old = text_of(note)
     m = re.match(r"# .*\nWhat to do: (.+)\n", old)
     return m[1] if m and sha in old else None
 
@@ -117,12 +121,14 @@ def advice_in(text: str, names: list[str]) -> dict[str, str]:
     """`file: sentence` lines. A name may be cut short, as long as only one file starts that way."""
     out = {}
     for ln in text.splitlines():
-        ln = re.sub(r"^\s*(?:[-*]\s+|\d+[.)]\s+)", "", re.sub(r"[*`]{2,}|`", "", ln))
-        name, colon, said = ln.partition(":")
-        name, said = name.strip(), " ".join(said.split())
-        hits = [n for n in names if n == name] or [n for n in names if name and n.startswith(name)]
-        if colon and said and len(hits) == 1:
-            out[hits[0]] = said
+        ln = re.sub(r"[*`]{2,}|`", "", ln).strip()
+        for ln in (ln, re.sub(r"^(?:[-*]\s+|\d+[.)]\s+)", "", ln)):  # as written first: a file can be called "1. Contract.pdf"
+            name, colon, said = ln.partition(":")
+            name, said = name.strip(), " ".join(said.split())
+            hits = [n for n in names if n == name] or [n for n in names if name and n.startswith(name)]
+            if colon and said and len(hits) == 1:
+                out[hits[0]] = said
+                break
     return out
 
 

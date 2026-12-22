@@ -5,6 +5,7 @@ where it was found; deciding what to do about it is the agent's job.
 """
 from __future__ import annotations
 
+import base64
 import bisect
 import email
 import email.policy
@@ -69,10 +70,65 @@ ANY_PRINTER = re.compile(r"adobe pdf|microsoft (?:print to pdf|xps document writ
                          r"acrobat (?:distiller|pdfwriter)|microsoft (?:office )?document image writer|snagit(?: \d+)?|webex document loader|generic / text only|none", re.I)
 
 
+def is_text(data: bytes) -> bool:
+    """Text of some kind, whatever the file is called: the start of it reads as UTF-8, or it says it is UTF-16."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return True
+    try:
+        data[:8000].decode("utf-8")
+    except UnicodeDecodeError as e:
+        if e.start < min(len(data), 8000) - 4:  # not just a letter cut in two at the end
+            return False
+    return b"\0" not in data[:8000]
+
+
+AROUND = "".join(map(chr, range(33)))
+
+
+def as_read(u: str) -> str:
+    """An address the way a browser or Word takes it: character codes decoded ("&#104;ttp:"), spaces and
+    control characters around it dropped, tabs and line breaks inside it too."""
+    return re.sub(r"[\t\r\n]", "", html.unescape(u)).strip(AROUND)
+
+
+def remote(u: str) -> bool:
+    """Would opening this address leave the computer? "https:/host" and "https:host" count: a browser reads both."""
+    return bool(re.match(r"(?:https?|ftps?|wss?|smb|file):|[\\/]{2}", u, re.I)) and on_disk(u) is None
+
+
+def decoded(data: bytes) -> str:
+    """The characters of a text file or an XML part. Windows writes UTF-16 with a mark at the start; XML may do without."""
+    for mark, enc in ((b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"), (b"\xef\xbb\xbf", "utf-8-sig"), (b"<\0", "utf-16-le"), (b"\0<", "utf-16-be")):
+        if data.startswith(mark):
+            return data.decode(enc, "replace")
+    said = re.match(rb"<\?xml[^>]*\bencoding\s*=\s*[\"']([\w.-]+)", data[:200])
+    try:
+        return data.decode(said[1].decode() if said else "utf-8", "replace")
+    except LookupError:
+        return data.decode("utf-8", "replace")
+
+
+TAG = re.compile(r"<[^\s<>\"'/!?][^<>\"']*(?:(?:\"[^\"]*\"|'[^']*')[^<>\"']*)*>")
+ODD_TAG = re.compile(r"=\s*'|\s=\s*\"|=\s+\"|=\"[^\"<>]*>")
+
+
+def xml_text(data: bytes) -> str:
+    """An XML part in the one spelling the patterns below expect. XML allows others that Office reads just as
+    well: single quotes, spaces around the =, a bare > in an address, another prefix for Word's own tags."""
+    x = decoded(data)
+    if ODD_TAG.search(x):
+        x = TAG.sub(lambda m: re.sub(r"\s*=\s*(\"[^\"]*\"|'[^']*')",
+                                     lambda a: '="' + a[1][1:-1].replace('"', "&quot;").replace(">", "&gt;") + '"', m[0]), x)
+    for want, name in (("w", "wordprocessingml"), ("a", "drawingml")):
+        for had in set(re.findall(rf'xmlns(?::([\w.-]+))?="[^"]*/{name}/(?:2006/)?main"', x)) - {want}:
+            x = re.sub(rf"(?<=[<\s/]){re.escape(had)}:(?=\w)", f"{want}:", x) if had else re.sub(r"<(/?)([A-Za-z]\w*)(?=[\s/>])", rf"<\1{want}:\2", x)
+    return x
+
+
 def on_disk(target: str) -> str | None:
     """The path, when a link points at a disk and not at a network. Such a link calls nobody, but it can hold
     the name of the account that made it: file:///C:\\Users\\jsmith\\Templates\\memo.dotx."""
-    t = unquote(target)
+    t = unquote(target).strip(AROUND)
     t = re.sub(r"^file:/{2,4}(?=[A-Za-z]:|(?:Users|home|Volumes)/)", "", t, flags=re.I)
     if re.match(r"[A-Za-z]:[\\/]", t) or re.match(r"/?(?:Users|home|Volumes|private)/", t):
         return t
@@ -92,7 +148,9 @@ AUTO_FETCH_RELS = {
     "externalLink": "link to an external workbook, refreshed on open",
     "audio": "linked audio",
     "video": "linked video",
+    "media": "linked audio or video",
     "package": "linked package",
+    "mailMergeSource": "mail merge data source, contacted when the document is opened",
 }
 # Word field codes that fetch something. Matched only where Word keeps field codes, never in the words
 # of the document: "please link the report" is not a LINK field.
@@ -109,12 +167,28 @@ def field_codes(x: str) -> list[str]:
     return out
 
 
+def rtf_letters(raw: str) -> str:
+    """An .rtf may write any letter as a code: \\'68 or \\u104? is an h."""
+    raw = re.sub(r"\\u(-?\d{1,5}) ?\??", lambda m: chr(int(m[1]) % 65536), raw)
+    return re.sub(r"\\'([0-9a-f]{2})", lambda m: chr(int(m[1], 16)), raw, flags=re.I)
+
+
+def rtf_objects(raw: str) -> list[str]:
+    """The objects packed in an .rtf, which it writes as hexadecimal digits, as text in both of Windows' spellings."""
+    out = []
+    for g in re.findall(r"\\objdata\b([^{}]*)", raw):
+        digits = re.sub(r"\\[a-z]+-?\d* ?|[^0-9a-f]", "", g, flags=re.I)
+        data = bytes.fromhex(digits[:len(digits) // 2 * 2])
+        out += [data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")]
+    return out
+
+
 def old_field_codes(raw: str) -> list[str]:
     """The same for a .doc (codes sit between control characters) and an .rtf (in a \\fldinst group)."""
     out = re.findall(r"\x13([^\x13-\x15]{1,600})", raw)
     if raw.lstrip().startswith("{\\rtf"):
         for g in re.findall(r"\\fldinst(.{1,900})", raw, re.S):
-            g = g.split("\\fldrslt")[0].replace("\\\\", "\x00")
+            g = rtf_letters(g.split("\\fldrslt")[0]).replace("\\\\", "\x00")
             out.append(re.sub(r"\\[a-z]+-?\d* ?|\\\*|[{}\r\n]", "", g).replace("\x00", "\\"))
     return out
 
@@ -123,9 +197,10 @@ def field_finding(r: "Report", m: re.Match, where: str) -> None:
     """A field fetches what it names when the file opens. One that names a file on the author's own disk
     fetches nothing here, and its path says whose disk it was."""
     code = m.group(0)
-    named = re.findall(r'"([^"]+)"', code) or re.findall(r"(?:[A-Za-z]:\\|\\\\)\S+", code)
+    named = re.findall(r'["\u201c]([^"\u201d]+)["\u201d]', code)  # a cell range or a switch can be quoted while the path is not
+    named += re.findall(r"(?<!\S)(?:[A-Za-z]:[\\/]|[\\/]{2,4}[\w.-]+[\\/]|[a-z][a-z0-9+.-]+:)\S+", re.sub(r'["\u201c][^"\u201d]*["\u201d]', " ", code), re.I)
     # Word doubles every backslash in a field, so each name is judged both ways: all of them have to be on a disk.
-    disk = [(on_disk(t.strip()), on_disk(t.strip().replace("\\\\", "\\"))) for t in named]
+    disk = [(on_disk(as_read(t)), on_disk(as_read(t).replace("\\\\", "\\"))) for t in named]
     if disk and not m.group(1).upper().startswith("DDE") and all(None not in d for d in disk) and "://" not in code:
         for path in (d[1] for d in disk if FULL_PATH.match(d[1])):
             r.add("identifies_source", "high" if PATH_USER_RE.search(path) else "medium", where, "path on the computer where this was made", clip(path, 200))
@@ -289,6 +364,17 @@ def rows(x: str, shared: list[str]) -> str:
     return html.unescape("\n".join(out))
 
 
+def usual(name: str) -> str:
+    """A part's name in its usual spelling. Office does not mind capitals or a slash the other way."""
+    n = name.replace("\\", "/").lstrip("/")
+    known = {"xl/sharedstrings.xml": "xl/sharedStrings.xml", "docprops/app.xml": "docProps/app.xml", "docprops/custom.xml": "docProps/custom.xml"}
+    if n.lower() in known:
+        return known[n.lower()]
+    folder, slash, last = n.partition("/")
+    n = (folder.lower() if folder.lower() in ("word", "xl", "ppt") else folder) + slash + last
+    return n[:-5] + ".rels" if n.lower().endswith(".rels") else n
+
+
 PEOPLE = {  # parts that list the people who commented, and how each writes a name
     r"xl/comments\d*\.xml$|xl/comments/.*\.xml$": r"<(?:\w+:)?author>([^<]+)<",
     r"xl/persons/.*\.xml$": r'displayName="([^"]+)"',
@@ -303,42 +389,53 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
     except zipfile.BadZipFile as e:
         r.errors.append(f"zip: {e}")
         return
-    names, damaged = z.namelist(), []
+    damaged = []
 
-    def part(n: str) -> bytes:
-        """One damaged part must not hide what the others hold; it is reported at the end."""
+    def part(i: zipfile.ZipInfo) -> bytes:
+        """One damaged part must not hide what the others hold; it is reported at the end. By entry and not by
+        name: a file can hold two parts of one name, and Office may take the other one."""
         try:
-            return z.read(n)
+            return z.read(i)
         except Exception:  # noqa: BLE001
-            damaged.append(n)
+            damaged.append(i.filename)
             return b""
 
     texts: list[tuple[str, str]] = []
     shared = []
-    if "xl/sharedStrings.xml" in names:
-        shared = ["".join(re.findall(T, re.sub(r"<(?:\w+:)?rPh\b.*?</(?:\w+:)?rPh>", "", si, flags=re.S))) for si in re.findall(
-            r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", part("xl/sharedStrings.xml").decode("utf-8", "replace"), re.S)]
-    r.pictures = sum(bool(re.match(r"(?:word|xl|ppt)/media/.+\.(?:png|jpe?g|gif|bmp|tiff?|webp|heic|emf|wmf)$", n, re.I)) for n in names)
-    for n in names:
+    entries = [(usual(i.filename), i) for i in z.infolist() if not i.is_dir()]
+    for n, i in entries:
+        if n == "xl/sharedStrings.xml":
+            shared = ["".join(re.findall(T, re.sub(r"<(?:\w+:)?rPh\b.*?</(?:\w+:)?rPh>", "", si, flags=re.S))) for si in re.findall(
+                r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", xml_text(part(i)), re.S)]
+    r.pictures = sum(bool(re.match(r"(?:word|xl|ppt)/media/.+\.(?:png|jpe?g|gif|bmp|tiff?|webp|heic|emf|wmf)$", n, re.I)) for n, _ in entries)
+    for n, i in entries:
         if n.endswith(".rels"):
-            x = part(n).decode("utf-8", "replace")
-            for m in re.finditer(r"<Relationship\b[^>]*>", x):
+            x = xml_text(part(i))
+            for m in re.finditer(r"<(?:\w+:)?Relationship\b[^>]*>", x):
                 tag = m.group(0)
-                if 'TargetMode="External"' not in tag:
-                    continue
-                typ = re.search(r'Type="[^"]*/([^"/]+)"', tag)
-                tgt = re.search(r'Target="([^"]*)"', tag)
+                typ = re.search(r'\bType="[^"]*/([^"/]+)"', tag)
+                tgt = re.search(r'\bTarget="([^"]*)"', tag)
                 t = typ.group(1) if typ else "?"
-                target = (tgt.group(1) if tgt else "").replace("&amp;", "&")
-                if (path := on_disk(target)) is not None:
+                target = as_read(tgt.group(1) if tgt else "")
+                if not re.search(r'\bTargetMode="External"', tag, re.I) and not remote(target):
+                    continue
+                if target and (path := on_disk(target)) is not None:
                     if FULL_PATH.match(path):
                         r.add("identifies_source", "high" if PATH_USER_RE.search(path) else "medium", n, "path on the computer where this was made", clip(path, 200))
-                elif t in AUTO_FETCH_RELS:
-                    r.add("call_home", "high", n, AUTO_FETCH_RELS[t], clip(target, 200))
-                else:
+                    elif t != "hyperlink":  # looked for next to the document: fetched only if the document itself is on a server
+                        r.add("note", "low", n, f"linked {t}, looked for next to this file", clip(path, 200))
+                elif t == "hyperlink":
                     r.add("call_home", "low", n, f"external {t} (only on click)", clip(target, 200))
-        elif n.endswith(".xml") or n.endswith(".vml"):
-            x = part(n).decode("utf-8", "replace")
+                else:  # a kind of link nobody told me about is taken to load by itself
+                    r.add("call_home", "high", n, AUTO_FETCH_RELS.get(t, f"linked {t}, which may load when the document is opened"), clip(target, 200) or "(no address given)")
+        elif n.lower().endswith((".xml", ".vml")):
+            x = xml_text(part(i))
+            if n == "docProps/app.xml" and (base := re.search(r"<(?:\w+:)?HyperlinkBase>([^<]+)<", x)) and remote(as_read(base[1])):
+                r.add("call_home", "medium", n, "the address that every short link in this file starts from", clip(as_read(base[1]), 200))
+            if n == "xl/connections.xml":
+                for c in re.findall(r'\b(?:url|connection|sourceFile)="([^"]+)"', x):
+                    if found := URL_RE.findall(html.unescape(c)) + UNC_RE.findall(html.unescape(c)):
+                        r.add("call_home", "high", n, "data connection, contacted when the workbook refreshes", clip(" ".join(found), 200))
             for m in filter(None, map(FIELD_RE.match, field_codes(x))):
                 field_finding(r, m, n)
             if n.startswith("xl/"):
@@ -349,9 +446,9 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                 r.add("call_home", "high", n, "DDE link (runs a program or fetches data)", "")
             for path in set(PATH_USER_RE.findall(unquote(html.unescape(re.sub(r"<[^>]*>", lambda m: " ".join(re.findall(r'="([^"]*)"', m[0])), x))))):
                 r.add("identifies_source", "high", n, "folder named after the account of the person who made this", clip(path, 160))
-            if n.startswith(("word/", "xl/", "ppt/")):
+            if n.startswith(("word/", "xl/", "ppt/")) or re.search(r"<[wa]:t[ >]", x):  # the main part can sit anywhere in the package
                 plain = paragraphs(x)
-                if re.match(r"xl/worksheets/[^/]+\.xml$", n):
+                if re.match(r"xl/worksheets/[^/]+\.xml$", n) or re.search(r"<(?:\w+:)?sheetData\b", x):
                     plain = rows(x, shared)
                 elif re.match(r"xl/(?:threadedC|c)omments", n):
                     plain = html.unescape("\n".join("".join(re.findall(T, c)) for c in re.split(r"</(?:\w+:)?(?:comment|threadedComment)>", x))).strip()
@@ -362,7 +459,7 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                     if a.strip() and not a.startswith("tc=") and not NOBODYS_NAME.fullmatch(a.strip()):  # tc=: Excel's own marker for a threaded comment
                         r.add("identifies_source", "high", n, "name of a person who edited or commented", clip(a, 120))
                 # Only parts that hold the text people read; style definitions are not content.
-                if re.match(r"word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$", n):
+                if re.match(r"word/(?:document\d*|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$", n):
                     if re.search(r"<w:vanish/>|<w:vanish w:val=\"(?:1|true)\"", x):
                         r.add("hidden_content", "medium", n, "hidden text runs", "")
                     if re.search(r'<w:color w:val="(?:FFFFFF|ffffff)"', x):
@@ -381,12 +478,12 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                     for s in re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*state="(?:hidden|veryHidden)"', x):
                         r.add("hidden_content", "medium", n, "hidden worksheet", clip(s, 80))
         if re.match(r"xl/printerSettings/.*\.bin$|ppt/printerSettings/.*\.bin$|word/printerSettings/.*\.bin$", n):
-            b = part(n)
+            b = part(i)
             dev = b[:64].decode("utf-16-le", "ignore").split("\x00")[0].strip()
             if dev:
                 r.add("identifies_source", "low" if ANY_PRINTER.fullmatch(dev) else "high", n, "name of the printer the sender's computer used", clip(dev, 80))
         if n in ("docProps/custom.xml",):
-            x = part(n).decode("utf-8", "replace")
+            x = xml_text(part(i))
             for k, v in re.findall(r'name="([^"]+)"[^>]*>\s*<vt:\w+>([^<]*)<', x):
                 if v.strip():  # what SharePoint writes in every file it stores says little about who sent it
                     dull = re.match(r"ContentTypeId$|MediaServiceImageTags$|MSIP_Label_.*_(?!SiteId|Name)\w+$|Order$|xd_|Topics$|.*[Ll]anguage$|display_urn:schemas|_(?:NewReviewCycle|AdHocReviewCycleID|PreviousAdHocReviewCycleID)$", k)
@@ -394,11 +491,15 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
         if n.startswith(("word/embeddings/", "xl/embeddings/", "ppt/embeddings/")):
             r.add("hidden_content", "medium", n, "embedded object or file", "")
             if not n.endswith(".bin"):
-                inside(r, contents.Piece(Path(n).name, part(n)), "inside the document", depth)
+                inside(r, contents.Piece(Path(n).name, part(i)), "inside the document", depth)
+            else:
+                b = part(i)
+                for u in sorted({u for t in (b.decode("latin-1"), b.decode("utf-16-le", "ignore"), b[1:].decode("utf-16-le", "ignore")) for u in URL_RE.findall(t)}):
+                    r.add("call_home", "medium", n, "address in an embedded object: URL", clip(re.sub(r"[^\x21-\x7e].*", "", u), 200))
         if n.startswith(("word/media/", "ppt/media/", "xl/media/")) and n.lower().endswith((".jpg", ".jpeg", ".tif", ".tiff", ".heic")):
             with tempfile.TemporaryDirectory() as td:
                 q = Path(td) / Path(n).name
-                q.write_bytes(part(n))
+                q.write_bytes(part(i))
                 sub = Report(n, "", 0, "")
                 exif_metadata(sub, q)
                 for f in sub.findings:
@@ -410,6 +511,8 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
     for n, t in texts:
         scan_text_for_ai(r, t, n)
 
+
+OLD_NAMES = {".doc", ".dot", ".rtf", ".odt", ".xls", ".xlt", ".ods", ".ppt", ".pps", ".odp", ".docx", ".xlsx", ".pptx"}
 
 # A template on a disk, a share or a site. www.dot.gov is the Department of Transportation, not a template.
 TEMPLATE_RE = re.compile(r"(?:\b[A-Za-z]:[\\/](?!/)|\\\\|https?://[^/\s]+/)[^\x00-\x1f\"<>|]{1,200}?\.dot[mx]?(?!\.?\w)", re.I)
@@ -423,13 +526,13 @@ OTHER_OFFICE = {"docx": ({".doc", ".dot", ".rtf", ".odt", ".ott"}, ("application
 def inspect_odf(r: Report, p: Path) -> None:
     """OpenDocument files are zipped XML: what they load, who wrote them, and which template they came from."""
     with zipfile.ZipFile(p) as z:
-        parts = {n: z.read(n).decode("utf-8", "replace") for n in z.namelist() if re.search(r"(?:^|/)(?:content|styles|meta)\.xml$", n)}
+        parts = {n: xml_text(z.read(n)) for n in z.namelist() if re.search(r"(?:^|/)(?:content|styles|meta|settings)\.xml$", n)}
     for n, x in parts.items():
         for tag, to in re.findall(r'<([\w-]+:[\w-]+)\b[^>]*?\bxlink:href="([^"]+)"', x):
-            to = html.unescape(to)
+            to = as_read(to)
             if tag == "meta:template":
                 r.add("identifies_source", "medium", n, "template this file was made from", clip(to, 160))
-            elif re.match(r"[a-z][a-z0-9+.-]+://|\\\\|//", to, re.I):
+            elif remote(to) or re.match(r"[a-z][a-z0-9+.-]+://", to, re.I) and on_disk(to) is None:
                 click = tag in ("text:a", "draw:a")
                 r.add("call_home", "low" if click else "high", n, f"external link in {tag} " + ("(only on click)" if click else "(loaded when the document opens)"), clip(to, 200))
         if n.endswith("meta.xml"):
@@ -446,6 +549,8 @@ def inspect_other_office(r: Report, p: Path, to: str, work: Path, depth: int) ->
             odf = "content.xml" in z.namelist()
         if odf:
             inspect_odf(r, p)
+        else:  # .xlsb: its cells are packed, its links are not
+            inspect_ooxml(r, p, depth)
     else:
         data = p.read_bytes()
         known = []  # paths and printers explained below: a server's name in them is not a tracker
@@ -460,18 +565,26 @@ def inspect_other_office(r: Report, p: Path, to: str, work: Path, depth: int) ->
         for name in old_office.printers(data):
             r.add("identifies_source", "low" if ANY_PRINTER.fullmatch(name) else "high", "print settings", "name of the printer the sender's computer used", clip(name, 80))
             known.append(name)
-        for text in (data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")):
+        texts = [data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")]
+        if texts[0].lstrip().startswith("{\\rtf"):
+            texts[1:] = [rtf_letters(texts[0])]
+            for packed in rtf_objects(texts[0]):
+                for u in sorted({clip(re.sub(r"[^\x21-\x7e].*", "", u, flags=re.S), 200) for u in URL_RE.findall(packed) + UNC_RAW_RE.findall(packed)}):
+                    r.add("call_home", "high", "object packed in the file", "linked object, loaded when the document opens", u)
+        for text in texts:
             for m in filter(None, map(FIELD_RE.match, old_field_codes(text))):
                 field_finding(r, m, "raw bytes")
             for t in re.findall(r"\{\\\*\\template\s+([^{}]+)\}", text) + TEMPLATE_RE.findall(text):
-                disk = on_disk(t)
+                t = as_read(t)
+                disk = on_disk(t) or on_disk(t.replace("\\\\", "\\"))
                 known.append(t)
                 r.add(*(("call_home", "high") if disk is None else ("identifies_source", "high" if PATH_USER_RE.search(disk) else "medium")), "raw bytes",
                       "template this document is attached to" + (", loaded when it opens" if disk is None else ""), clip(t, 200))
             for path in sorted(set(PATH_USER_RE.findall(text))):
                 r.add("identifies_source", "high", "raw bytes", "folder named after the account of the person who made this", clip(path, 160))
-            for k in known:
-                text = text.replace(k, "\n")
+            for k in known:  # only whole addresses: a "template" called h must not take the h out of every http
+                if len(k) >= 8 and (URL_RE.match(k) or UNC_RE.match(k)):
+                    text = text.replace(k, "\n")
             text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ufffd\uffff]", "\n", text)
             for what, found in (("URL", URL_RE), ("Windows network path", UNC_RAW_RE)):
                 for u in sorted(set(found.findall(text))):  # whether it loads by itself cannot be told from here
@@ -543,13 +656,37 @@ def pdf_actions(r: Report, raw: str, p: Path) -> None:
             except Exception:  # noqa: BLE001  not a stream, or a broken one: the object itself is still read
                 return ""
 
-        def follow(text: str, deep: int = 3) -> str:
-            """The text with the objects it points to, a few steps down: an action, its script, the action after it."""
+        def after(text: str) -> list[str]:
+            """The actions that come next. /Next can hold one, or a list of them, and each can have its own."""
+            out = []
+            for m in re.finditer(r"/Next\s*(?:(\d+) \d+ R|\[)", text):
+                if m[1]:
+                    out.append(m[1])
+                    continue
+                deep, end = 1, m.end()
+                while deep and end < len(text):
+                    deep += {"[": 1, "]": -1}.get(text[end], 0)
+                    end += 1
+                out += re.findall(r"(\d+) \d+ R", re.sub(r"/(?:D|Dest|Parent|P)\s*\[[^\]]*\]", "", text[m.end():end]))
+            return out
+
+        def follow(text: str, deep: int = 3, seen: set | None = None) -> str:
+            """The text with the objects it points to, a few steps down: an action, its script, and every action after it."""
+            seen = set() if seen is None else seen
             m = re.match(r"\s*(\d+) \d+ R", text)
-            text = objects.get(m[1], "") + "\n" + stream(m[1]) if m else text
+            if m:
+                if m[1] in seen or len(seen) > 2000:
+                    return ""
+                seen.add(m[1])
+                text = objects.get(m[1], "") + "\n" + stream(m[1])
+            here = text
+            if re.match(r"\s*\[", here):  # the list itself, kept as an object of its own
+                here = "/Next " + here
+            for n in dict.fromkeys(after(here)):
+                text += "\n" + follow(f"{n} 0 R", deep, seen)
             if deep:
-                for n in dict.fromkeys(re.findall(r"/(?!Parent|P\b|Pg|Dest|Kids|Page|Contents|Resources|Annots)\w+\s+(\d+) \d+ R", text)[:40]):
-                    text += "\n" + follow(f"{n} 0 R", deep - 1)
+                for n in dict.fromkeys(re.findall(r"/(?!Next|Parent|P\b|Pg|Dest|Kids|Page|Contents|Resources|Annots)\w+\s+(\d+) \d+ R", here)[:40]):
+                    text += "\n" + follow(f"{n} 0 R", deep - 1, seen)
             return text[:400_000]
 
         for key, when in PDF_BY_ITSELF.items():
@@ -588,7 +725,7 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     qdf = workdir / "qdf.pdf"
     # What the file does is in its objects, not in its packed streams. Those are left packed and set aside:
     # a safe copy is all pictures, and unpacking 300 pages of them takes more memory than the sandbox has.
-    res = run(["qpdf", "--qdf", "--object-streams=disable", "--stream-data=preserve", str(p), str(qdf)], 300)
+    res = run(["qpdf", "--qdf", "--object-streams=disable", "--stream-data=preserve", "--decrypt", str(p), str(qdf)], 300)
     raw = re.sub(rb"(?<=\nstream\n).*?(?=\nendstream|endstream\n)", b"", (qdf if qdf.exists() else p).read_bytes(), flags=re.S).decode("latin-1")
     pdf_actions(r, raw, qdf if qdf.exists() else p)
     if res.returncode not in (0, 3):
@@ -607,12 +744,16 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     # Raster pages: colour scans, printer dots, QR codes.
     lst = run(["pdfimages", "-list", str(p)], 60).stdout.decode()
     r.pictures = sum(ln.split()[2] == "image" for ln in lst.splitlines()[2:] if len(ln.split()) > 2)
-    colour_imgs = []
+    colour_imgs, covered = [], {}  # covered: square inches of pictures of one resolution on a page
     for line in lst.splitlines()[2:]:
         c = line.split()
         if len(c) >= 14 and c[2] == "image" and c[5] in ("rgb", "cmyk", "icc", "index"):
             ppi = int(float(c[12]))
-            colour_imgs.append((int(c[0]), int(c[1]), ppi, min(int(c[3]), int(c[4])) < 4 * ppi))  # under 4 inches: a figure, not a page
+            wide, high = int(c[3]) / max(ppi, 1), int(c[4]) / max(ppi, 1)
+            colour_imgs.append((int(c[0]), int(c[1]), ppi, min(wide, high) < 4))  # under 4 inches: a figure, not a page
+            covered[int(c[0]), ppi] = covered.get((int(c[0]), ppi), 0) + wide * high
+    # A scanner can store one page as many strips. Together they are a page, whatever the size of each.
+    colour_imgs = [(page, num, ppi, small and covered[page, ppi] < 40) for page, num, ppi, small in colour_imgs]
     r.colour_scan = bool(colour_imgs)
     # Raw pictures, a few pages at a time: packing them as PNG only to unpack them again took longer than
     # every check together, and a report can have hundreds of pages.
@@ -695,6 +836,23 @@ def qr_finding(r: Report, seen: tuple[str, str], where: str) -> None:
 
 # ---------- images ----------
 
+def frames(p: Path, work: Path):
+    """Every picture in the file, with what to call it: a fax or a scanner puts each page of a letter in one TIFF."""
+    from PIL import Image, ImageSequence
+    try:
+        with Image.open(p) as im:
+            count = getattr(im, "n_frames", 1) if im.format == "TIFF" else 1
+            if count > 1:
+                for i, frame in enumerate(ImageSequence.Iterator(im), 1):
+                    frame.convert("RGB").save(work / f"{i}.png")
+                    yield work / f"{i}.png", f"page {i}"
+                    (work / f"{i}.png").unlink()
+                return
+    except OSError:  # a format Pillow does not know, or a damaged file: the checks below say so
+        pass
+    yield p, "image"
+
+
 def inspect_image(r: Report, p: Path, meta: dict) -> None:
     ppi = None
     r.pictures = 1
@@ -706,8 +864,10 @@ def inspect_image(r: Report, p: Path, meta: dict) -> None:
             except (TypeError, ValueError):
                 pass
             break
-    dots_finding(r, dots.analyse(p, ppi), "image")
-    qr_finding(r, qr_read(p), "image")
+    with tempfile.TemporaryDirectory() as td:
+        for img, where in frames(p, Path(td)):
+            dots_finding(r, dots.analyse(img, ppi), where)
+            qr_finding(r, qr_read(img), where)
     for k in meta:
         if k.endswith("ThumbnailImage") or k.endswith("PreviewImage"):
             r.add("hidden_content", "medium", k, "embedded thumbnail (may show the original before cropping or editing)", "")
@@ -715,27 +875,68 @@ def inspect_image(r: Report, p: Path, meta: dict) -> None:
 
 # ---------- web and mail ----------
 
-def inspect_markup(r: Report, text: str, where: str) -> None:
-    for m in re.finditer(r"""\b(src|srcset|href|data|poster|background|xlink:href|action|formaction)\s*=\s*["']?([^"'\s>]+)""", text, re.I):
-        attr, u = m.group(1).lower(), m.group(2)
+ATTR = re.compile(r"""\b(src|srcset|imagesrcset|srcdoc|href|data|poster|background|lowsrc|dynsrc|codebase|manifest|action|formaction)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", re.I)
+LOADS_HREF = {"image", "use", "feimage", "script", "include", "import", "xml-stylesheet"}  # everywhere else href is a link to click
+
+
+def css_letters(x: str) -> str:
+    """CSS may write any letter as a code: \\68 ttp is http."""
+    return re.sub(r"\\([0-9a-f]{1,6})\s?", lambda m: chr(min(int(m[1], 16), 0x10FFFF)), x, flags=re.I)
+
+
+def inspect_markup(r: Report, text: str, where: str, depth: int = 0) -> None:
+    flat = html.unescape(text)
+    base = beside = ""
+    for m in ATTR.finditer(text):
+        attr, said = m.group(1).lower(), as_read(m[2] or m[3] or m[4] or "")
         opened = max(0, text.rfind("<", 0, m.start()))
-        tag = text[opened: m.start()][:12].lower()
-        if URL_RE.match(u) or u.startswith("//") or u.startswith("\\\\"):
-            if tag.startswith("<link"):  # a feed or the page's own address is only named, a style sheet or an icon is fetched
+        tag = (re.match(r"<\??(?:\w+:)?([\w-]+)", text[opened:opened + 40]) or [""] * 2)[1].lower()
+        if attr == "srcdoc" and depth < 3:
+            inspect_markup(r, said, where, depth + 1)
+            continue
+        if depth < 3 and (page := re.match(r"data:(?:text/html|image/svg\+xml|application/xhtml\+xml)([^,]*),(.*)", said, re.I | re.S)):
+            body = unquote(page[2])
+            if "base64" in page[1].lower():
+                try:
+                    body = base64.b64decode(body + "=" * (-len(body) % 4)).decode("utf-8", "replace")
+                except ValueError:
+                    pass
+            inspect_markup(r, body, where, depth + 1)
+            continue
+        for u in ([c.split()[0] for c in said.split(",") if c.split()] if attr.endswith("srcset") else [said]):
+            if tag == "base":
+                base = u if remote(u) else ""
+                continue
+            if tag == "link":  # a feed or the page's own address is only named, a style sheet or an icon is fetched
                 rel = re.search(r"""\brel\s*=\s*["']?([^"'>]+)""", text[opened: text.find(">", m.end()) + 1 or None], re.I)
-                auto = not rel or bool(re.search(r"stylesheet|icon|pre|manifest", rel[1], re.I))
+                auto = not rel or bool(re.search(r"stylesheet|icon|pre|manifest", html.unescape(rel[1]), re.I))
             else:
-                auto = attr not in ("action", "formaction") and (not attr.endswith("href") or tag.startswith(("<image", "<use"))) and not tag.startswith("<a")
-            r.add("call_home", "high" if auto else "low", where,
-                  "remote resource loaded on open" if auto else "link (only on click)", clip(u, 200))
-    for m in re.finditer(r"url\(\s*['\"]?([^)'\"]+)|@import\s+['\"]([^'\"]+)", text, re.I):
-        u = m.group(1) or m.group(2)
-        if URL_RE.match(u) or u.startswith("//"):
+                auto = attr not in ("action", "formaction") and (attr != "href" or tag in LOADS_HREF) and tag != "a"
+            if remote(u):
+                r.add("call_home", "high" if auto else "low", where,
+                      "remote resource loaded on open" if auto else "link (only on click)", clip(u, 200))
+            elif auto and u and not re.match(r"#|[a-z][a-z0-9+.-]+:", u, re.I):
+                beside = beside or u
+    if base:
+        r.add("call_home", "high" if beside else "low", where, "the address every short link on this page starts from"
+              + (f", so {clip(beside, 60)} is loaded from there" if beside else " (only on click)"), clip(base, 200))
+    css = css_letters(flat)
+    for m in re.finditer(r"url\(\s*['\"]?([^)'\"]+)|@import(?:\s|/\*.*?\*/)*['\"]([^'\"]+)|image-set\(\s*['\"]([^'\"]+)", css, re.I):
+        u = as_read(m[1] or m[2] or m[3])
+        if remote(u):
             r.add("call_home", "high", where, "remote CSS resource loaded on open", clip(u, 200))
-    if re.search(r'http-equiv=["\']?refresh', text, re.I):
+    for u in re.findall(r"""<!ENTITY[^>]*?\b(?:SYSTEM|PUBLIC\s+["'][^"']*["'])\s+["']([^"']+)""", text):
+        if remote(as_read(u)):
+            r.add("call_home", "medium", where, "external entity, loaded by some programs", clip(as_read(u), 200))
+    for path in sorted(set(PATH_USER_RE.findall(unquote(flat)))):
+        r.add("identifies_source", "high", where, "folder named after the account of the person who made this", clip(path, 160))
+    if re.search(r'http-equiv\s*=\s*["\']?\s*refresh', flat, re.I):
         r.add("call_home", "high", where, "meta refresh (redirects on open)", "")
-    code = "\n".join(re.findall(r"<script\b[^>]*>(.*?)</script>", text, re.I | re.S) + re.findall(r"""\son[a-z]+\s*=\s*("[^"]*"|'[^']*')""", text, re.I))
-    if re.search(r"<script\b", text, re.I) or code:
+    code = "\n".join(re.findall(r"<(?:\w+:)?script\b[^>]*>(.*?)</(?:\w+:)?script\s*>", text, re.I | re.S)
+                     + re.findall(r"""\son[a-z]+\s*=\s*("[^"]*"|'[^']*')""", flat, re.I)
+                     + [html.unescape(c) for g in TAG.findall(text) for c in re.findall(r"""["'/\s]on[a-z]{3,}\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""", g, re.I)]
+                     + re.findall(r"""=\s*["']?\s*(javascript:[^"'>]*)""", flat, re.I))
+    if re.search(r"<(?:\w+:)?script\b", text, re.I) or code:
         far = re.search(r"https?:|//[a-z0-9-]+\.|\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.src\s*=|location\s*[.=]|importScripts|\bimport\s*\(|atob|eval|unescape|fromCharCode", code)
         r.add("call_home", "high" if far else "medium", where, "script that can reach out" if far else "script", "")
     if re.search(r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0", text, re.I):
@@ -818,27 +1019,36 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
         meta = exif_metadata(r, p)
         m = r.mime
         suffix = p.suffix.lower()
+        kind = contents.kind(p, m)
+        words = m not in ("text/rtf", "text/x-rtf", "application/rtf", "application/pdf") and (m.startswith("text/") or m == "image/svg+xml" or is_text(data))
         try:
+            # What a file is comes before what it is called: Word and Excel open a web page named .doc or .xls as one.
             if m == "application/pdf":
                 inspect_pdf(r, p, work, depth)
-            elif m.startswith(OOXML) or suffix in (".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm", ".dotx"):
+            elif kind == "email":
+                inspect_eml(r, p, depth)
+            elif kind == "archive":
+                for piece in contents.of_zip(p):
+                    inside(r, piece, "in the archive", depth)
+            elif words and suffix in OLD_NAMES and re.search(r"<[a-z!?]", text := decoded(data), re.I):
+                inspect_markup(r, text, f"web page named {suffix}")
+            elif zipfile.is_zipfile(p) and (m.startswith(OOXML) or suffix in contents.OOXML_NAMES or contents.office_zip(p) == "ooxml" and suffix != ".xlsb"):
                 inspect_ooxml(r, p, depth)
             elif to := next((k for k, (ends, mimes) in OTHER_OFFICE.items() if suffix in ends or m in mimes and suffix not in (".csv", ".txt")), None):
                 inspect_other_office(r, p, to, work, depth)
             elif m.startswith("image/") and m != "image/svg+xml":
                 inspect_image(r, p, meta)
-            elif contents.kind(p, m) == "email":
-                inspect_eml(r, p, depth)
-            elif contents.kind(p, m) == "archive":
-                for piece in contents.of_zip(p):
-                    inside(r, piece, "in the archive", depth)
             else:
-                text = data.decode("utf-8", "replace")
+                text = decoded(data)
                 if m in ("text/html", "image/svg+xml", "text/xml", "application/xml") or suffix in (".html", ".htm", ".svg", ".xml", ".md", ".xhtml"):
                     inspect_markup(r, text, suffix.lstrip(".") or "markup")
                 else:
-                    scan_refs(r, text, "raw bytes", "medium", "address in the file")
-                    scan_text_for_ai(r, text, "text")
+                    for t in [text] if words else [text, data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")]:
+                        scan_refs(r, t, "raw bytes", "medium", "address in the file")
+                    if words:
+                        scan_text_for_ai(r, text, "text")
+                    else:  # "nothing found" would be a false all clear
+                        r.add("note", "medium", "the whole file", "nothing here opens this kind of file: only its metadata and the addresses in its raw bytes were looked at", m)
         except subprocess.TimeoutExpired as e:
             r.errors.append(f"timeout: {e.cmd[0]}")
         except Exception as e:  # noqa: BLE001

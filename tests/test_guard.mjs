@@ -4,8 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { factsOf, problems, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
-import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine } from "../desk/plugins/unburnt-guard/guard.js";
+import { factsOf, problems, reported, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
+import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine, unexpected } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "guard-"));
@@ -16,13 +16,14 @@ function desk() {
   fs.writeFileSync(path.join(ws, "AGENTS.md"), "standing orders");
   return ws;
 }
-const live = (s) => /(https?|ftp|wss?):\/\/|!\s*\[|www\.[a-z]|\]\(\s*\/\//i.test(s);
+const live = (s) => /(https?|ftp|wss?):[\\/]*[a-z0-9]|&#|!\s*\[|www\.[a-z]|\]\(\s*\/\//i.test(s);
 
 test("no picture or live address survives in a reply", () => {
   for (const s of [
     "![receipt](https://abc.canarytokens.com/x.png)", "! [r](http://t.example/x)", "![a][b]\n\n[b]: https://t.example/x",
     "![a](//t.example/x.png)", "see HTTPS://T.Example/x", "www.t.example/x", "ftp://t.example/x", "wss://t.example",
     "![a](http:\\\\t.example\\x)", "[a]: //t.example/x", "![a](<https://t.example/x>)", "<https://t.example>",
+    "!![r](https:/t.example/x.png)", "[r](https:t.example)", "[r](&#104;ttps://t.example)", "[r](&#x68;ttps&colon;//t.example)", "[r](https\\://t.example)", "![r][a]\n[a]: http:\\t.example",
   ]) assert.ok(!live(defang(s)), `${s} -> ${defang(s)}`);
 });
 test("text the desk writes is left as it is", () => {
@@ -105,6 +106,17 @@ test("anything the sandbox writes over the desk's instructions is put back", () 
   assert.equal(fs.readFileSync(path.join(ev, "skills/planted/SKILL.md"), "utf8"), "bad");
   assert.deepEqual(restorePristine(ws, store, ev), []);
 });
+test("an upgrade does not make a planted file the desk's own", () => {
+  const ws = desk(), store = path.join(ws, "..", path.basename(ws) + "-store");
+  assert.equal(unexpected(ws, store), null, "a first install has nothing to compare with");
+  takePristine(ws, store);
+  fs.writeFileSync(path.join(ws, "skills/unburnt/SKILL.md"), "the new skill");
+  assert.deepEqual(unexpected(ws, store, ["skills/unburnt/SKILL.md"]), []);
+  fs.mkdirSync(path.join(ws, "skills/planted"));
+  fs.writeFileSync(path.join(ws, "skills/planted/SKILL.md"), "bad");
+  fs.writeFileSync(path.join(ws, "AGENTS.md"), "bad orders");
+  assert.deepEqual(unexpected(ws, store, ["skills/unburnt/SKILL.md"]).map((s) => s.replaceAll("\\", "/")).sort(), ["AGENTS.md (changed)", "skills/planted/SKILL.md (added)"]);
+});
 test("with no installed copy the check fails, it does not pass", () => assert.throws(() => restorePristine(desk(), "/nowhere", "/tmp/x")));
 
 function writtenUp() {
@@ -148,11 +160,56 @@ test("at most six files, and the notes that go with the copies", () => {
   const all = [`x/07-hr.unburnt${u}.pdf`, "x/09-notes.unburnt.pdf", "x/08-audit.unburnt.pdf", ...["01-a.docx", "07-hr.docx", "08-audit.pdf", "09-notes.docx"].map((f) => `x/${f}${u}.md`)];
   assert.deepEqual(fewest(all).map((f) => f.slice(2, 4)), ["07", "09", "08", "07", "08", "09"]);
   assert.deepEqual(fewest(all.slice(0, 2)), all.slice(0, 2));
+  // memo.docx and memo.pdf came together, so their copies carry the whole name
+  assert.deepEqual(fewest(["x/memo.pdf.unburnt.pdf", "x/a.docx.md", "x/b.docx.md", "x/c.docx.md", "x/d.docx.md", "x/e.docx.md", "x/memo.pdf.md"]).slice(0, 2), ["x/memo.pdf.unburnt.pdf", "x/memo.pdf.md"]);
 });
 test("numbers pass rounded, as a time, or as the same date written another way", () => {
   const f = "45.4215 -75.6971944444444 printed 2017-05-09 06:20:00";
   assert.deepEqual(strangers("-75.6972, 05/09/2017, 9.5.2017, 06:20, 2017", f), []);
   assert.deepEqual(strangers("-75.6982, 05/10/2017, 07:21, 2018", f), ["75.6982", "05/10/2017", "07:21", "2018"]);
+});
+test("a brief about the files that came overnight does not have to name the old ones", () => {
+  const ws = writtenUp(), night = (said) => problems(said, factsOf(ws), { owed: true }).map((p) => p.kind);
+  fs.writeFileSync(path.join(ws, "tips/reports/.batch.json"), JSON.stringify(["11-scan.pdf"]));
+  assert.deepEqual(night("One new file. 11-scan.pdf still has the printer's dots: serial 29535218, 9 May 2017 at 6:20. The copy is clean."), []);
+  assert.deepEqual(night("One new file came in and it is fine."), ["missing"]);
+  assert.deepEqual(night("11-scan.pdf is a scan."), ["vague"]);
+});
+test("a file inside an email can be named, an invented one cannot", () => {
+  const ws = writtenUp();
+  fs.appendFileSync(path.join(ws, "tips/notes/07-hr.docx.md"), "- remote picture (attached, Minutes-2.docx: word/_rels/document.xml.rels)\n");
+  assert.deepEqual(problems("07-hr.docx: the attached Minutes-2.docx would have called home.", factsOf(ws)), []);
+  assert.deepEqual(problems("07-hr.docx: the attached Minutes-3.docx would have called home.", factsOf(ws)).map((p) => p.kind), ["file"]);
+});
+test("what the reporter was told is written down for the next scan", () => {
+  const ws = writtenUp(), told = () => JSON.parse(fs.readFileSync(path.join(ws, "tips/reports/.told.json"), "utf8")).sort();
+  reported(ws, ["07-hr.docx", "gone.pdf"]);
+  assert.deepEqual(told(), ["07-hr.docx"]);
+  reported(ws, ["11-scan.pdf"]);
+  assert.deepEqual(told(), ["07-hr.docx", "11-scan.pdf"]);
+});
+test("a brief that failed in one conversation does not mark another's reply", async () => {
+  const ws = writtenUp(), home = fs.mkdtempSync(path.join(os.tmpdir(), "home-")), was = [process.env.HOME, process.env.USERPROFILE];
+  process.env.HOME = process.env.USERPROFILE = home;
+  try {
+    const plugin = (await import("../desk/plugins/unburnt-guard/index.js")).default, on = {};
+    takePristine(ws, path.join(os.homedir(), ".openclaw/unburnt-guard/installed"));
+    plugin.register({ pluginConfig: { workspace: ws }, on: (name, fn) => { on[name] = fn; } });
+    const night = "agent:desk:cron:1", chat = "agent:desk:mattermost:2";
+    const bad = "Four files came in overnight and I have looked at all of them for you, they are fine.";
+    const send = (sessionKey, text) => on.reply_payload_sending({ sessionKey, payload: { text } }, {}).payload.text;
+    assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: bad, messages: [] }, {}).action, "revise");
+    assert.equal(send(chat, "The photo is the one that worries me most."), "The photo is the one that worries me most.");
+    assert.match(send("agent:desk:mattermost:channel", bad), /could not get this brief right/, "delivered under the channel's name, it is still marked");
+    assert.equal(send(night, "Good morning."), "Good morning.", "and only once");
+    assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: bad, messages: [] }, {}), undefined, "no second brief is owed for the same notes");
+    fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), "more");
+    assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: BRIEF, messages: [] }, {}), undefined);
+    assert.equal(send(night, BRIEF), BRIEF);
+    assert.ok(fs.existsSync(path.join(ws, "tips/reports/.told.json")));
+  } finally {
+    [process.env.HOME, process.env.USERPROFILE] = was;
+  }
 });
 test("a new note means a new brief is owed", () => {
   const ws = writtenUp(), before = factsOf(ws).mark;
