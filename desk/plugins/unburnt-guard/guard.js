@@ -23,9 +23,14 @@ const dots = (host) => host.replace(/(?<!\[)[.\u3002\uff0e\uff61](?!\])/g, "[.]"
 /** Make every address in a piece of text dead, and turn pictures into plain links. */
 export function defang(text) {
   const dead = (s) => (/^h(tt|xx)ps?$/i.test(s) ? `${s.replace(/tt/i, "xx")}:` : `${s}[:]`);
-  return String(text)
-    .replace(CODES, (_, d, x, n) => (n ? NAMED[n.toLowerCase()] : String.fromCodePoint(Math.min(d ? Number(d) : parseInt(x, 16), 0x10ffff))))
-    .replace(/\\(?=:)/g, "")                          // https\://host: Markdown drops the backslash
+  // Until nothing is left to decode: "&#38;colon;" is "&colon;" once and ":" twice, and what I send is read once more.
+  let s = String(text);
+  for (let was = ""; was !== s;) {
+    was = s;
+    s = s.replace(CODES, (_, d, x, n) => (n ? NAMED[n.toLowerCase()] : String.fromCodePoint(Math.min(d ? Number(d) : parseInt(x, 16), 0x10ffff))));
+  }
+  return s
+    .replace(/\\+(?=:)/g, "")                         // https\://host: Markdown drops the backslash
     .replace(/!+(?=\s*\[)/g, "")                      // ![alt](x) and ![alt][ref]: no picture, no fetch
     .replace(SCHEME, (_, s, h) => `${dead(s)}//${dots(h)}`)
     .replace(BARE, (_, s, slash, h) => `${dead(s)}${slash}${dots(h)}`)
@@ -169,9 +174,10 @@ const same = (a, b) => {
 export function unexpected(workspace, store, refreshed = []) {
   const want = walk(store);
   if (!want.length) return null;
-  return controlled(workspace).filter((f) => !refreshed.includes(f.split(path.sep).join("/")))
+  const have = controlled(workspace);
+  return [...new Set([...have, ...want])].filter((f) => !refreshed.includes(f.split(path.sep).join("/")))
     .filter((f) => !want.includes(f) || !same(path.join(workspace, f), path.join(store, f)))
-    .map((f) => `${f} (${want.includes(f) ? "changed" : "added"})`);
+    .map((f) => `${f} (${!have.includes(f) ? "missing" : want.includes(f) ? "changed" : "added"})`);
 }
 
 /** Copy the desk's instructions somewhere the sandbox never syncs to. Run once, at install. */

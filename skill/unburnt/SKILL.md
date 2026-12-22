@@ -91,8 +91,9 @@ first. Read each command's whole output before the next one.
    It numbers the files with something in them, what points most directly at one person first. Your
    part is one sentence per file that tells the reporter what to do with it: whether to quote,
    paraphrase or hold it back, whom it could expose, what to ask the source first. What points at the
-   source is never to be quoted or published. Say what to do,
-   not what was found: the findings are already in the note. Give the lines for all the files in
+   source is never to be quoted or published, and nobody goes looking for the source: never advise to
+   identify, trace or verify a sender. Say what to do, not what was found: the findings are already
+   in the note. Give the lines for all the files in
    one command:
 
        unburnt notes tips/inbox --advice - <<'END'
@@ -101,8 +102,8 @@ first. Read each command's whole output before the next one.
        END
 
    A line is left out, and it says so, when it holds a number or a quote that is not in that file's
-   findings, or when it sends out the very words that point at the source. Run the command again with
-   only the lines it still asks for.
+   findings. A line that sends out what points at the source, or goes after them, is replaced by the
+   desk's own. Run the command again with only the lines it still asks for.
 
 5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
    announcement. Something the reporter can read in a minute, in this order:
@@ -114,10 +115,11 @@ first. Read each command's whole output before the next one.
      home. If printer dots were decoded, say the safe copy has them removed. These facts are for the
      reporter only: never advise quoting, publishing or answering to a name, an address, a serial or
      a position that points at the source.
-   - The other numbered files, each by name with what was found, a few words each.
-   - What a person has to decide, or read themselves: quarantined files, files with no text, text
-     written to an AI.
-   - Every other file by name, on one line: the ones with a safe copy and nothing serious.
+   - The other numbered files, each on its own line: its name, what was found and what to do about it,
+     a few words each.
+   - The lists: which files have no safe copy, would have called home, hold text written to an AI or a
+     QR code, have no text for you to read, or are fine. `unburnt notes` prints them at the end: copy
+     them as they are.
 
    You cannot see what the sandbox blocked: the desk host posts OpenShell's own log in the
    thread after your reply. Do not claim anything was or was not blocked. Copy every number and file
@@ -125,9 +127,9 @@ first. Read each command's whole output before the next one.
    to you when they disagree.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
-   should read first, and their notes. `unburnt notes` prints the lines at the end of its list: copy
-   them as they are. Each goes on its own line at the very end of the reply, plain text, nothing
-   else on the line, no formatting:
+   should read first, and their notes. `unburnt notes` prints those lines last: copy them too, or
+   write the same for the three files you chose. Each goes on its own line at the very end of the
+   reply, plain text, nothing else on the line, no formatting:
 
        MEDIA:tips/clean/<copy>
        MEDIA:tips/notes/<file>.md

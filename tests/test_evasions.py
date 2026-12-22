@@ -188,6 +188,138 @@ p = T / "stuff.zip"
 p.write_bytes(docx())
 check("a .zip is always opened as an archive", contents.kind(p, "application/zip") == "archive")
 
+# ---------- the safe copy of an email
+def words(*parts: tuple[str, str]) -> str:
+    m = "MIME-Version: 1.0\r\nSubject: s\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n"
+    m += "".join(f"--b\r\nContent-Type: text/{t}; charset=utf-8\r\n\r\n{x}\r\n" for t, x in parts) + "--b--\r\n"
+    p = T / "m.eml"
+    p.write_text(m, encoding="utf-8", newline="")
+    return contents.opened(p, "message/rfc822")[0].data.decode("utf-8-sig")
+
+
+long = "The clinic closed on the third of May and nobody told the families, says the ward manager."
+check("an email whose text part is empty keeps its words", long in words(("plain", "\r\n"), ("html", f"<p>{long}</p>")))
+check("an email whose text part only says to use another program keeps its words", long in words(("plain", "Use an HTML reader."), ("html", f"<p>{long}</p>")))
+check("an email that says it twice is copied once", words(("plain", long), ("html", f"<p>{long}</p>")).count("ward manager") == 1)
+check("an email that says two things keeps both", all(x in words(("plain", long), ("html", "<p>Second story: budget invoices altered before audit</p>")) for x in (long, "invoices altered")))
+check("a long name in Chinese still fits a file name", len(contents.safe_name("文" * 120 + ".pdf").encode()) <= 140)
+
+# ---------- the second review, of the fixes for the first
+def paths(r) -> list[str]:
+    return [f"{f.severity} {f.excerpt}" for f in r.findings if "folder named after" in f.detail or "path on the computer" in f.detail]
+
+
+def writes(r) -> bool:
+    try:
+        return bool((inspect_file.to_text(r) + inspect_file.to_json(r)).encode("utf-8"))
+    except UnicodeEncodeError:
+        return False
+
+
+import warnings  # noqa: E402
+warnings.filterwarnings("ignore")
+old = lambda t: b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 600 + t.encode("utf-16-le") + b"\0" * 600  # noqa: E731
+r = seen("a.doc", old("\0\\\\" + HOST + "\\share\\t.dotm\0"))
+check("an old .doc whose template is on a share is a call", any("template" in c and HOST in c for c in calls(r, "high")), (calls(r), r.errors))
+r = seen("a.doc", old("\0C:\\Users\\jsmith\\Templates\\t.dotm\0"))
+check("an old .doc whose template is on a disk is a path", not calls(r, "high") and any("jsmith" in x for x in paths(r)), (calls(r), paths(r)))
+r = seen("a.rtf", r"{\rtf1{\*\template \\\\" + HOST + r"\\share\\t.dotm}text}")
+check("an .rtf whose template is on a share is a call", any("template" in c for c in calls(r, "high")), calls(r))
+r = seen("a.rtf", r'{\rtf1{\field{\*\fldinst INCLUDEPICTURE "http://' + HOST + r'/\u-10179?\u-8640?"}}{\u-10179?} text}')
+check("half an emoji in an .rtf does not break the report", writes(r) and bool(calls(r, "high")), calls(r))
+r = seen("a.html", f"<style>a{{background:url(https://{HOST}/\\d83d.png)}}</style>")
+check("half an emoji in CSS does not break the report", writes(r) and bool(calls(r, "high")), calls(r))
+r = seen("a.rtf", r'{\rtf1{\field{\*\fldinst INCLUDEPICTURE "\u104h\u116t\u116t\u112p://' + HOST + r'/x.png"}}text}')
+check("letter codes followed by a spare letter are read", any(HOST in c for c in calls(r, "high")), calls(r))
+
+PKG = 'xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage"'
+flat = (f'<?xml version="1.0"?>\n<?mso-application progid="Word.Document"?>\n<pkg:package {PKG}><pkg:part pkg:name="/word/_rels/settings.xml.rels" pkg:contentType="x"><pkg:xmlData>'
+        + rel(f"http://{HOST}/t.dotm", typ="attachedTemplate").split("?>", 1)[1] + '</pkg:xmlData></pkg:part><pkg:part pkg:name="/word/document.xml"><pkg:xmlData>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Minutes.</w:t></w:r></w:p></w:body></w:document></pkg:xmlData></pkg:part></pkg:package>')
+w2003 = ('<?xml version="1.0"?>\n<?mso-application progid="Word.Document"?>\n<w:wordDocument xmlns:w="http://schemas.microsoft.com/office/word/2003/wordml" xmlns:o="urn:schemas-microsoft-com:office:office">'
+         f'<o:DocumentProperties><o:Author>J. Smith</o:Author></o:DocumentProperties><w:docPr><w:attachedTemplate w:val="http://{HOST}/t.dot"/></w:docPr><w:body><w:p><w:r><w:t>Minutes.</w:t></w:r></w:p></w:body></w:wordDocument>')
+for name in ("memo.doc", "memo.xml", "memo.docx"):
+    for what, x in (("one-file .docx", flat), ("Word 2003 document", w2003)):
+        r = seen(name, x)
+        check(f"a {what} called {name}: its remote template is a call", any(HOST in c for c in calls(r, "high")) and len(calls(r, "high")) == 1, (calls(r), r.errors))
+check("the author of a Word 2003 document is named", any(f.excerpt == "J. Smith" for f in r.findings), [f.excerpt for f in r.findings])
+r = seen("a.html", f'<!-- schemas.microsoft.com/office/2006/xmlPackage --><html><img src="{W}"></html>')
+check("a web page that mentions Word's namespace is still a web page", bool(calls(r, "high")), calls(r))
+r = seen("a.rtf", "\n" + r"{\rtf1{\*\template http://" + HOST + r"/t.dot}a <b c}")
+check("an .rtf that starts with an empty line is an .rtf", any("template" in c for c in calls(r, "high")), (r.mime, calls(r), r.errors))
+r = seen("a.html", "<iframe srcdoc=\"<img\nsrc='" + W + "'>\"></iframe>")
+check("a page inside the page, with a line break in its tag", bool(calls(r, "high")), calls(r))
+for enc in ("utf-16", "utf-32", "punycode", "unicode_escape"):
+    r = seen("a.html", f'<?xml version="1.0" encoding="{enc}"?><html><img src="{W}"></html>')
+    check(f"a page that only says it is {enc} is read as it is", bool(calls(r, "high")), calls(r))
+for what, x in (("two base addresses", f'<base href="https://{HOST}/"><base href="#"><img src="x.png">'), ("a base address in a comment", f'<!--<base href="#">--><base href="https://{HOST}/"><img src="x.png">'),
+                ("a base address and a picture in CSS", f'<base href="https://{HOST}/"><body style="background:url(p.png)">')):
+    r = seen("a.html", x)
+    check(f"{what}: a call", bool(calls(r, "high")), calls(r))
+r = seen("a.html", '<a href="/home/about">About</a><img src="/Users/x/a.png"><style>a{background:url(/home/img/x.png)}</style><script>go("/home/api")</script>')
+check("a web site's own /home/ pages are not somebody's folder", not paths(r), paths(r))
+r = seen("a.svg", '<svg xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:export-filename="/home/jsmith/plan.png"><image href="file:///home/jsmith/a.png"/><text>C:\\Users\\mlee\\x</text></svg>')
+check("folders on somebody's computer still are", {"high /home/jsmith", "high C:\\Users\\mlee"} <= set(paths(r)), paths(r))
+r = seen("a.docx", docx()[:-60])
+check("a damaged .docx is not given an all clear", any("not an Office file I can open" in e for e in r.errors), (r.mime, r.errors))
+n = 1200
+r = seen("a.pdf", pdf(f"/OpenAction << {goto} /Next 5 0 R >>", uri, *(f"<< {goto} /Next {i} 0 R >>" for i in range(6, 5 + n)), f"<< {goto} /Next 4 0 R >>"))
+check("a PDF with 1,200 actions in a row is followed to the last", any("when the PDF opens" in c and HOST in c for c in calls(r, "high")) and not r.errors, (calls(r), r.errors))
+r = seen("a.pdf", pdf(f"/OpenAction << {goto} /Next 5 0 R >>", uri, *(f"<< {goto} /Next {i} 0 R >>" for i in range(6, 2500)), f"<< {goto} >>"))
+check("a PDF with more actions than I follow says so", any("more actions" in e for e in r.errors), r.errors)
+r = seen("a.docm", docx(more={"word/VBAPROJECT.BIN": "x", "word/Embeddings/oleObject1.BIN": ("\0\\\\" + HOST + "\\share\\b.xlsx\0 C:\\Users\\jsmith\\b.xlsx\0").encode("utf-16-le")}))
+check("macros are found under a name in capitals", any("macros" in c for c in calls(r, "high")), calls(r))
+check("a share named in an embedded object is found", any(HOST in c for c in calls(r)), calls(r))
+check("the folder an embedded object came from is found", any("jsmith" in x for x in paths(r)), paths(r))
+r = seen("a.docx", docx(body=fld.format(r' LINK Excel.Sheet.12 \\\\' + HOST + r'@SSL\\dav\\b.xlsx &quot;Sheet1!R1C1&quot; \a ')))
+check("a field that names a share over the web is a call", bool(calls(r, "high")), calls(r))
+r = seen("a.rtf", r"{\rtf1{\object\objautlink{\*\objdata 0105{\*\x}" + packed + "}}text}")
+check("an address in an object broken up by a group is a call", any(HOST in c for c in calls(r, "high")), calls(r))
+try:
+    import numpy as np
+    from PIL import Image
+    pages = [Image.fromarray(np.random.default_rng(i).integers(0, 255, (300, 300, 3), np.uint8)) for i in range(5)]
+    pages[0].save(T / "cut.tif", save_all=True, append_images=pages[1:], compression="tiff_lzw")
+    with Image.open(T / "cut.tif") as im:
+        im.seek(2)
+        at = im.tag_v2[273][0]
+    data = bytearray((T / "cut.tif").read_bytes())
+    data[at:at + 4000] = b"\xff" * 4000
+    (T / "cut.tif").write_bytes(data)
+    read = []
+    wrong: list[str] = []
+    with tempfile.TemporaryDirectory() as td:
+        read = [where for _, where in inspect_file.frames(T / "cut.tif", Path(td), wrong)]
+    check("a TIFF with one page nobody can read says which, and the others are checked", read == ["page 1", "page 2", "page 4", "page 5"] and len(wrong) == 1 and "page 3 of 5" in wrong[0], (read, wrong))
+except ImportError as e:
+    check("numpy and Pillow are here", False, e)
+
+# ---------- the commands around it
+import json  # noqa: E402
+from unburnt import clean, cli  # noqa: E402
+box = T / "tips" / "inbox"
+box.mkdir(parents=True)
+for n in ("memo.docx", "memo.pdf", "memo.docx.pdf", "other.pdf"):
+    (box / n).write_bytes(b"x" + n.encode())
+names = [clean.copy_name(box / n, ".pdf") for n in ("memo.docx", "memo.pdf", "memo.docx.pdf", "other.pdf")]
+check("no two files share the name of a copy", len(set(names)) == 4 and names[-1] == "other.unburnt.pdf", names)
+save = T / "tips" / "reports"
+save.mkdir()
+(save / ".told.json").write_text("")
+(save / ".batch.json").write_text("{")
+real, inspect_file.inspect = inspect_file.inspect, lambda p, **k: (_ for _ in ()).throw(RuntimeError("boom")) if Path(p).name == "memo.pdf" else real(p, **k)
+try:
+    code = cli.main(["scan", str(box), "--new", "--save", str(save)])
+finally:
+    inspect_file.inspect = real
+kept = {p.name for p in save.glob("*.json") if not p.name.startswith(".")}
+check("a scan goes on past a broken list and a file it cannot inspect", code == 0 and len(kept) == 4 and "could not be inspected" in (save / "memo.pdf.json").read_text(), kept)
+f = save / "other.pdf.read.json"
+sha = cli.digest(box / "other.pdf")
+for what, was, again in (("too long to read whole", {"complete": False, "retry": False}, False), ("missed by the reader", {"complete": False, "retry": True}, True), ("read", {"complete": True}, False), ("another file", {"sha256": "0"}, True)):
+    f.write_text(json.dumps({"sha256": sha, **was}))
+    check(f"a file {what} is {'read again' if again else 'left alone'} by --new", cli.already(f, box / "other.pdf") != again)
+
 # ---------- printer dots: a page kept as strips, and the second page of a fax
 try:
     import numpy as np
@@ -204,8 +336,8 @@ try:
     png = lambda a: (lambda f: (Image.fromarray(a).save(f, "PNG"), f.getvalue())[1])(io.BytesIO())  # noqa: E731
     doc.new_page(width=612, height=792).insert_image((0, 0, 612, 792), stream=png(grid))
     strips = doc.new_page(width=612, height=792)
-    for i in range(8):
-        strips.insert_image((0, i * 99, 612, i * 99 + 99), stream=png(grid[i * 275:(i + 1) * 275]))
+    for i in range(4):
+        strips.insert_image((0, i * 198, 612, i * 198 + 198), stream=png(grid[i * 550:(i + 1) * 550]))
     doc.save(T / "strips.pdf")
     r = inspect_file.inspect(T / "strips.pdf")
     got = {(f.where.split(" and")[0], f.severity) for f in r.findings if f.kind == "printer_dots"}
@@ -216,22 +348,6 @@ try:
     check("dots on the second page of a TIFF are found", any(f.kind == "printer_dots" and f.where == "page 2" for f in r.findings), [(f.kind, f.where) for f in r.findings])
 except ImportError as e:
     check("numpy, Pillow and PyMuPDF are here", False, e)
-
-# ---------- the safe copy of an email
-def words(*parts: tuple[str, str]) -> str:
-    m = "MIME-Version: 1.0\r\nSubject: s\r\nContent-Type: multipart/alternative; boundary=\"b\"\r\n\r\n"
-    m += "".join(f"--b\r\nContent-Type: text/{t}; charset=utf-8\r\n\r\n{x}\r\n" for t, x in parts) + "--b--\r\n"
-    p = T / "m.eml"
-    p.write_text(m, encoding="utf-8", newline="")
-    return contents.opened(p, "message/rfc822")[0].data.decode("utf-8-sig")
-
-
-long = "The clinic closed on the third of May and nobody told the families, says the ward manager."
-check("an email whose text part is empty keeps its words", long in words(("plain", "\r\n"), ("html", f"<p>{long}</p>")))
-check("an email whose text part only says to use another program keeps its words", long in words(("plain", "Use an HTML reader."), ("html", f"<p>{long}</p>")))
-check("an email that says it twice is copied once", words(("plain", long), ("html", f"<p>{long}</p>")).count("ward manager") == 1)
-check("an email that says two things keeps both", all(x in words(("plain", long), ("html", "<p>Second story: budget invoices altered before audit</p>")) for x in (long, "invoices altered")))
-check("a long name in Chinese still fits a file name", len(contents.safe_name("文" * 120 + ".pdf").encode()) <= 140)
 
 print(f"\nfailures: {fails}")
 sys.exit(1 if fails else 0)

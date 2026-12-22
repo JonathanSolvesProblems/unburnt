@@ -14,6 +14,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import outlook
+
 DEEPEST = 3  # an archive in an email in an archive
 MOST = 100  # files in one email or archive
 LARGEST = 300_000_000  # bytes of everything in it, unpacked
@@ -38,8 +40,17 @@ def safe_name(name: str) -> str:
 OOXML_NAMES = (".docx", ".docm", ".dotx", ".dotm", ".xlsx", ".xlsm", ".xltx", ".xltm", ".pptx", ".pptm", ".potx", ".potm", ".ppsx", ".ppsm")
 
 
+def is_zip(p: Path) -> bool:
+    """A zip that starts as one. An old .doc or an Outlook message can have a whole zip somewhere inside, and Word
+    and Outlook go by how the file starts."""
+    with p.open("rb") as f:
+        return f.read(2) == b"PK" and zipfile.is_zipfile(p)
+
+
 def office_zip(p: Path) -> str | None:
     """An Office file is a zip too. Its own list of parts says so, whatever the file is called."""
+    if not is_zip(p):
+        return None
     try:
         with zipfile.ZipFile(p) as z:
             names = {n.replace("\\", "/").lstrip("/").lower() for n in z.namelist()}
@@ -52,9 +63,21 @@ def kind(p: Path, mime: str) -> str | None:
     end = p.suffix.lower()
     if end == ".zip":
         return "archive"
+    if is_outlook(p, mime):
+        return "email"
     if mime == "message/rfc822" or end in (".eml", ".mht", ".mhtml") or mime.startswith(("text/", "message/", "application/x-mime")) and _is_mail(p):
         return "email"
-    return "archive" if (mime == "application/zip" or end in OOXML_NAMES and zipfile.is_zipfile(p)) and not office_zip(p) else None
+    return "archive" if (mime == "application/zip" or end in OOXML_NAMES and is_zip(p)) and not office_zip(p) else None
+
+
+def is_outlook(p: Path, mime: str) -> bool:
+    with p.open("rb") as f:
+        return f.read(8) == outlook.MAGIC and (mime == "application/vnd.ms-outlook" or p.suffix.lower() in (".msg", ".oft"))
+
+
+def load_email(p: Path) -> email.message.EmailMessage:
+    data = p.read_bytes()
+    return outlook.message(data) if data[:8] == outlook.MAGIC else email.message_from_bytes(data, policy=email.policy.default)
 
 
 def _is_mail(p: Path) -> bool:
@@ -112,14 +135,14 @@ def of_zip(p: Path) -> list[Piece]:
 
 
 def opened(p: Path, mime: str) -> list[Piece] | None:
-    """What to put in the safe copy, in order; None when the file is not a container. An email's own
-    page is its subject, date and words. The sender's address stays out of it: the note has it."""
+    """What to put in the safe copy, in order; None when the file is not a container. An email's own page is its
+    subject, date and words. Who sent it and who got it stay out of it: the note has them."""
     what = kind(p, mime)
     if what == "archive":
         return of_zip(p)
     if what != "email":
         return None
-    msg = email.message_from_bytes(p.read_bytes(), policy=email.policy.default)
+    msg = load_email(p)
     bodies, attached = of_email(msg)
     plain = "\n\n".join(b for t, b in bodies if t == "text/plain" and not re.search(r"<(?:html|img|link|body)\b", b, re.I)).strip()
     rich = "\n\n".join(_words(b) for t, b in bodies if t != "text/plain" or re.search(r"<(?:html|img|link|body)\b", b, re.I)).strip()
@@ -129,7 +152,7 @@ def opened(p: Path, mime: str) -> list[Piece] | None:
     has, more = (set(re.findall(r"\w+", x.lower())) for x in (words, other))
     if more and len(more - has) > 0.3 * len(more):
         words += "\n\n" + other
-    head = [f"Subject: {msg.get('Subject', '(none)')}", f"Date: {msg.get('Date', '(none)')}", "Sender and delivery details: left out of this copy, see the note"]
+    head = [f"Subject: {msg.get('Subject', '(none)')}", f"Date: {msg.get('Date', '(none)')}", "Sender, recipients and delivery details: left out of this copy, see the note"]
     head += [f"Attached: {', '.join(a.name for a in attached)}"] * bool(attached)
     return [Piece("message.txt", ("\n".join(head) + "\n\n" + (words or "(no text)") + "\n").encode("utf-8-sig")), *attached]
 

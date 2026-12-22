@@ -141,8 +141,10 @@ OFFICE = {".docx", ".docm", ".doc", ".dotx", ".rtf", ".odt", ".xlsx", ".xlsm", "
 
 def copy_name(src: Path, end: str) -> str:
     """memo.docx and memo.pdf can arrive together, and the second copy must not replace the first."""
-    twin = any(p.stem == src.stem and p.name != src.name for p in src.parent.iterdir() if p.is_file())
-    return f"{src.name if twin else src.stem}.unburnt{end}"
+    others = {p for p in src.parent.iterdir() if p.is_file() and p.name != src.name}
+    # memo.docx.pdf keeps its whole name too when there is a memo.docx: that one may need the name "memo.docx".
+    taken = {x.lower() for p in others for x in (p.stem, p.name)}
+    return f"{src.name if src.stem.lower() in taken else src.stem}.unburnt{end}"
 
 
 def _image_pdf(src: Path, out: Path) -> Path:

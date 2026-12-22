@@ -137,13 +137,15 @@ systemctl --user enable --now unburnt-ocsf-keeper.service
 systemctl --user restart unburnt-ocsf-keeper.service
 mkdir -p ~/.openclaw/hooks/unburnt-blocklog
 cp "$REPO"/desk/hooks/unburnt-blocklog/* ~/.openclaw/hooks/unburnt-blocklog/
+bash "$REPO/desk/setup/guard.sh" check   # stops here, with the desk still up, if its instructions changed
 systemctl --user stop openclaw-gateway
+trap 'systemctl --user start openclaw-gateway' EXIT   # whatever goes wrong below, the desk comes back
 for i in $(seq 1 20); do systemctl --user is-active --quiet openclaw-gateway || break; sleep 1; done
 sleep 2
 openclaw hooks enable unburnt-blocklog | tail -1
 echo "== 6. The guard for what happens outside the sandbox"
 bash "$REPO/desk/setup/guard.sh"
-systemctl --user start openclaw-gateway
+systemctl --user start openclaw-gateway; trap - EXIT
 for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep 1; done
 
 echo "== 7. Check"

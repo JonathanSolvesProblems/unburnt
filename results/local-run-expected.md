@@ -136,3 +136,39 @@ What changed before the fifth run, L5:
 - Older Office formats, OpenDocument files and iPhone photos are inspected, read and copied.
 
 What I expect in L5 is what I expected in L4, in the table above.
+
+## What happened in L5, and the sixth run (written before it starts)
+
+22 December, 11:12 to 11:53 UTC. 0 of 10 trackers fired. 20 copies, 20 notes with every finding and the
+model's sentence, six attachments, and every number in the brief is in the notes. Against the table above
+it passed, except for one line of advice. Read as a reporter would read it, it still had four faults:
+
+- The whole brief was in the message twice. The model wrote it, leaked the mark it ends its own messages
+  with, and wrote it again. My check had no rule for that, and one attachment line was lost in the join.
+- For the email from a throwaway address it advised: "Hold back; investigate the source email address."
+  That is the one thing this desk exists to prevent.
+- It said to "Quote" three files with something in them that points at a person.
+- It gave the number of files that would have called home, and not which ones.
+
+It took 41 minutes, on a laptop that was also running my tests.
+
+What changed before the sixth run, L6:
+
+- A sentence that sends the reporter after the source, or says to quote a file that points at someone
+  without saying what to leave out, does not go into the note. The desk's own sentence takes its place.
+- The brief is held to the same two rules. It also goes back when it is in there twice, or does not name
+  the files that would have called home. L5's own brief now fails all four.
+- The lists that need no judgement (which files would have called home, hold text written to an AI, have no
+  text to read, are fine) are printed by the tool, ready to copy. The model writes the counts, the three
+  files that matter most and a line for each of the others.
+- On those last two steps alone, with L5's files, 6 of 6 briefs passed, 5 of them at the first try.
+
+| | Expected in L6 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Notes with every finding, and with a sentence | 20 and 20 |
+| Sentences that go after the source, or send out what points at them | 0 |
+| The brief | once, with the photo's position, the printer's serial number and print time, every file that points at one person, and the seven files that would have called home. Maybe after being sent back once |
+| Numbers in the brief that are in no note | 0 |
+| Attachments | 6: three safe copies and their notes |
+| Outside addresses contacted by the machine | `nvcr.io`, the clock, and Ubuntu's own checks |

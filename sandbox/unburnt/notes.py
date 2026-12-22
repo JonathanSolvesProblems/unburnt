@@ -26,9 +26,7 @@ READY = """NEXT: every note is written. Your next message is the brief itself, f
 - one line of counts
 - the three that matter most, worst first (the first three above unless you have a reason), each with what was found, as printed above, and what the reporter should do about it
 - keep out of print whatever points at the source: never tell the reporter to quote, publish or answer to a name, address, serial or position
-- the other numbered files, each by name with what was found, a few words each
-- what a person has to decide or read
-- every other file by name, on one line"""
+- the other numbered files, each on its own line, by name, with what was found and what to do about it, a few words each"""
 
 
 def load(p: Path, sha: str) -> dict | None:
@@ -75,7 +73,10 @@ def pointing(findings: list[dict]) -> list[str]:
     """What points at one person or place, for the list the agent reads: one line for each kind of thing,
     so that eleven commenters are eleven names and not the same sentence eleven times."""
     by: dict[str, list[str]] = {}
-    for f in sorted((f for f in findings if f["severity"] == "high" and f["kind"] in ("printer_dots", "identifies_source")), key=lambda f: f["kind"] != "printer_dots"):
+    high = [f for f in findings if f["severity"] == "high" and f["kind"] in ("printer_dots", "identifies_source")]
+    if any("serial" in f["detail"] for f in high if f["kind"] == "printer_dots"):  # read on one page: the pages it was not read on add nothing
+        high = [f for f in high if f["kind"] != "printer_dots" or "serial" in f["detail"]]
+    for f in sorted(high, key=lambda f: f["kind"] != "printer_dots"):
         detail = f["detail"].split(" (ties the file", 1)[0]
         said = " ".join(f["excerpt"].split())[:100] if f["kind"] == "identifies_source" else ""
         got = by.setdefault(PLAIN.get(detail, detail), [])
@@ -126,7 +127,7 @@ def advice_in(text: str, names: list[str]) -> dict[str, str]:
             name, colon, said = ln.partition(":")
             name, said = name.strip(), " ".join(said.split())
             hits = [n for n in names if n == name] or [n for n in names if name and n.startswith(name)]
-            if colon and said and len(hits) == 1:
+            if colon and re.search(r"\w", said) and len(hits) == 1:  # "...", copied from the example, says nothing
                 out[hits[0]] = said
                 break
     return out
@@ -162,12 +163,31 @@ OUT = re.compile(r"\b(?:quote|quoted|quoting|publish|published|print|cite|share|
 NOT = re.compile(r"\b(?:not|never|don't|avoid|without|before|only after|hold|remove|leave out|unless|instead of|rather than)\b", re.I)
 
 
+FILLER = re.compile(r"\b(?:safe|ok|okay|fine|free|or|and|to|be|can|you|may|it|this|the|a|is|as|with|when|if|file|document|text|whole|all|directly|freely|"
+                    r"sparingly|carefully|cautiously|care|caution|needed|necessary|required|paraphrase|summari[sz]e)\b", re.I)
+# "Identify the sender", at the start of a clause: an order. "The serial identifies the sender" is a finding.
+HUNT = re.compile(r"^(?:(?:please|then|and|also|first|next|now|try to|you should|you must|the reporter should|need to)\s+)*"
+                  r"(?:investigate|identify|trace|track down|unmask|look up|find out|work out|determine|establish|verify|confirm|check)\s+"
+                  r"(?:(?!with\b|from\b|by\b|before\b|in\b|that\b|whether\b|if\b)\w[\w'\u2019-]*\s+){0,3}"
+                  r"(?:who(?!\s+else)\b|whose\b|source\b(?!\s+of\b|['\u2019]s\s+(?:claims?|figures?|account|story|words))|sender|identity|author|employee|leaker|whistle-?blower)", re.I)
+STANDARD = "Do not quote or publish what is listed here as pointing at the source, and ask the source before using the rest. (The desk's own line, not the agent's.)"
+
+
+def hunts(said: str) -> str | None:
+    """The part of the model's line that sends the reporter after the source. On 22 December, about an email
+    from a throwaway address: "Hold back; investigate the source email address"."""
+    return next((part.strip() for part in re.split(r"[.;:,](?:\s|$)|\bbut\b|\band\b", said) if HUNT.search(part.strip())), None)
+
+
 def exposes(said: str, pointing: list[str]) -> str | None:
-    """The part of the model's line that sends out the very words that point at the source, if there is one.
-    On 22 December it told the reporter to "quote only the facts about the manager/night shifts": one person's story."""
+    """The part of the model's line that sends out what points at the source, if there is one. On 22 December it told
+    the reporter to "quote only the facts about the manager/night shifts", one person's story, and to "Quote" a file
+    with a colleague's name in it, with no word on what to leave out."""
     for part in re.split(r"[.;,](?:\s|$)|\bbut\b", said):
         if not OUT.search(part) or NOT.search(part):
             continue
+        if pointing and not re.search(r"\w", FILLER.sub("", OUT.sub("", part))):
+            return part.strip()  # "Quote", "safe to quote", "quote or paraphrase as needed": the whole file, then
         words = {w for w in re.findall(r"[^\W\d_]{4,}|\d{4,}", part.lower()) if not OUT.fullmatch(w)}
         for p in pointing:
             if len(words & set(re.findall(r"[^\W\d_]{4,}|\d{4,}", p.lower()))) >= 2:
@@ -217,9 +237,11 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
             said = None
         points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
         points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
-        if said and (bad := exposes(said, points)):
-            refused.append(f'! {name}: your line was left out, because "{bad}" sends out the words that point at the source. Say to paraphrase or hold them back')
-            said = None
+        bad = said and said != STANDARD and (exposes(said, points) or hunts(said))
+        if bad:
+            refused.append(f'! {name}: your line was left out, because "{bad}" ' + ("goes after the source" if hunts(bad) else "sends out what points at the source")
+                           + ". The note has the desk's own line now; send a better one if you have it")
+            said = STANDARD
         note = [f"# {name}", *([f"What to do: {said}"] if said else []), *body, "",
                 f"_Everything but \"What to do\" is copied by the tool from what it found, not written by the model. File: sha256 {sha}_"]
         (out / f"{name}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
@@ -241,7 +263,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         unread += [name] * (words_short == NO_TEXT)
         # What names one person or place first, then what the words give away. A missing copy goes before both.
         facts = [] if ok else [state]
-        facts += short + [words_short] * bool(words_short and words_short != NO_TEXT)
+        facts += short + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
             listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
                             "; ".join(facts) + (f" | to do: {said}" if said else "")))
@@ -252,10 +274,11 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
              f"{len(calls)} would have called home when opened, {len(dots)} with printer dots."]
     lines += ["Can point at the source, or need a decision, worst first:"] * bool(order) + [f"{i}. {name} | {what}" for i, (_, name, what) in enumerate(order, 1)]
     done = [n for n in files if batch is None or n in batch]
-    for title, which in (("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
+    groups = []
+    for title, which in (("No safe copy, so you have to decide", quarantined), ("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
                          ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing serious found", quiet)):
-        lines += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
-    lines += [f"{earlier} more from before, notes unchanged."] * bool(earlier) + refused
+        groups += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
+    lines += groups + [f"{earlier} more from before, notes unchanged."] * bool(earlier) + refused
     if waiting:
         lines.append(f"NEXT: {waiting} file{'s are' if waiting != 1 else ' is'} not inspected or not copied yet. Do that, then run this again.")
     elif missing:
@@ -263,8 +286,6 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
                   f"unburnt notes {inbox.as_posix()} --advice - <<'END'", *(f"{n}: ..." for n in missing), "END"]
     else:
         first = [n for _, n, _ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]
-        lines.append(READY)
-        if first:
-            lines += ["Then these lines as they are, or the same for the three files you chose:",
-                      *(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / n).as_posix()}.md" for n in first)]
+        media = [*(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / n).as_posix()}.md" for n in first)]
+        lines += [READY] + ["Then these lines, copied as they are, to the end:", *groups, *media] * bool(groups or media)
     return lines, len(missing) + waiting

@@ -18,6 +18,13 @@ function desk() {
 }
 const live = (s) => /(https?|ftp|wss?):[\\/]*[a-z0-9]|&#|!\s*\[|www\.[a-z]|\]\(\s*\/\//i.test(s);
 
+test("character codes are read until none are left", () => {
+  for (const x of ["[r](https&#38;colon;//t.example/x)", "[r](https&#38;#38;colon;//t.example/x)", "[r](https&#38;#58;//t.example/x)", "[r](https\\\\://t.example/x)", "&#38;#33;[a](x)"]) {
+    const out = defang(x);
+    assert.ok(!live(out) && !/&(?:colon|excl)|https/i.test(out), `${x} -> ${out}`);
+  }
+  assert.equal(defang("Smith & Sons; R&D"), "Smith & Sons; R&D");
+});
 test("no picture or live address survives in a reply", () => {
   for (const s of [
     "![receipt](https://abc.canarytokens.com/x.png)", "! [r](http://t.example/x)", "![a][b]\n\n[b]: https://t.example/x",
@@ -117,6 +124,12 @@ test("an upgrade does not make a planted file the desk's own", () => {
   fs.writeFileSync(path.join(ws, "AGENTS.md"), "bad orders");
   assert.deepEqual(unexpected(ws, store, ["skills/unburnt/SKILL.md"]).map((s) => s.replaceAll("\\", "/")).sort(), ["AGENTS.md (changed)", "skills/planted/SKILL.md (added)"]);
 });
+test("an upgrade says when one of the desk's own files is gone", () => {
+  const ws = desk(), store = path.join(ws, "..", path.basename(ws) + "-store");
+  takePristine(ws, store);
+  fs.rmSync(path.join(ws, "AGENTS.md"));
+  assert.deepEqual(unexpected(ws, store, ["skills/unburnt/SKILL.md"]), ["AGENTS.md (missing)"]);
+});
 test("with no installed copy the check fails, it does not pass", () => assert.throws(() => restorePristine(desk(), "/nowhere", "/tmp/x")));
 
 function writtenUp() {
@@ -136,7 +149,7 @@ function writtenUp() {
   return ws;
 }
 const kinds = (said, opts) => problems(said, factsOf(writtenUp()), opts).map((p) => p.kind);
-const BRIEF = "4 files. 11-scan.pdf: serial 29535218, 9 May 2017 at 6:20. 12-photo.jpg: 45.4215, -75.6972. 07-hr: paraphrase it. b1.txt has no safe copy.";
+const BRIEF = "4 files. 11-scan.pdf: serial 29535218, 9 May 2017 at 6:20. 12-photo.jpg: 45.4215, -75.6972. 07-hr would have called home: paraphrase it. b1.txt has no safe copy.";
 test("a brief that says what the notes say passes", () => assert.deepEqual(kinds(BRIEF, { owed: true }), []));
 test("an announcement instead of a brief goes back, but only when a brief is owed", () => {
   const said = "I have completed the file processing. Now compiling the summary.";
@@ -154,6 +167,33 @@ test("a brief that leaves out the file that points at someone goes back", () => 
   assert.deepEqual(kinds(BRIEF.replace(/ 12-photo[^:]*:[^:]*\. /, " b9. "), { owed: true }).slice(0, 1), ["silent"]);
   assert.deepEqual(kinds(BRIEF.replace("serial 29535218, 9 May 2017 at 6:20", "printer serial and date"), { owed: true }), ["vague"]);
   assert.deepEqual(kinds(BRIEF.replace("45.4215, -75.6972", "the owner is R. Example"), { owed: true }), []);
+});
+test("a brief says which files would have called home, by name or by number", () => {
+  assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home", "07-hr is a complaint, and 1 file would have called home"), { owed: true }), [], "on the same line");
+  assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home: ", "1 would have called home.\n07-hr: "), { owed: true }), ["callers"]);
+  assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home: ", "Trackers in: 07, 09.\n07-hr: "), { owed: true }), []);
+});
+test("a brief written twice goes back", () => {
+  const long = "4 files, notes in tips/notes. 3 safe copies ready, 1 quarantined, 1 would have called home when opened: 07-hr.docx.\n"
+    + BRIEF.replaceAll(/\. (?=[1b0])/g, ".\n") + "\nMEDIA:tips/notes/11-scan.pdf.md";
+  assert.deepEqual(kinds(long, { owed: true }), []);
+  assert.deepEqual(kinds(`${long}<channel|>${long}`, { owed: true }), ["twice"]);
+  assert.deepEqual(kinds(`${long}<channel|>`, { owed: true }), [], "the mark alone is taken out later");
+  assert.deepEqual(kinds(`${BRIEF}\n${[1, 2, 3, 4].map((n) => `Line number ${n} of a brief that is long enough to count here.`).join("\n")}\n`.repeat(2), { owed: true }), ["twice"]);
+});
+test("a brief does not send the reporter after the source", () => {
+  const say = (t) => kinds(BRIEF.replace("paraphrase it", t), { owed: true });
+  for (const t of ["HOLD BACK: Investigate the source email address", "identify the sender first", "try to find out who sent it"]) assert.deepEqual(say(t), ["hunts"], t);
+  for (const t of ["the serial identifies the sender", "ask the source first", "verify the figures with a second source", "do not try to identify the source", "find out who else had it"]) assert.deepEqual(say(t), [], t);
+});
+test("a brief does not say to quote a file that points at someone", () => {
+  const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
+  for (const t of ["Quote", "Safe to quote", "Quote sparingly", "Quote or paraphrase as needed"]) assert.deepEqual(say(t), ["quotes"], t);
+  for (const t of ["Do not quote it", "Paraphrase", "Quote only the caption, never the owner's name"]) assert.deepEqual(say(t), [], t);
+  const ws = writtenUp(), told = BRIEF.replace("paraphrase it", "quote sparingly").replaceAll(/\. (?=[1b0])/g, ".\n"), got = () => problems(told, factsOf(ws), { owed: true }).map((p) => p.kind);
+  assert.deepEqual(got(), []);
+  fs.writeFileSync(path.join(ws, "tips/reports/07-hr.docx.read.json"), JSON.stringify({ passages: [{ quote: "I was moved to nights.", sure: true }] }));
+  assert.deepEqual(got(), ["quotes"], "the words of the file point at someone");
 });
 test("at most six files, and the notes that go with the copies", () => {
   const u = "---18ff0927-ae05-43eb-af67-b3648d110b2a";
@@ -187,6 +227,30 @@ test("what the reporter was told is written down for the next scan", () => {
   assert.deepEqual(told(), ["07-hr.docx"]);
   reported(ws, ["11-scan.pdf"]);
   assert.deepEqual(told(), ["07-hr.docx", "11-scan.pdf"]);
+});
+test("nothing is written or read through a link the sandbox left", (t) => {
+  const ws = writtenUp(), out = fs.mkdtempSync(path.join(os.tmpdir(), "out-")), mine = path.join(out, "AGENTS.md");
+  const link = (to, at, kind) => {
+    try {
+      fs.symlinkSync(to, at, kind);
+      return true;
+    } catch {
+      return false; // Windows without developer mode
+    }
+  };
+  fs.writeFileSync(mine, "standing orders");
+  fs.writeFileSync(path.join(out, "digest.txt"), "a private file");
+  if (link(mine, path.join(ws, "tips/reports/.told.json"), "file")) {
+    reported(ws, ["07-hr.docx"]);
+    assert.equal(fs.readFileSync(mine, "utf8"), "standing orders");
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ws, "tips/reports/.told.json"), "utf8")), ["07-hr.docx"]);
+    assert.ok(!fs.lstatSync(path.join(ws, "tips/reports/.told.json")).isSymbolicLink());
+  } else t.diagnostic("no file links on this computer");
+  fs.rmSync(path.join(ws, "tips/reports"), { recursive: true });
+  assert.ok(link(out, path.join(ws, "tips/reports"), "junction"));
+  reported(ws, ["07-hr.docx"]);
+  assert.ok(!fs.existsSync(path.join(out, ".told.json")), "not into a linked folder either");
+  assert.equal(factsOf(ws).digest, "");
 });
 test("a brief that failed in one conversation does not mark another's reply", async () => {
   const ws = writtenUp(), home = fs.mkdtempSync(path.join(os.tmpdir(), "home-")), was = [process.env.HOME, process.env.USERPROFILE];

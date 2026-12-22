@@ -93,8 +93,26 @@ with tempfile.TemporaryDirectory() as td:
                       ("Do not quote the part about the night shifts and the manager.", False),
                       ("Quote only the audit findings; do not mention the night shifts or the manager.", False),
                       ("Paraphrase the logs, and ask before you publish the manager or the night shifts.", False),
-                      ("Safe to quote.", False), ("Publish the manager's sampling logs.", True)):
+                      ("Safe to quote.", True), ("Publish the manager's sampling logs.", True), ("Quote; the name is a public contact.", True),
+                      ("Quote sparingly; focus on the equipment.", True), ("Quote or paraphrase as needed.", True),
+                      ("Paraphrase the letter; do not quote it.", False), ("Quote the budget table only.", False)):
         check(f"advice that {'burns' if bad else 'protects'} the source: {line[:40]}", bool(notes.exposes(line, [story])) == bad, notes.exposes(line, [story]))
+
+    check("a file with nothing in it can be quoted", notes.exposes("Public already, safe to quote.", []) is None)
+    for line, bad in (("Hold back; investigate the source email address.", True), ("Identify the sender before you use it.", True), ("Try to find out who sent it.", True),
+                      ("Verify the sender's identity, then publish.", True), ("Trace the author.", True), ("Do not try to identify the source.", False),
+                      ("Hold back; the serial identifies the source.", False), ("Verify the figures with a second source.", False), ("Confirm with the source first.", False),
+                      ("Verify the source of the figures.", False), ("Find out who else had this copy before quoting.", False), ("Ask the source first.", False)):
+        check(f"advice that {'hunts' if bad else 'leaves alone'} the source: {line[:44]}", bool(notes.hunts(line)) == bad, notes.hunts(line))
+    d = run("12: Quote; the owner is a public person.\n01: Identify the sender first.\n11: Quote only the copy.")
+    n = note("12-outfall-photo.jpg")
+    check("a line that sends the source out is replaced by the desk's own", notes.STANDARD in n and "public person" not in n + note("01-minutes.docx")
+          and notes.STANDARD in note("01-minutes.docx") and "goes after the source" in d and "sends out what points" in d, d)
+    check("and is not asked for again", "12-outfall-photo.jpg: ..." not in d and "12-outfall-photo.jpg: your line" not in run(), d)
+    check("the list says the copy has no dots", "the dots are gone from the safe copy" in d, d)
+    run("12: Keep the original locked away: it gives the spot, 45.4215.")
+    check("a file with no copy is on a line of its own", "No safe copy, so you have to decide: 02-bad.pdf, 03-broken.pdf, 04-unchecked.pdf" in d, d)
+    check("a better line takes its place", "What to do: Keep the original" in note("12-outfall-photo.jpg"), note("12-outfall-photo.jpg"))
 
     # the next night: two files done before, one new, and one new file under an old name
     put("06-new.txt", copy=ok("06-new.unburnt.txt", "strip"))
@@ -102,7 +120,7 @@ with tempfile.TemporaryDirectory() as td:
     (tips / "inbox" / "01-minutes.docx").write_text("other bytes")
     d = run("06-new.txt: Safe to quote.\n")
     check("a file done before keeps its line and is not listed again", "What to do: Keep the original" in note("12-outfall-photo.jpg")
-          and "\n12-outfall" not in d and "1 more from before" in d, d)
+          and "\n12-outfall" not in d and "2 more from before" in d, d)
     check("a new file under an old name inherits nothing", "NOT INSPECTED" in note("01-minutes.docx") and "01-minutes.docx | NOT INSPECTED" in d, d)
     put("01-minutes.docx", body="other bytes")
     run()
@@ -112,6 +130,8 @@ with tempfile.TemporaryDirectory() as td:
     names = ["1. Contract.pdf", "2-letter.docx", "Contract.pdf"]
     check("a file called \"1. Contract.pdf\" gets its line", notes.advice_in("1. Contract.pdf: Hold it.\n- 2-letter.docx: Fine.\n3) Contract.pdf: Ask.", names)
           == {"1. Contract.pdf": "Hold it.", "2-letter.docx": "Fine.", "Contract.pdf": "Ask."}, notes.advice_in("1. Contract.pdf: Hold it.\n- 2-letter.docx: Fine.\n3) Contract.pdf: Ask.", names))
+
+    check("three dots are not a line", notes.advice_in("2-letter.docx: ...", names) == {})
 
     # A scan that was cut short: the next one, for new files only, still briefs on the files nobody was told about.
     (tips / "a").mkdir()
