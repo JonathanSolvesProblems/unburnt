@@ -1,0 +1,21 @@
+{
+ "file": "S06-saltpan-bridge-notice.pdf",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 51,
+ "parts": 7,
+ "read": 7,
+ "passages": [
+  {
+   "quote": "Vehicles left on the north side after 9 February will be moved to the depot on Tanner Street,",
+   "gives_away": "when: 9 February",
+   "sure": true
+  },
+  {
+   "quote": "Dated 5 January",
+   "gives_away": "date",
+   "sure": false
+  }
+ ],
+ "error": ""
+}

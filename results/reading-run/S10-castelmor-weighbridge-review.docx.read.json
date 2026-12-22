@@ -1,0 +1,51 @@
+{
+ "file": "S10-castelmor-weighbridge-review.docx",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 80,
+ "parts": 15,
+ "read": 15,
+ "passages": [
+  {
+   "quote": "Review copy 3, watermarked for the second reviewer and to be returned to the audit room by Friday.",
+   "gives_away": "copy and return location/time",
+   "sure": true
+  },
+  {
+   "quote": "The last certificate for scale 2 is dated 4 May.",
+   "gives_away": "date of a specific test for a specific scale",
+   "sure": false
+  },
+  {
+   "quote": "The night weighings of 14 to 18 October were observed by the author of this section, the only auditor on site that week.",
+   "gives_away": "personal fact: only auditor on site that week",
+   "sure": true
+  },
+  {
+   "quote": "It is selected with a switch inside the operator's cabin.",
+   "gives_away": "how the document was copied, printed, photographed or taken out",
+   "sure": false
+  },
+  {
+   "quote": "The weighbridge supervisor agreed to speak only in the canteen kitchen after closing, with the site accountant and one auditor in the room and no notes taken.",
+   "gives_away": "meeting: specific people and location",
+   "sure": true
+  },
+  {
+   "quote": "The terminal manager, Ricard Solane, replied by letter on 2 November.",
+   "gives_away": "personal fact: name and date",
+   "sure": true
+  },
+  {
+   "quote": "Margin comment, to be deleted in the final version: my brother still delivers barley here and I grew up two farms from the gate, so another auditor should sign section 8.",
+   "gives_away": "personal fact about the writer",
+   "sure": true
+  },
+  {
+   "quote": "They were taken on the auditor's private telephone, as the department's camera was away for repair.",
+   "gives_away": "how the document was copied, printed, photographed or taken out",
+   "sure": true
+  }
+ ],
+ "error": ""
+}

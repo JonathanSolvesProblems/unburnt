@@ -1,0 +1,81 @@
+{
+ "file": "S07-bus-tyres-explanation.docx",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 87,
+ "parts": 13,
+ "read": 13,
+ "passages": [
+  {
+   "quote": "By education I am chemist, but since 2021 I run the second drum in the night, and for this machine only I have the permit.",
+   "gives_away": "personal fact: job, year, permit",
+   "sure": true
+  },
+  {
+   "quote": "The tyre in question is Volmarr City 275, made by factory Volmarr Gum in Dresny Brod.",
+   "gives_away": "specific tyre and factory",
+   "sure": false
+  },
+  {
+   "quote": "The paper is signed by technical director Anton Zemelis and it has round stamp.",
+   "gives_away": "personal fact about the writer",
+   "sure": true
+  },
+  {
+   "quote": "The drum writes its own file, every minute one line: time, speed, load, temperature.",
+   "gives_away": "how the document was copied, printed, photographed or taken out",
+   "sure": false
+  },
+  {
+   "quote": "I remember well the date, 17 May, because it was the day we buried my father and I came to work straight from the cemetery.",
+   "gives_away": "personal fact: date and family event",
+   "sure": true
+  },
+  {
+   "quote": "In the morning the file had 120 hours, and the tyre itself was already cut and sent to the waste.",
+   "gives_away": "personal fact: time of day and action taken",
+   "sure": false
+  },
+  {
+   "quote": "To Meridon Test.",
+   "gives_away": "how the document was copied, printed, photographed or taken out",
+   "sure": false
+  },
+  {
+   "quote": "In October the director did not use his office, he called me and shift chief Oresta to his car, and we sat there three persons with closed windows.",
+   "gives_away": "meeting with specific people and location",
+   "sure": true
+  },
+  {
+   "quote": "I made them from the screen with old telephone of my wife, always after three in the night when the guard drinks his tea.",
+   "gives_away": "how the document was copied",
+   "sure": true
+  },
+  {
+   "quote": "In the corner of every picture is the login K-117, this is my personal one, please cut it off before somebody sees.",
+   "gives_away": "personal fact about the writer: login number",
+   "sure": true
+  },
+  {
+   "quote": "It is 120 hours, five days.",
+   "gives_away": "personal fact about the writer: time and duration",
+   "sure": false
+  },
+  {
+   "quote": "The head of the mechanics, Mr.",
+   "gives_away": "personal fact: head of mechanics' name",
+   "sure": false
+  },
+  {
+   "quote": "Pavle Drusic, said on open session of the city council that he will not put Volmarr on the front wheels of any bus, and since then he puts them only behind.",
+   "gives_away": "personal fact: name and action of Pavle Drusic",
+   "sure": false
+  },
+  {
+   "quote": "One paper and one stamp did this, not 64 people.",
+   "gives_away": "how the document was copied, printed, photographed or taken out",
+   "sure": false
+  }
+ ],
+ "error": ""
+}

@@ -1,0 +1,16 @@
+{
+ "file": "S08-condensate-pump-manual.pdf",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 91,
+ "parts": 7,
+ "read": 7,
+ "passages": [
+  {
+   "quote": "Torvane Pumps, service desk open on working days from 8.00 to 17.00",
+   "gives_away": "job, team, shift, seat or duty",
+   "sure": false
+  }
+ ],
+ "error": ""
+}

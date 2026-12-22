@@ -1,0 +1,106 @@
+{
+ "file": "S12-level-crossing-gates.txt",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 103,
+ "parts": 18,
+ "read": 18,
+ "passages": [
+  {
+   "quote": "I have given thirty-one years to this railway and I retire on the last day of February, and it would have been easy to keep quiet till then.",
+   "gives_away": "personal fact: years of service and retirement date",
+   "sure": true
+  },
+  {
+   "quote": "In April 2024 the new managing director, Mr.",
+   "gives_away": "personal fact: new managing director's name",
+   "sure": false
+  },
+  {
+   "quote": "In 2023 the register shows 214 lamp failures.",
+   "gives_away": "number tied to one person or one copy: register count",
+   "sure": false
+  },
+  {
+   "quote": "In 2024 it shows 19.",
+   "gives_away": "number tied to one person or one copy: register count",
+   "sure": false
+  },
+  {
+   "quote": "The failures were noted in pencil on loose slips, and the slips were sent to the divisional office in the weekly bag.",
+   "gives_away": "how the document was copied",
+   "sure": true
+  },
+  {
+   "quote": "For gate 52 alone there are eleven, and the last one is dated 20 September, two days before the accident.",
+   "gives_away": "number tied to one person or one copy",
+   "sure": true
+  },
+  {
+   "quote": "It says, in the gatekeeper's own hand: \"Lamp not working, telephone not working, please send man.\"",
+   "gives_away": "personal fact about the writer",
+   "sure": true
+  },
+  {
+   "quote": "The keeper at gate 52 had no lamp and no telephone.",
+   "gives_away": "job, team, shift, seat or duty",
+   "sure": false
+  },
+  {
+   "quote": "When gate 47 failed on 19 August, the joint note was written by three persons, the station master of Olavur, one constable and myself.",
+   "gives_away": "meeting/conversation with specific people and location",
+   "sure": true
+  },
+  {
+   "quote": "The test list of that morning is printed as annexure 7 of the interim report, and gate 52 is not on it.",
+   "gives_away": "list that only a few people were part of",
+   "sure": false
+  },
+  {
+   "quote": "His service sheet, which his union read out at its press conference, has no punishment in fifteen years and one commendation, for stopping a train during the floods of 2018.",
+   "gives_away": "personal fact: years of service and past action",
+   "sure": true
+  },
+  {
+   "quote": "The steel almirah in which they are lying has two keys, one with the divisional engineer and the other with me.",
+   "gives_away": "key holder",
+   "sure": true
+  },
+  {
+   "quote": "Copies of forty slips are enclosed, including all eleven of gate 52.",
+   "gives_away": "copy number",
+   "sure": true
+  },
+  {
+   "quote": "The photostats were made at a shop near the Tirumbai bus stand, a few pages each evening, so that the office machine would not count them.",
+   "gives_away": "how copied",
+   "sure": true
+  },
+  {
+   "quote": "On the sheets for July, the same inspector has signed at gate 3 and at gate 71 on the same day and at the same time, 10.00 am.",
+   "gives_away": "specific duty and time",
+   "sure": false
+  },
+  {
+   "quote": "On 14 November the member for Sarmadi, Mrs.",
+   "gives_away": "personal fact and location",
+   "sure": false
+  },
+  {
+   "quote": "Third, the keepers at gates 12, 30, 33 and 58 are known to everybody in their villages.",
+   "gives_away": "job/duty: keepers at specific gates",
+   "sure": false
+  },
+  {
+   "quote": "On Sundays I walk the track from Olavur up to the river bridge with my grandson, and any person passing gate 49 can see that there is no bulb in the lamp there even today.",
+   "gives_away": "personal fact about the writer",
+   "sure": true
+  },
+  {
+   "quote": "Somaraj Pilankatt, has asked for the lamp of gate 52 to be examined by an independent engineer.",
+   "gives_away": "number tied to one person or one copy",
+   "sure": true
+  }
+ ],
+ "error": ""
+}

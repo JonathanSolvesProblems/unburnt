@@ -1,0 +1,41 @@
+{
+ "file": "S09-nights-without-a-nurse.txt",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 21,
+ "parts": 4,
+ "read": 4,
+ "passages": [
+  {
+   "quote": "Since August there have been 34 nights with no nurse in the building at all, just carers, and the roster that goes to the department has a name typed in for every one of those nights.",
+   "gives_away": "specific number of nights without nurse",
+   "sure": true
+  },
+  {
+   "quote": "Usually it's Philippa Crane.",
+   "gives_away": "specific person's name",
+   "sure": true
+  },
+  {
+   "quote": "Philippa moved interstate in July.",
+   "gives_away": "specific personal fact about writer",
+   "sure": true
+  },
+  {
+   "quote": "I've got the real rosters because I'm the casual who fills them in when Deb's on leave, and they don't match what the department has.",
+   "gives_away": "specific job/duty and specific person's name",
+   "sure": true
+  },
+  {
+   "quote": "Mum was in room 12 there until we lost her at Easter, but this should matter to anyone with a parent in a home.",
+   "gives_away": "personal fact about writer",
+   "sure": false
+  },
+  {
+   "quote": "The residents' initials are on the back, and there's a staff number pencilled top right on each one, 0462, that's me, rub it out",
+   "gives_away": "personal fact/number",
+   "sure": true
+  }
+ ],
+ "error": ""
+}

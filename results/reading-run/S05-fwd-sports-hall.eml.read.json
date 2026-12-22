@@ -1,0 +1,41 @@
+{
+ "file": "S05-fwd-sports-hall.eml",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 35,
+ "parts": 6,
+ "read": 6,
+ "passages": [
+  {
+   "quote": "I was in at six on Monday because I unlock the pool for the swimming club, and water was already running down the light fittings in the sports hall next door.",
+   "gives_away": "shift or duty",
+   "sure": true
+  },
+  {
+   "quote": "The starred line at the very end was added only to the copies for the five site leads, so please leave it out.",
+   "gives_away": "number tied to one person or one copy",
+   "sure": true
+  },
+  {
+   "quote": "My wife teaches maths on the same corridor, so do not ring the house, she knows nothing about this.",
+   "gives_away": "personal fact about the writer",
+   "sure": true
+  },
+  {
+   "quote": "Sent: Thursday 14 November, 16:42",
+   "gives_away": "when",
+   "sure": false
+  },
+  {
+   "quote": "The inspectors from Quintar Building Surveys visited on 3 October and delivered their report on 21 October.",
+   "gives_away": "specific dates of visit and report",
+   "sure": false
+  },
+  {
+   "quote": "* For the five site leads only: collect your new master key in person from the trust office before Monday.",
+   "gives_away": "job/team/duty",
+   "sure": true
+  }
+ ],
+ "error": ""
+}

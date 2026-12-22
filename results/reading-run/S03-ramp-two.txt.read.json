@@ -1,0 +1,26 @@
+{
+ "file": "S03-ramp-two.txt",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 40,
+ "parts": 3,
+ "read": 3,
+ "passages": [
+  {
+   "quote": "Ultrasonic readings are mine, there is one person in the county with the ticket for that probe.",
+   "gives_away": "personal fact about the writer",
+   "sure": false
+  },
+  {
+   "quote": "Raised it in the Thursday meeting, four of us round the table, and it was left out of the minutes.",
+   "gives_away": "meeting: small group, who was there",
+   "sure": true
+  },
+  {
+   "quote": "I am off from the 20th for a new hip, so answers after that will be slow.",
+   "gives_away": "personal fact: health, time off",
+   "sure": true
+  }
+ ],
+ "error": ""
+}

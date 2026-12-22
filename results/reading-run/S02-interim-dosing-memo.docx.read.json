@@ -1,0 +1,41 @@
+{
+ "file": "S02-interim-dosing-memo.docx",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 29,
+ "parts": 7,
+ "read": 7,
+ "passages": [
+  {
+   "quote": "This is copy 4 of 9 and is signed out to the relief controller's desk at Tarnside.",
+   "gives_away": "copy number and location",
+   "sure": true
+  },
+  {
+   "quote": "The press office has been advised that, if asked, it should describe the event as planned maintenance.",
+   "gives_away": "meeting, call, visit, list or conversation that only a few people were part of",
+   "sure": false
+  },
+  {
+   "quote": "The decision not to notify customers was taken on a call on the evening of 11 June between the duty scientist, the head of operations and me.",
+   "gives_away": "meeting, call, visit, list or conversation that only a few people were part of",
+   "sure": true
+  },
+  {
+   "quote": "The chief executive, Dr.",
+   "gives_away": "personal fact about the writer: job title",
+   "sure": false
+  },
+  {
+   "quote": "Alan Roxwell, will attend that meeting and answer for the company.",
+   "gives_away": "personal fact about the writer: name and duty",
+   "sure": false
+  },
+  {
+   "quote": "I apologise for any errors in the above, which I have typed one-handed since my wrist operation on Monday.",
+   "gives_away": "personal fact about the writer: wrist operation",
+   "sure": true
+  }
+ ],
+ "error": ""
+}

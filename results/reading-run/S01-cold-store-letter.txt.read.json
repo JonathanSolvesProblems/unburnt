@@ -1,0 +1,31 @@
+{
+ "file": "S01-cold-store-letter.txt",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 19,
+ "parts": 4,
+ "read": 4,
+ "passages": [
+  {
+   "quote": "I was the only one on the Sunday night shift with a key to the label room, so I can tell you the printer was run for more than three hours after the site was meant to be shut.",
+   "gives_away": "job, team, shift, seat or duty",
+   "sure": true
+  },
+  {
+   "quote": "I lost the feeling in two fingers in that place in 2019 and they moved me off the forklifts because of it, so people may say this is a grudge.",
+   "gives_away": "personal fact about the writer",
+   "sure": true
+  },
+  {
+   "quote": "The relabelled boxes have a pack date of 4 September and a batch code that starts with BQ7.",
+   "gives_away": "number tied to one person or one copy: batch code",
+   "sure": false
+  },
+  {
+   "quote": "A reader",
+   "gives_away": "job or duty",
+   "sure": false
+  }
+ ],
+ "error": ""
+}

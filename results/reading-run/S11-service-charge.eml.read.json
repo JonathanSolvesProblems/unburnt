@@ -1,0 +1,31 @@
+{
+ "file": "S11-service-charge.eml",
+ "complete": true,
+ "model": "nemotron-3.5-bolt:e4b",
+ "sentences": 24,
+ "parts": 4,
+ "read": 4,
+ "passages": [
+  {
+   "quote": "I am typing this from a hospital bed, two days after they took out my appendix, so please forgive the short sentences.",
+   "gives_away": "personal fact about the writer: health",
+   "sure": true
+  },
+  {
+   "quote": "The card on the table says it goes to the staff.",
+   "gives_away": "number tied to one person or one copy: staff",
+   "sure": false
+  },
+  {
+   "quote": "Matching the service charge to the payslips is my task alone, nobody else at the hotel touches that file.",
+   "gives_away": "job, team, shift, seat or duty that only one person or a few people have",
+   "sure": true
+  },
+  {
+   "quote": "I mailed it to myself from the front desk computer during the annual dinner, while everyone was in the ballroom.",
+   "gives_away": "how it was copied",
+   "sure": true
+  }
+ ],
+ "error": ""
+}
