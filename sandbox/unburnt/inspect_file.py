@@ -26,7 +26,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import contents, dots, old_office
+from . import contents, dots, marks, old_office
 
 URL_RE = re.compile(r"(?:https?|ftp)://[^\s\"'<>)\]}\\]+", re.I)
 UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*(?:@SSL)?(?:@\d+)?\\[^\s\"'<>]*", re.I)  # \\host@SSL@443\share is WebDAV
@@ -310,6 +310,8 @@ def scan_text_for_ai(r: Report, text: str, where: str) -> None:
     r.text_chars += len(text)
     if text.strip():
         r.texts.append(text)
+    for severity, what, how_many in marks.found(text):
+        r.add("identifies_source", severity, where, what, how_many)
     # Keep the start of the readable text, so the agent can judge what the content itself
     # gives away (a date, a meeting, a job change) without opening the file another way.
     room = EXCERPT_CHARS - len(r.text_excerpt)
@@ -474,6 +476,7 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
             return b""
 
     texts: list[tuple[str, str]] = []
+    pictures: list[tuple[str, bytes]] = []
     shared = []
     entries = [(usual(i.filename), i) for i in z.infolist() if not i.is_dir()]
     for n, i in entries:
@@ -578,16 +581,11 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                         r.add("call_home", "medium", n, f"address in an embedded object: {what}", clip(u, 200))
                 for path in sorted({x for t in held for x in PATH_USER_RE.findall(t) if x.isprintable()}):  # where the object was before it was put in here
                     r.add("identifies_source", "high", n, "folder named after the account of the person who made this", clip(path, 160))
-        if n.startswith(("word/media/", "ppt/media/", "xl/media/")) and n.lower().endswith((".jpg", ".jpeg", ".tif", ".tiff", ".heic")):
-            with tempfile.TemporaryDirectory() as td:
-                q = Path(td) / Path(n).name
-                q.write_bytes(part(i))
-                sub = Report(n, "", 0, "")
-                exif_metadata(sub, q)
-                for f in sub.findings:
-                    r.add(f.kind, f.severity, n, f"embedded photo: {f.detail}", f.excerpt)
+        if not n.endswith((".xml", ".rels", ".vml", ".bin")) and is_picture(data := part(i)):
+            pictures.append((n, data))
         if n.endswith("vbaProject.bin"):
             r.add("call_home", "high", n, "macros (VBA) present", "")
+    pictures_inside(r, pictures)
     if damaged := list(dict.fromkeys(damaged)):
         r.errors.append(f"damaged, could not be read: {', '.join(damaged[:3])}" + (f" and {len(damaged) - 3} more parts" if damaged[3:] else ""))
     for n, t in texts:
@@ -609,6 +607,7 @@ def inspect_odf(r: Report, p: Path) -> None:
     """OpenDocument files are zipped XML: what they load, who wrote them, and which template they came from."""
     with zipfile.ZipFile(p) as z:
         parts = {n: xml_text(z.read(n)) for n in z.namelist() if re.search(r"(?:^|/)(?:content|styles|meta|settings)\.xml$", n)}
+        pictures_inside(r, [(n, data) for n in z.namelist() if not n.endswith((".xml", "/")) and is_picture(data := z.read(n))])
     for n, x in parts.items():
         for tag, to in re.findall(r'<([\w-]+:[\w-]+)\b[^>]*?\bxlink:href="([^"]+)"', x):
             to = as_read(to)
@@ -970,6 +969,61 @@ def qr_finding(r: Report, seen: tuple[str, str], where: str) -> None:
 
 # ---------- images ----------
 
+PICTURE = re.compile(rb"\x89PNG\r\n|\xff\xd8\xff|GIF8[79]a|BM.{8}[\x1a-\xff][\0-\4]\0\0|II\*\0|MM\0\*|RIFF.{4}WEBP|.{4}ftyp(?:hei[cx]|hev[cx]|mif1|msf1)", re.S)
+SMALL, HUGE = 40_000, 120_000_000  # pixels: a logo is under the first, and a 600 dpi tabloid page under the second
+
+
+def is_picture(data: bytes) -> bool:
+    return bool(PICTURE.match(data[:16]))
+
+
+def pictures_inside(r: Report, found: list[tuple[str, bytes]]) -> None:
+    """The pictures in a document, each looked at like a picture that came by itself. A scanned page pasted into Word
+    keeps its printer's dots there, whole, and so do its camera's data and a code that a phone would open."""
+    from PIL import Image
+
+    def look(one: tuple[str, Path]) -> Report:
+        name, p = one
+        sub = Report(name, "", 0, "")
+        exif_metadata(sub, p)
+        # A colour profile is its maker's, and every new Word file has a preview picture with one in it.
+        sub.findings = [f for f in sub.findings if not f.detail.startswith("ICC")]
+        for f in sub.findings:
+            f.detail = f"embedded photo: {f.detail}"
+        try:
+            with Image.open(p) as im:
+                (w, h), said, kind = im.size, im.info.get("dpi", (0,))[0], im.format
+            if w * h > HUGE:
+                raise ValueError("it is too large")
+            if kind not in ("PNG", "JPEG", "TIFF") and min(w, h) >= 60:  # what the QR decoder reads
+                with Image.open(p) as im:
+                    im.convert("RGB").save(p.with_name(p.name + ".png"))
+                p = p.with_name(p.name + ".png")
+            ppi = int(said) if 50 <= said <= 2400 else None  # None: it does not say
+            with tempfile.TemporaryDirectory(dir=p.parent) as td:
+                for img, page in frames(p, Path(td), sub.errors) if min(w, h) >= 60 else ():
+                    where = name if page == "image" else f"{name}, {page}"
+                    if w * h >= SMALL:
+                        dots_finding(sub, dots.analyse(img, ppi), where, figure=min(w, h) / (ppi or dots.as_a_page(w, h) or 150) < 4)
+                    qr_finding(sub, qr_read(img), where)
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
+            sub.errors.append(f"{name}: this picture could not be checked for printer dots ({clip(str(e), 80)})")
+        return sub
+
+    with tempfile.TemporaryDirectory() as td:
+        todo = {}  # one picture can be in there twenty times
+        for name, data in found:
+            sha = hashlib.sha256(data).hexdigest()
+            if sha not in todo:
+                (p := Path(td) / f"{len(todo)}{Path(contents.safe_name(name)).suffix[:6]}").write_bytes(data)
+                todo[sha] = (name, p)
+        items = list(todo.values())
+        for sub in together(look, items, [p for _, p in items]):
+            for f in sub.findings:
+                r.add(f.kind, f.severity, f.where if f.where.startswith(sub.file) else sub.file, f.detail, f.excerpt)
+            r.errors += sub.errors
+
+
 def frames(p: Path, work: Path, wrong: list[str]):
     """Every picture in the file, with what to call it: a fax or a scanner puts each page of a letter in one TIFF."""
     from PIL import Image
@@ -1163,6 +1217,7 @@ ARRIVED = [""]  # the file as it came in, while the files inside it are inspecte
 
 
 UNOPENED = "nothing here opens this kind of file"
+LONGEST_TEXT = 30_000_000  # bytes: about 10,000 pages of a book
 
 
 def inspect(path: str | Path, depth: int = 0) -> Report:
@@ -1187,6 +1242,9 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
         suffix = p.suffix.lower()
         kind = contents.kind(p, m)
         words = m not in ("text/rtf", "text/x-rtf", "application/rtf", "application/pdf") and (m.startswith("text/") or m == "image/svg+xml" or is_text(data))
+        if words and len(data) > LONGEST_TEXT and kind is None:  # 280 MB of letters came in one 815 KB .gz, and took the memory of the whole batch
+            r.errors.append(f"only the first {LONGEST_TEXT // 1_000_000} MB of its {len(data) // 1_000_000} MB of text were looked at")
+            data = data[:LONGEST_TEXT]
         try:
             # What a file is comes before what it is called: Word and Excel open a web page named .doc or .xls as one.
             if m == "application/pdf":

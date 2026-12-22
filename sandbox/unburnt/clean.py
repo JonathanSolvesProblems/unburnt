@@ -21,13 +21,14 @@ import struct
 import subprocess
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 import cv2
 import pymupdf as fitz
 from PIL import Image, ImageOps, ImageSequence
 
-from . import contents, dots, inspect_file
+from . import contents, dots, inspect_file, marks
 
 try:  # iPhone photos
     from pillow_heif import register_heif_opener
@@ -160,7 +161,43 @@ def _image_pdf(src: Path, out: Path) -> Path:
     return out
 
 
-def to_pdf(src: Path, work: Path) -> Path:
+def without_dots(src: Path, work: Path) -> tuple[Path, int]:
+    """An Office file with the printer's dots taken out of the pictures in it, and how many pictures had them. This is
+    done in the picture itself: drawn on a page at 150 dots an inch a grid can blur until no test sees it, and still
+    be there."""
+    if not contents.office_zip(src):
+        return src, 0
+    clean_ones: dict[int, bytes] = {}
+    with tempfile.TemporaryDirectory(dir=work) as td, zipfile.ZipFile(src) as z:
+        for k, i in enumerate(z.infolist()):
+            try:
+                with z.open(i) as f:
+                    if i.is_dir() or not inspect_file.is_picture(f.read(16)):
+                        continue
+                (p := Path(td) / f"{k}").write_bytes(z.read(i))
+                with Image.open(p) as im:
+                    if not inspect_file.SMALL <= im.width * im.height <= inspect_file.HUGE:
+                        continue
+                if dots.analyse(p, read=False)["likely"]:
+                    dots.mask(p, p.with_suffix(".png"), sure=True)
+                    clean_ones[k] = p.with_suffix(".png").read_bytes()
+            except (OSError, ValueError, SyntaxError, zipfile.BadZipFile, Image.DecompressionBombError):
+                continue  # the inspector reports a picture nobody can open
+        if not clean_ones:
+            return src, 0
+        (out := work / f"without-dots-{len(list(work.iterdir()))}").mkdir()
+        with zipfile.ZipFile(out / src.name, "w", zipfile.ZIP_DEFLATED) as new:
+            for k, i in enumerate(z.infolist()):
+                if not i.is_dir():  # Word goes by what a picture is, not by its name
+                    new.writestr(i.filename, clean_ones.get(k) or z.read(i))
+    return out / src.name, len(clean_ones)
+
+
+OLD = {".doc": "docx", ".dot": "docx", ".rtf": "docx", ".xls": "xlsx", ".xlt": "xlsx", ".ppt": "pptx", ".pps": "pptx"}
+
+
+def to_pdf(src: Path, work: Path, found: list[int] | None = None) -> Path:
+    """found: gets the number of pictures in an Office file that dots were taken out of."""
     mime = inspect_file.mime_of(src)
     if src.suffix.lower() == ".pdf" or mime == "application/pdf":
         return src
@@ -168,7 +205,15 @@ def to_pdf(src: Path, work: Path) -> Path:
         return _image_pdf(src, work / (src.stem + ".pdf"))
     if src.suffix.lower() not in OFFICE and (mime in NO_PAGES or not PAGES.match(mime) and not inspect_file.is_text(src.read_bytes())):
         raise RuntimeError(f"{src.name} is not something that can be shown as pages ({mime})")  # LibreOffice would print its bytes as text, or hang
-    return soffice(src, work)
+    if found is None:
+        return soffice(src, work)
+    drawn = src
+    if not contents.is_zip(src) and (to := OLD.get(src.suffix.lower())) and re.search(rb"\x89PNG\r\n|\xff\xd8\xff|89504e470d|ffd8ff", src.read_bytes(), re.I):
+        (new := work / f"newer-{len(list(work.iterdir()))}").mkdir()
+        drawn = soffice(src, new, to)  # the pictures in an old Office file can only be reached in its newer form
+    ready, n = without_dots(drawn, work)
+    found.append(n)
+    return soffice(ready if n else src, work)
 
 
 def _label(name: str, how: str, out: Path) -> Path:
@@ -180,12 +225,12 @@ def _label(name: str, how: str, out: Path) -> Path:
     return out
 
 
-def _pdfs(src: Path, work: Path, depth: int = 0) -> list[Path]:
+def _pdfs(src: Path, work: Path, depth: int = 0, found: list[int] | None = None) -> list[Path]:
     """What to turn into pixels, in order. One PDF, or for an email or an archive one per file in it."""
     pieces = contents.opened(src, inspect_file.mime_of(src))
     parts = []
     if pieces is None:
-        parts = [to_pdf(src, work)]
+        parts = [to_pdf(src, work, found)]
         pieces = list(inspect_file.chunks(src).values())
         if not pieces:
             return parts
@@ -202,7 +247,7 @@ def _pdfs(src: Path, work: Path, depth: int = 0) -> list[Path]:
             how = "Attached to the message" if mail else "Shown inside the document" if parts else "In the archive"
             out.append(_label(piece.name, how, f.with_name(f.name + ".label.pdf")))
         try:
-            out += _pdfs(f, work, depth + 1)
+            out += _pdfs(f, work, depth + 1, found)
         except RuntimeError as e:
             raise RuntimeError(str(e).replace(f.name, piece.name)) from None
     return out
@@ -298,6 +343,26 @@ def _add_page(doc: fitz.Document, png: Path, dpi: int) -> None:
     doc.xref_set_key(page.xref, "Contents", f"{draw} 0 R")
 
 
+def dotted_scans(pdf: Path, first: int, last: int, work: Path) -> set[int]:
+    """The pages from first to last with a picture finer than the page will be drawn, and a grid of dots in it."""
+    pages = set()
+    rows = [ln.split() for ln in inspect_file.run(["pdfimages", "-list", "-f", str(first), "-l", str(last), str(pdf)], 60).stdout.decode().splitlines()[2:]]
+    fine = [(int(c[1]), int(c[0])) for c in rows if len(c) >= 14 and c[2] == "image" and c[5] in ("rgb", "cmyk", "icc", "index") and float(c[12]) > 160]
+    if fine:
+        with tempfile.TemporaryDirectory(dir=work) as td:
+            inspect_file.run(["pdfimages", "-f", str(first), "-l", str(last), str(pdf), f"{td}/i"], 300)
+            start = min(int(c[1]) for c in rows if len(c) > 1)
+            for num, page in fine:
+                for img in Path(td).glob(f"i-{num - start:03d}.*"):
+                    try:
+                        with Image.open(img) as im:
+                            if page not in pages and inspect_file.SMALL <= im.width * im.height <= inspect_file.HUGE and dots.analyse(img, read=False)["likely"]:
+                                pages.add(page)
+                    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                        continue
+    return pages
+
+
 def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = False, dpi: int = 150,
            keep_qr: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -309,8 +374,9 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
         if (name := contents.shown(src.name)) != src.name or contents.key(name) != name:  # see inspect_file.inspect
             given = work / contents.safe_name(name)
             shutil.copyfile(src, given)
+        in_pictures: list[int] = []
         try:
-            pdfs = _pdfs(given, work)
+            pdfs = _pdfs(given, work, found=in_pictures if mask_dots else None)
         finally:
             activity("render_end", src, mode="pixels", pids=sorted(LO_PIDS))
         long = sum(map(_page_count, pdfs))
@@ -319,9 +385,9 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
                                "or, if it has no high finding, use --mode strip to keep it in its own format")
         done: list[tuple[int, int]] = []
 
-        def page(pg: Path) -> tuple[Path, int, int]:
+        def page(pg: Path, sure: set[int]) -> tuple[Path, int, int]:
             """One page: take the dots and the codes out, and pack it."""
-            white = dots.mask(pg, pg) if mask_dots else 0
+            white = dots.mask(pg, pg, sure=int(pg.stem.split("-")[-1]) in sure) if mask_dots else 0
             codes = 0 if keep_qr else mask_qr(pg)
             im = cv2.imread(str(pg), cv2.IMREAD_GRAYSCALE if grayscale else cv2.IMREAD_COLOR)
             # PNG goes in losslessly (Flate); JPEG would bring yellow specks back as noise.
@@ -338,7 +404,8 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
                     raw = sorted(Path(bd).glob("pg-*.ppm"))
                     if len(raw) != last - first + 1:
                         raise RuntimeError(f"only {len(raw)} of pages {first} to {last} could be rendered")
-                    for png, white, codes in inspect_file.together(page, raw, raw):
+                    sure = dotted_scans(pdf, first, last, work) if mask_dots else set()
+                    for png, white, codes in inspect_file.together(lambda pg: page(pg, sure), raw, raw):
                         done.append((white, codes))
                         _add_page(doc, png, dots_an_inch)
         if not done:
@@ -348,7 +415,7 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
         out = out_dir / copy_name(src, ".pdf")
         doc.save(out, garbage=4, deflate=True)
         doc.close()
-    return {"mode": "pixels", "output": str(out), "pages": len(done), "dpi": dpi,
+    return {"mode": "pixels", "output": str(out), "pages": len(done), "dpi": dpi, "pictures_with_printer_dots_removed": sum(in_pictures),
             "pages_with_printer_dots_removed": sum(w > 0 for w, _ in done), "pixels_whitened_on_those_pages": sum(w for w, _ in done),
             "qr_codes_masked": sum(q for _, q in done), "grayscale": grayscale,
             "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
@@ -367,11 +434,16 @@ def strip(src: Path, out_dir: Path) -> dict:
         activity("render_start", src, mode="strip")
         try:
             parser, mime = parser_factory.get_parser(str(tmp))
-            if parser is None:
+            if parser is None or mime in ("text/plain", "text/csv"):
                 if not (mime or "").startswith("text/"):
                     raise RuntimeError(f"mat2 has no cleaner for this file type ({mime})")
-                shutil.copyfile(tmp, out)  # plain text has no metadata container to strip
-                how = f"plain text ({mime}): no metadata container, contents copied"
+                text = inspect_file.decoded(tmp.read_bytes())
+                text, gone = marks.without(text)
+                if gone:  # plain text has no metadata container to strip, and marks in its letters it can have
+                    out.write_text(text, encoding="utf-8", newline="")
+                else:
+                    shutil.copyfile(tmp, out)
+                how = f"plain text ({mime}): no metadata container, contents copied" + f", {gone} hidden or look-alike characters taken out" * bool(gone)
             else:
                 parser.lightweight_cleaning = True
                 if not parser.remove_all() or not Path(parser.output_filename).exists():

@@ -186,7 +186,17 @@ def dotted(count: int, share: float) -> bool:
     return count >= 150 and (share > 0.6 or count > 1000)
 
 
-def analyse(img: Path, ppi: int | None = None) -> dict:
+def as_a_page(w: int, h: int) -> int | None:
+    """Dots an inch, if a picture of this shape is a whole letter or A4 page. A picture pasted into Word, or saved as
+    a PNG, has often lost its resolution, and DEDA needs it: the 2017 page, pasted, was found and not read."""
+    for wide, high in ((8.5, 11), (8.27, 11.69)):
+        if min(w, h) and abs(max(w, h) / min(w, h) - high / wide) < 0.02:
+            return round(min(w, h) / wide)
+    return None
+
+
+def analyse(img: Path, ppi: int | None = None, read: bool = True) -> dict:
+    """read=False: only whether there is a grid. Reading what it says takes DEDA seconds for each resolution it tries."""
     im = np.asarray(Image.open(img).convert("RGB"))
     m = dot_mask(im)
     n = int(m.sum())
@@ -195,7 +205,9 @@ def analyse(img: Path, ppi: int | None = None) -> dict:
     if count < 150:
         return out
     out["likely"] = dotted(count, share)
-    candidates = [d for d in (ppi, 300, 600, 150) if d]
+    if out["likely"] and not read:
+        return out
+    candidates = [d for d in (ppi, as_a_page(*im.shape[:2]), 300, 600, 150) if d]
     for d in dict.fromkeys(candidates):
         dec = decode(img, d)
         if dec:
@@ -217,7 +229,7 @@ def decode(img: Path, dpi: int) -> dict | None:
     return fields or None
 
 
-def mask(img_in: Path, img_out: Path) -> int:
+def mask(img_in: Path, img_out: Path, sure: bool = False) -> int:
     """Remove printer dots from a page that has them. Every pixel as light as the page's paper
     (paper(): the paper, the dots and their halos) and every yellow-dot pixel becomes pure white, except a dot on a neutral grey
     shade, which takes the shade's colour; darker print is left alone. Painting only the dot pixels
@@ -228,11 +240,11 @@ def mask(img_in: Path, img_out: Path) -> int:
     filled with the shade, and so is the yellow tint around it; a dot whose surroundings are mostly
     dark print sits in a gap of paper, and turns white. On cream or yellowed paper the whole page
     is first white-balanced to the paper (_balance()), and all of the above runs on the balanced
-    page. Returns how many pixels were changed."""
+    page. `sure`: the grid was seen in the scan itself, at more dots an inch than this page has, so no
+    test is needed here. Returns how many pixels were changed."""
     im = np.asarray(Image.open(img_in).convert("RGB")).copy()
     m = dot_mask(im)
-    count, share = specks(m, im)
-    if not dotted(count, share):
+    if not sure and not dotted(*specks(m, im)):
         Image.fromarray(im).save(img_out)
         return 0
     balanced = _balance(im, m)

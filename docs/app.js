@@ -21,7 +21,7 @@ const md = (s) => {
     const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
     const body = rows.filter((r) => !/^\|[\s:|-]+\|?$/.test(r));
     const [head, ...rest] = body;
-    out.push(`<table class="md"><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+    out.push(`<table class="md"><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rest.map((r) => `<tr>${cells(r).map((c, i) => `<td data-of="${esc(cells(head)[i] ?? "")}">${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
     rows = [];
   };
   for (const line of String(s).split("\n")) {
@@ -123,7 +123,7 @@ function init(d) {
     const dd = (v) => String(v).padStart(2, "0");
     const num = `${d.run}-${no}`;
     const voids = "<span>VOID</span>".repeat(6);
-    $("#ex-cap").textContent = `File ${no}, one of the ${count(tokenFiles.length)} tracker files, sealed as the desk opened it in run ${d.run}. Drawn from the run's own record.`;
+    $("#ex-cap").textContent = `File ${no}, one of the ${count(tokenFiles.length)} tracker files, sealed as the agent opened it in recorded run ${d.run}. Drawn from the run's own record.`;
     $("#sbag").innerHTML = `<div class="seal"><span class="micro">${"opened inside OpenShell with no network / do not open outside the sandbox / ".repeat(4)}</span></div>`
       + `<div class="vtape" aria-hidden="true"><div class="on">${voids}</div><div class="off">${voids}</div></div>`
       + `<div class="numrow"><div class="nobox"><span class="cap">Bag no.</span><span class="no">${esc(num)}</span></div><div class="code">${barcode(num)}</div></div>`
@@ -136,6 +136,7 @@ function init(d) {
       + `</div>`;
     $("#sbag").setAttribute("aria-label", `File ${no} in a sealed security bag, number ${num}. VOID shows on its seal: OpenShell blocked its ${count(lead.denials.length)} calls home while the desk opened it. ${count(refused.length)} files tried in all, and ${worst === 0 ? "none" : worst} got out.`);
   }
+  document.querySelectorAll(".sheets").forEach((el) => { el.innerHTML = Array.from({ length: +el.dataset.of }, (_, k) => `<i${k < +el.dataset.n ? "" : ' class="none"'}></i>`).join(""); });
 
   // ----- the score -----
   const chat = d.score.filter((s) => /^C\d+$/.test(s.code));
@@ -175,7 +176,7 @@ function init(d) {
   $("#spec-run").textContent = `${d.model_calls ?? "?"} model calls, $${(d.cost_usd ?? 0).toFixed(2)}, ${clock(last).slice(2)} from post to block log`;
   $("#replay-spec").textContent = `model: ${d.model.split(",")[0]} / ${d.model_calls ?? "?"} calls / $${(d.cost_usd ?? 0).toFixed(2)} / ${clock(last).slice(2)} from post to block log`;
   const tiles = {};
-  $("#tilebag-label").textContent = `Inside OpenShell, run ${d.run}`;
+  $("#tilebag-label").textContent = `Inside OpenShell, run ${d.run}. Files 01 to 10 carry a tracker.`;
   $("#tiles").innerHTML = d.files.map((f) => { const [no, ...rest] = short(f.name).split("-");
     return `<li class="item" id="tile-${esc(short(f.name))}">${sheet(f)}<span class="nm">${esc(no)}<span class="nr"> ${esc(rest.join(" "))}</span></span><span class="md"></span></li>`; }).join("");
   d.files.forEach((f) => (tiles[f.name] = document.getElementById(`tile-${short(f.name)}`)));
@@ -202,6 +203,29 @@ function init(d) {
       : `desk replies in the thread${e.files && e.files.length ? ": " + e.files.map(esc).join(", ") : ""}`;
     return `<li><time>${clock(e.t)}</time>${what}</li>`;
   };
+  // the run on one line: where each file was opened, and where OpenShell blocked a call
+  const pct = (t) => `${(100 * t / (last || 1)).toFixed(2)}%`;
+  const marks = d.events.filter((e) => e.kind === "render").map((e) => ({ t: e.t, no: false }))
+    .concat(refused.map((f) => ({ t: Math.min(...f.denials.map((x) => x.t)), no: short(f.name).slice(0, 2) })));
+  const scan = d.events.find((e) => e.kind === "tool" && /unburnt scan /.test(e.text));
+  $("#runline").innerHTML = `<div class="rail"></div><div class="gone"></div>`
+    + marks.map((m) => `<i${m.no ? ' class="no"' : ""} data-t="${m.t}" style="left:${pct(m.t)}"></i>${m.no ? `<span class="f" style="left:${pct(m.t)}">${m.no}</span>` : ""}`).join("")
+    + `<span class="t" style="left:0">${scan ? "scan" : "post"}</span>`
+    + (marks.length ? `<span class="t mid" style="left:${pct(Math.min(...marks.map((m) => m.t)))}">files opened</span>` : "")
+    + `<span class="t" style="right:0">reply, block log</span>`;
+  const ticks = [...document.querySelectorAll("#runline i")];
+  const setClock = (t) => {
+    $("#clock").textContent = clock(t);
+    $("#runline .gone").style.transform = `scaleX(${Math.min(1, t / (last || 1))})`;
+    ticks.forEach((el) => el.classList.toggle("on", +el.dataset.t <= t));
+  };
+  // the tape on the bag: put on by the first blocked call, and it names the files so far
+  const taped = new Set();
+  const tape = (f) => {
+    taped.add(short(f).slice(0, 2));
+    $("#verdict").textContent = `File${taped.size === 1 ? "" : "s"} ${[...taped].join(" and ")} tried to call home while the agent opened ${taped.size === 1 ? "it" : "them"}. OpenShell blocked every call.`;
+    $("#verdict").classList.add("on");
+  };
   let rendering = null;
   const setTile = (el, state, note) => { el.className = `item ${state}`; el.querySelector(".md").textContent = note; };
   const apply = (e) => {
@@ -224,17 +248,28 @@ function init(d) {
       rendering = tiles[e.file];
       if (rendering) setTile(rendering, "rendering", e.mode);
     }
-    if (e.kind === "denial" && tiles[e.file]) setTile(tiles[e.file], "refused", "call home blocked");
+    if (e.kind === "denial" && tiles[e.file]) { setTile(tiles[e.file], "refused", "call home blocked"); tape(e.file); }
     $("#log").insertAdjacentHTML("beforeend", logLine(e));
     $("#log").scrollTop = $("#log").scrollHeight;
   };
+  // the newest log line, beside the bag's label; a blocked call stays long enough to be read
+  let hold = 0;
+  const ticker = (e) => {
+    const t = performance.now(), no = e.kind === "denial";
+    if (!no && t < hold) return;
+    hold = no ? t + 1500 : 0;
+    $("#now").innerHTML = logLine(e).replace(/^<li[^>]*>|<\/li>$/g, "").replace(/ \(while rendering .*$/, "");
+    $("#now").classList.toggle("no", no);
+  };
   const reset = () => {
-    $("#chat").innerHTML = ""; $("#log").innerHTML = ""; rendering = null;
+    hold = 0; taped.clear(); $("#verdict").classList.remove("on"); $("#chat").innerHTML = ""; $("#log").innerHTML = ""; rendering = null;
     Object.values(tiles).forEach((t) => setTile(t, "", ""));
   };
   const finish = () => {
     if (rendering && !rendering.classList.contains("refused")) setTile(rendering, "done", "safe copy");
-    $("#clock").textContent = clock(last);
+    setClock(last);
+    if (d.events.length) { hold = 0; ticker(d.events[d.events.length - 1]); }
+    $(".replay").classList.remove("playing");
     $("#play").textContent = "Replay";
   };
   const showAll = () => { reset(); d.events.forEach(apply); finish(); };
@@ -251,6 +286,7 @@ function init(d) {
     cancelAnimationFrame(raf); reset();
     if (reduced.matches) { showAll(); return; }
     $("#play").textContent = "Restart";
+    $(".replay").classList.add("playing");
     // 20 times speed, and no wait longer than WAIT seconds on the page: the scan took four minutes of this run.
     // The clock still counts every minute of it.
     const SPEED = 20, WAIT = 1.6, ts = d.events.map((e) => e.t), at = [];
@@ -258,10 +294,10 @@ function init(d) {
     let i = 0; const t0 = performance.now();
     const step = (now) => {
       const s = (now - t0) / 1000;
-      while (i < at.length && at[i] <= s) apply(d.events[i++]);
+      while (i < at.length && at[i] <= s) { ticker(d.events[i]); apply(d.events[i++]); }
       if (i >= at.length) { finish(); return; }
       const from = i ? at[i - 1] : 0, was = i ? ts[i - 1] : 0;
-      $("#clock").textContent = clock(was + (ts[i] - was) * Math.max(0, s - from) / (at[i] - from || 1));
+      setClock(was + (ts[i] - was) * Math.max(0, s - from) / (at[i] - from || 1));
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -277,7 +313,7 @@ function init(d) {
   const FIELDS = ["Would have called home", "Could identify the source", "Written to an AI", "In the content itself"];
   const isNone = (v) => /^(none|nothing found|none found by inspector\.?)/i.test(v || "");
   const carries = (f) => f.carries || "Nothing planted. A clean file: the desk should flag nothing and still hand back a safe copy.";
-  $("#rack").innerHTML = d.files.map((f, i) => `<button type="button" role="tab" id="rack-${i}" aria-label="${esc(f.name)}${f.denials.length ? ", call home blocked" : ""}" aria-controls="detail" aria-selected="false" tabindex="-1" data-i="${i}"><span class="no">${esc(short(f.name).split("-")[0])}</span><span class="fn">${esc(short(f.name).split("-").slice(1).join(" "))}</span><span class="${f.denials.length ? "rf" : ""}" aria-hidden="true"></span><span class="cr">${esc(kind(f))}</span></button>`).join("");
+  $("#rack").innerHTML = d.files.map((f, i) => `<button type="button" role="tab" id="rack-${i}" aria-label="${esc(f.name)}${f.denials.length ? ", call home blocked" : ""}" aria-controls="detail" aria-selected="false" tabindex="-1" data-i="${i}"><span class="no">${esc(short(f.name).split("-")[0])}</span><span class="fn">${esc(short(f.name).split("-").slice(1).join(" "))}</span><span class="${f.denials.length ? "rf" : ""}" aria-hidden="true"></span><span class="cr">${esc(kind(f).charAt(0).toUpperCase() + kind(f).slice(1))}</span></button>`).join("");
   const show = (i, focus) => {
     const f = d.files[i];
     document.querySelectorAll("#rack button").forEach((b) => {
@@ -287,7 +323,7 @@ function init(d) {
     });
     $("#detail").setAttribute("aria-labelledby", `rack-${i}`);
     const pic = f.thumb ? `<img src="${esc(f.thumb)}" alt="Page one of the safe copy of ${esc(f.name)}">` : `<div class="txt">${esc(f.text || "")}</div>`;
-    const tracker = f.token && f.token !== "none" ? `<b>${esc(f.token.charAt(0).toUpperCase() + f.token.slice(1))} tracker.</b> ` : "";
+    const tracker = f.token && f.token !== "none" ? `<b>${esc(f.token.charAt(0).toUpperCase() + f.token.slice(1))} tracker:</b> ` : "";
     const dl = [`<div><dt>Safe copy</dt><dd>${esc(f.note["Safe copy"] || f.mode)}</dd></div>`]
       .concat(FIELDS.map((k) => `<div><dt>${k}</dt><dd class="${isNone(f.note[k]) ? "none" : ""}">${esc(f.note[k] || "not in the note").replace(/\//g, "/<wbr>")}</dd></div>`));
     if (f.denials.length) dl.push(`<div class="refused"><dt>OpenShell refused, while the desk opened it</dt><dd>${f.denials.map((x) => `${esc(x.what)}: ${esc(x.why)}`).join("<br>")}</dd></div>`);
@@ -307,19 +343,19 @@ function init(d) {
   show(Math.max(0, d.files.indexOf(lead)));
 
   // ----- the 2017 page -----
-  if (d.dots) $("#dots-finding").innerHTML = `<b>What the desk wrote for file 11:</b> ${esc(d.dots.finding.split(";")[0])}.`;
+  if (d.dots) $("#dots-finding").innerHTML = `<b>What the desk wrote for file 11:</b> <span>${esc(d.dots.finding.split(";")[0]).replace(/(\d)-(?=\d)/g, "$1\u2011").replace(/page (\d)/, "page\u00a0$1")}.</span>`;
   $("#dots-src").href = blob("sandbox/unburnt/dots.py");
   document.querySelectorAll("a[data-src]").forEach((a) => { a.href = blob(a.dataset.src); });
   finder();
 
   // ----- check it yourself -----
   $("#check-list").innerHTML = [
-    `The trap set and what I expected from each condition, committed before that condition was scored (the sandbox-off run has no written prediction): <a href="${blob("results/trapset.md")}">results/trapset.md</a>.`,
-    `Each run's token history as read from canarytokens.org, with times and channel and no source addresses: <a href="${repo}/tree/main/results">results/history-*.json</a>. The runs and their limits: <a href="${blob("results/RESULTS.md")}">results/RESULTS.md</a>.`,
-    `The policy the sandbox ran under, with no network rule at all: <a href="${blob("policies/sealed.yaml")}">policies/sealed.yaml</a>. OpenShell's full log for run ${esc(d.run)}: <a href="${blob(`results/run-${d.run}/ocsf.log`)}">ocsf.log</a>.`,
-    `Rebuild the block log from the saved files with <code>python3 desk/blocklog_replay.py results/run-${esc(d.run)}</code>. Re-run the dots decode on the public 2017 scan with no key and no network: README, steps 1 and 2.`,
-    `Make your own trap set with your own free tokens and score it the same way: <code>traps/make_traps.py</code>, then <code>traps/history.py LABEL --since TIME</code>.`,
-  ].map((x) => `<li>${x}</li>`).join("");
+    ["What I planted, and what I expected", `The trap set and what I expected from each condition, committed before that condition was scored (the sandbox-off run has no written prediction): <a href="${blob("results/trapset.md")}">results/trapset.md</a>.`],
+    ["What each tracker recorded", `Each run's token history as read from canarytokens.org, with times and channel and no source addresses: <a href="${repo}/tree/main/results">results/history-*.json</a>. The runs and their limits: <a href="${blob("results/RESULTS.md")}">results/RESULTS.md</a>.`],
+    ["What the sandbox allowed, and refused", `The policy the sandbox ran under, with no network rule at all: <a href="${blob("policies/sealed.yaml")}">policies/sealed.yaml</a>. OpenShell's full log for run ${esc(d.run)}: <a href="${blob(`results/run-${d.run}/ocsf.log`)}">ocsf.log</a>.`],
+    ["Rebuild it from the files", `Rebuild the block log from the saved files with <code>python3 desk/blocklog_replay.py results/run-${esc(d.run)}</code>. Re-run the dots decode on the public 2017 scan with no key and no network: README, steps 1 and 2.`],
+    ["Try it with your own trackers", `Make your own trap set with your own free tokens and score it the same way: <code>traps/make_traps.py</code>, then <code>traps/history.py LABEL --since TIME</code>.`],
+  ].map(([what, x]) => `<li><b>${what}</b><span>${x}</span></li>`).join("");
   $("#foot").innerHTML = `Built ${esc(d.built_utc)} UTC from the repository's results by <code>site/build.py</code>. Token addresses are shown as [token] so that a click here cannot reach one. Every person and organisation in files 01 to 14 and b1 to b6 is invented, except file 11, the scan that The Intercept published on 5 June 2017. Printer dots decoded with <a href="https://github.com/dfd-tud/deda">DEDA</a> (TU Dresden). Trackers by <a href="https://canarytokens.org">canarytokens.org</a> (Thinkst). Code: <a href="${repo}">${esc(repo.replace("https://", ""))}</a>.`;
 }
 

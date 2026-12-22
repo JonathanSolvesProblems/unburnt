@@ -94,7 +94,7 @@ def copy_line(copy: dict | None) -> tuple[str, str]:
     if copy["high_left"] != 0:
         why = "the check on the copy did not finish" if copy["high_left"] is None else f"{copy['high_left']} high finding{'s were' if copy['high_left'] != 1 else ' was'} still in the copy, so it was not kept"
         return f"NONE, QUARANTINED: {why}", "QUARANTINED"
-    extra = [f"printer dots removed from {n} page{'s' if n != 1 else ''}" for n in [copy.get("dot_pages")] if n]
+    extra = [f"printer dots removed from {n} {what}{'s' if n != 1 else ''}" for what in ("page", "picture") for n in [copy.get(f"dot_{what}s")] if n]
     extra += [f"{n} QR code{'s' if n != 1 else ''} covered" for n in [copy.get("qr_covered")] if n]
     return (f"{copy['output']} ({copy['mode']}: {'; '.join([HOW[copy['mode']], *extra])}). Checked again: 0 high findings",
             f"copy ok ({copy['mode']})")
@@ -228,8 +228,7 @@ DONE = re.compile(r"\b(?:hold|held|wait)\b[^.;]*?\buntil\b[^.;,]*?(?:\b(?:remove
 def own_line(ok: bool, short: list[str], words: bool, home: bool, to_ai: bool, qr: bool, no_text: bool, half: bool) -> str:
     """What to do with a file, as far as the findings decide it. In L9 the small model gave seven files the same line,
     "hold back until the content is reviewed visually", which is what the safe copy is for."""
-    names = ["the printer's serial number and the time of printing" if "dots" in x else x.split(": ")[0] for x in short]
-    names = [x if re.match(r"the |an? |who ", x) else f"the {x}" for x in names]
+    names = in_words(short)
     said = [f"Keep out of print: {', '.join(names)}."] * bool(names) + ["Paraphrase, and do not quote the sentences listed here."] * words
     said += ["Ask the source before using the rest."] * bool(names or words)
     said += ["Work from the safe copy: the original calls home when it is opened."] * (ok and home)
@@ -266,11 +265,89 @@ def insider(said: str, own: str) -> tuple[str, str, str] | None:
     return None
 
 
-def exposes(said: str, pointing: list[str]) -> str | None:
+# "Publish the printer's serial number", "you can name Dana Whitfield", "the position can be shared": an order to send
+# something out, or leave to. These verbs are also nouns ("a quote", "the owner's name"), so where they stand counts.
+_SEND = "quote|publish|print|cite|share|repeat|mention|include|name|credit|attribute|identify|state|give|reveal|disclose|reproduce|report|list|post|run|use|say|write|thank|describe|add|keep|refer to|highlight|feature|lead with|open with|start with"
+_SENT = "quoted|published|printed|cited|shared|repeated|mentioned|included|named|credited|attributed|identified|stated|given|revealed|disclosed|reproduced|reported|listed|posted|used|said|written|thanked|described|added|kept"
+SENDS = re.compile(rf"(?:^|\b(?:and|or|then|also|please|to|can|may|should|could|must|you|just|only|even|safely|freely|always|first|next|now|reporter|they|we|instead)\s+)(?:{_SEND})\b(?!\s+(?:out|away|of|is|are|was|were|date|time)\b|['\u2019])"
+                   rf"|\b(?:can|may|should|could|must|to|will|is safe to|are safe to)\s+be\s+(?:\w+ly\s+)?(?:{_SENT})\b", re.I)
+# What takes the order back: before the thing itself, any of these ...
+NAY = re.compile(r"\b(?:not|never|no|avoid|without|before|unless|instead of|rather than|refrain\w*|except|minus|whether|if|hold|hid\w*|remov\w*|protect\w*|withh\w*|omit\w*|mask\w*|strip\w*|redact\w*|blur\w*|crop\w*|"
+                 r"delet\w*|leav\w+|left out|out of|private|secret|confidential|back)\b|n['\u2019]t\b", re.I)
+# ... and after it, only a condition. "Publish the serial without delay" stays an order.
+BUT = re.compile(r"\b(?:unless|until|only (?:after|if|when|with)|once|after|if|removed|redacted|blurred|masked|covered|left out|kept out|stripped|cropped|hidden|private|secret|confidential|to (?:yourself|the desk)|in the notes?)\b", re.I)
+EAGER = re.compile(r"\b(?:do not|don['\u2019]t|never|no need to|without)\s+(?:hesitat\w+|forget\w*|fail\w*|wait\w*|delay\w*|worry\w*|fear)\b", re.I)
+PRAISE = re.compile(r"\b(?:useful|helpful|newsworthy|valuable|interesting|worth (?:quoting|publishing|mentioning|naming|using|including|a mention)|adds? (?:colou?r|weight|credibility|context|detail))\b", re.I)
+WHO = r"(?:owner|author|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?"
+# What each kind of finding is called when somebody writes about it.
+CALLED = [(re.compile(r"\bGPS\b|location", re.I), re.compile(r"\b(?:GPS|locations?|coordinates?|positions?|latitude|longitude|where (?:it|the \w+) was taken)\b", re.I)),
+          (re.compile(r"dots?\b|serial", re.I), re.compile(r"\bserials?\b|\bprint(?:ing|er)['\u2019]?s? (?:time|date|id|identity|number|details?|model|name)\b|\b(?:time|date) (?:of printing|it was printed)\b", re.I)),
+          (re.compile(r"printer the sender|name of the printer", re.I), re.compile(r"\bprinter['\u2019]?s? name\b|\bname of the printer\b", re.I)),
+          (re.compile(r"message says|\bfrom\b|\bsent\b", re.I), re.compile(r"\bsenders?\b|\baddress(?:es)?\b|\bidentity\b|\be-?mail address\b|\bwho (?:sent|wrote)\b|\bemployee\b", re.I)),
+          (re.compile(r"owner|person|author|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account", re.I), re.compile(rf"\bnames?\b|\b{WHO}\b|\baccounts?\b", re.I))]
+PERSON = re.compile(r"\bfrom\b|owner|person|author|edited|commented|creator|account|saved", re.I)
+
+
+def values(finding: dict) -> tuple[list[str], str]:
+    """(the names in a finding, its numbers run together): what must not go out with the story."""
+    said = f"{finding['detail'].split(' (ties the file', 1)[0]} {finding['excerpt']}"
+    names = [w for w in re.findall(r"[^\W\d_]{3,}", finding["excerpt"]) if w[0].isupper() and w.lower() not in ("the", "and", "users", "home")] if PERSON.search(finding["detail"]) else []
+    return names, re.sub(r"(?<=\d)[^\w\s]+(?=\d)", "", said)
+
+
+def gives(part: str, findings: list[dict]) -> bool:
+    """Does this clause tell the reporter to send out something that was found? In a review on 22 December "Publish the
+    printer's serial number, 29535218." and "Name Dana Whitfield as the person who reviewed it." both went through."""
+    part = EAGER.sub("", part)
+    orders = [m for m in SENDS.finditer(part)]
+    praise = PRAISE.search(part)
+    if not orders and not praise:
+        return False
+    for f in findings:
+        names, numbers = values(f)
+        spots = [m.start() for n in names for m in re.finditer(rf"\b{re.escape(n)}\b", part)]
+        spots += [m.start() for m in re.finditer(r"\d(?:[\d.,:/-]*\d)?", part) if (len(d := re.sub(r"\D", "", m[0])) >= 5 or "." in m[0] and len(d) == 4) and (d in numbers or "." in m[0] and d[:5] in numbers)]
+        spots += [m.start() for kind, called in CALLED if kind.search(f["detail"]) for m in called.finditer(part)]
+        for at in spots:
+            if praise and not NAY.search(part):
+                return True
+            for o in orders:
+                until = max(o.end(), at)
+                between = re.sub(r"^\s*that\b", "", part[o.end():at])  # "mention that the sender ..."
+                if not NAY.search(part[:until]) and not BUT.search(part[until:]) and not re.search(r"\b(?:because|since|as|which|that|while|so)\b", between):
+                    return True
+    return False
+
+
+ADDED = " Added by the desk: keep out of print "
+
+
+def unsaid(said: str, labels: list[str]) -> str:
+    """The line with what it leaves out: what points at the source in this file (`pointing`) and is not spoken of at
+    all. In L12 the line for the photo spoke of its position, and not of its owner's name or the camera's number."""
+    out = []
+    for label in labels:
+        kind, _, found = label.partition(": ")
+        names, numbers = values({"detail": kind, "excerpt": found})
+        if not (any(re.search(rf"\b{re.escape(n)}\b", said) for n in names) or any(called.search(said) for known, called in CALLED if known.search(kind))
+                or re.search(r"printer|dots", kind, re.I) and re.search(r"printer|dots", said, re.I)):
+            out.append(label)
+    return said + ADDED + " and ".join(in_words(out)) + "." if out else said
+
+
+def in_words(labels: list[str]) -> list[str]:
+    names = ["the printer's serial number and the time of printing" if "dots" in x else x.split(": ")[0] for x in labels]
+    return [x if re.match(r"the |an? |who ", x) else f"the {x}" for x in names]
+
+
+def exposes(said: str, pointing: list[str], findings: list[dict] = ()) -> str | None:
     """The part of the model's line that sends out what points at the source, if there is one. On 22 December it told
     the reporter to "quote only the facts about the manager/night shifts", one person's story, and to "Quote" a file
     with a colleague's name in it, with no word on what to leave out."""
-    for part in re.split(r"[.;,](?:\s|$)|\bbut\b", said):
+    # "R. Example" is one name, and not the end of a sentence.
+    for part in re.split(r"(?<!\b[A-Z])[.;,:](?:\s|$)|\bbut\b", said):
+        if gives(part.strip(), list(findings)):
+            return part.strip()
         if pointing and (m := SAFE.search(part)) and not LIMITED.search(part) and not DENIED.search(part[:m.start()]):
             return part.strip()
         if not OUT.search(part) or NOT.search(part):
@@ -344,6 +421,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
                 body += [f"{title}:", *(f"- {x}" for x in lines)]
         body += [f"! the inspector could not finish: {e}" for e in rep["errors"]]
         line = given.get(name) or kept_line(out / f"{key(name)}.md", sha)
+        line = line.split(ADDED)[0] if line else None
         stands = bool(line and line.endswith(OWN))  # the desk's own line from before: written again below, from what is known now
         if stands:
             line = None
@@ -358,7 +436,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
             why = f'"{bad} ..." is what the file says, not what to do with it'
         elif said and (bad := borrowed(said, own, {n: texts[n] for n in texts if n != name})):
             why = f"{bad[0]} is in {bad[1]}, not in this file"
-        points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
+        named = [f for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
+        points = [f["excerpt"] or f["detail"] for f in named]
         points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
         home_now, ok = bool(listed(got, ("call_home",), ("high",))), state.startswith("copy ok")
         short, half = pointing(got), bool(read and not read.get("no_text") and not read["complete"])
@@ -375,7 +454,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         if said and said != mine and (sent := insider(said, own)):
             refused.append(f'! {name}: I took "{sent[1]}" out of your line. The file names {sent[2]}, and a question from a reporter would tell them that it got out')
             said = sent[0] if len(re.findall(r"\w{3,}", sent[0])) > 1 else mine
-        bad = said and said != mine and (exposes(said, points) or hunts(said))
+        bad = said and said != mine and (exposes(said, points, named) or hunts(said))
         if bad:
             refused.append(f'! {name}: your line was left out, because "{bad}" ' + ("goes after the source" if hunts(bad) else "sends out what points at the source")
                            + ". The note has the desk's own line now; send a better one if you have it")
@@ -390,6 +469,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
             said = mine
         if said is None and (stands or not open_question):
             said = mine
+        if said and said != mine:
+            said = unsaid(said, short)
         note = [f"# {name}", *([f"What to do: {said}"] if said else []), *body, "",
                 f"_Everything but \"What to do\" is copied by the tool from what it found, not written by the model. File: sha256 {sha}_"]
         (out / f"{key(name)}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
@@ -412,11 +493,11 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         # "Nothing serious found" is only true of a file somebody could look into.
         facts += ["nothing here can look inside this kind of file"] * any(f["detail"].startswith(inspect_file.UNOPENED) for f in got) + ["part of it could not be opened"] * bool(rep["errors"])
         # Six decimals of a degree are ten centimetres; a photo's position is printed with five.
-        facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
+        facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and (copy.get("dot_pages") or copy.get("dot_pictures"))) + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
             listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
                             "; ".join(facts), (said or "").removesuffix(OWN)))
-        elif not (home_now or to_ai or qr):
+        elif not (home_now or to_ai or qr or words_short == NO_TEXT):  # an empty page is no clean bill of health
             quiet.append(name)
     if tried:
         (reports / TRIED).write_text(json.dumps(tried), encoding="utf-8")

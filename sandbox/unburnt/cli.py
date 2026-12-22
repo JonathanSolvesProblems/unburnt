@@ -13,11 +13,15 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import ctypes
 import hashlib
+import io
 import json
 import os
 import re
 import select
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -84,6 +88,66 @@ def digest(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+AN_HOUR = 3600
+
+
+def apart(work, *args):
+    """What `work` answers (something JSON can hold), worked out in a process of its own, and what it prints. A file
+    that takes all the memory, or crashes a decoder, ends that process and no other: in a review on 22 December one
+    815 KB archive of 280 MB of text stopped the scan, and none of the other files got a report."""
+    if not hasattr(os, "fork"):  # Windows, for tests
+        return work(*args)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    ours, theirs = os.pipe()
+    child = os.fork()
+    if not child:
+        try:
+            os.close(ours)
+            ctypes.CDLL(None).prctl(1, signal.SIGTERM)  # when the command is told to stop, this stops too
+            with contextlib.suppress(OSError):
+                Path("/proc/self/oom_score_adj").write_text("1000")  # short of memory, Linux ends this process first
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                try:
+                    answer = {"answer": work(*args)}
+                except Exception as e:  # noqa: BLE001
+                    answer = {"error": f"{type(e).__name__}: {e}"}
+            with os.fdopen(theirs, "wb") as f:
+                f.write(json.dumps({**answer, "said": said.getvalue()}, ensure_ascii=True).encode())
+        finally:
+            os._exit(0)
+    os.close(theirs)
+    signal.signal(signal.SIGALRM, lambda *_: os.kill(child, signal.SIGKILL))
+    signal.alarm(AN_HOUR)
+    try:
+        with os.fdopen(ours, "rb") as f:
+            got = f.read()
+    finally:
+        signal.alarm(0)
+        _, status = os.waitpid(child, 0)
+    try:
+        got = json.loads(got)
+    except ValueError:
+        raise RuntimeError("it took more memory or time than there is" if os.WIFSIGNALED(status) else "it stopped half way") from None
+    sys.stdout.write(got["said"])
+    if "error" in got:
+        raise RuntimeError(got["error"])
+    return got["answer"]
+
+
+def looked_at(p: Path) -> dict:
+    """The report on one file, in the forms the commands need."""
+    r = inspect_file.inspect(p)
+    return {"short": inspect_file.defang(in_short(r)), "full": inspect_file.to_text(r), "kept": inspect_file.to_json(r)}
+
+
+def words_in(p: Path) -> dict:
+    """The words of one file, and what could not be opened. The reader is given the first LONGEST characters."""
+    r = inspect_file.inspect(p)
+    text = "\n\n".join(dict.fromkeys(t.strip() for t in r.texts))
+    return {"text": text[:LONGEST], "characters": len(text), "errors": r.errors, "pictures": r.pictures}
+
+
 def cmd_inspect(a) -> int:
     for f in map(contents.named, a.files):
         r = inspect_file.inspect(f)
@@ -124,16 +188,16 @@ def cmd_scan(a) -> int:
     short, full = [], []
     for p in files:
         try:
-            r = inspect_file.inspect(p)
-            said, found = inspect_file.to_text(r), inspect_file.to_json(r)
-            found.encode("utf-8")
+            got = apart(looked_at, p)
+            got["kept"].encode("utf-8")
         except Exception as e:  # noqa: BLE001  one file must not keep the others from being looked at
-            r = inspect_file.Report(contents.shown(p.name), digest(p), p.stat().st_size, "?", errors=[f"could not be inspected: {type(e).__name__}"])
-            said, found = inspect_file.to_text(r), inspect_file.to_json(r)
-        short.append(inspect_file.defang(in_short(r)))
-        full.append(said)
+            why = str(e) if type(e) is RuntimeError else type(e).__name__
+            r = inspect_file.Report(contents.shown(p.name), digest(p), p.stat().st_size, "?", errors=[f"could not be inspected: {why}"])
+            got = {"short": inspect_file.defang(in_short(r)), "full": inspect_file.to_text(r), "kept": inspect_file.to_json(r)}
+        short.append(got["short"])
+        full.append(got["full"])
         if save:
-            kept(save, p).write_text(found, encoding="utf-8")
+            kept(save, p).write_text(got["kept"], encoding="utf-8")
     if len(files) > 1:
         print(f"{len(files)} files. What was found in each, which is all you need to choose how to copy them:", *short, "", "And in full:", "", sep="\n")
     print("\n\n".join(full) + "\n")
@@ -155,11 +219,14 @@ def cmd_read(a) -> int:
         files = [p for p in files if not already(kept(save, p, ".read"), p)]
     for p in files:
         name = contents.shown(p.name)
-        report = inspect_file.inspect(p)
-        text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
+        try:
+            got = apart(words_in, p)
+        except Exception as e:  # noqa: BLE001
+            got = {"text": "", "characters": 0, "errors": [f"could not be inspected: {e}"], "pictures": 0}
+        text = got["text"]
         if len(text.strip()) < 40:  # nothing, or a few words of a scan: too little to judge, so the words themselves are the answer
             few = inspect_file.defang(" ".join(text.split()))
-            missed = inspect_file.defang("; ".join(report.errors))[:300]
+            missed = inspect_file.defang("; ".join(got["errors"]))[:300]
             print(f"READ {name}: " + (f'only these words in the file: "{few}"' if few else "no readable text in the file")
                   + (f" (! parts of it could not be opened: {missed})" if missed else " (a picture or a scan needs a person's eyes)") + "\n")
             if save:
@@ -167,7 +234,7 @@ def cmd_read(a) -> int:
                                                              ensure_ascii=False), encoding="utf-8")
             continue
         try:
-            run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
+            run = subprocess.run(READER, input=json.dumps({"text": text}), capture_output=True, text=True, encoding="utf-8")
             why, res = run.stderr, json.loads(run.stdout)
         except (OSError, ValueError) as e:
             why = str(e) if isinstance(e, OSError) else why
@@ -178,13 +245,13 @@ def cmd_read(a) -> int:
                                                               "error": "the reader did not start"}), encoding="utf-8")
             continue
         problems = [res["error"]] if res["error"] else []
-        if report.errors:  # what the inspector could not open, the reader never saw
-            problems.append("part of the file could not be opened: " + "; ".join(report.errors)[:200])
+        if got["errors"]:  # what the inspector could not open, the reader never saw
+            problems.append("part of the file could not be opened: " + "; ".join(got["errors"])[:200])
         if not res["error"] and res["read"] < res["parts"]:
             problems.append(f"the reader missed the control line in {res['parts'] - res['read']} of {res['parts']} parts")
-        if len(text) > LONGEST:
+        if got["characters"] > LONGEST:
             problems.append(f"only the first {LONGEST:,} characters were read")
-        print(f"READ {name}: {len(text):,} characters, {res['sentences']} sentences, by {res['model']} on this computer")
+        print(f"READ {name}: {got['characters']:,} characters, {res['sentences']} sentences, by {res['model']} on this computer")
         lines = [f"! NOT FULLY READ ({'; '.join(problems)}): a person has to read this one"] if problems else []
         lines += [f'- {"" if q["sure"] else "maybe: "}"{q["quote"]}"' + (f" ({q['gives_away']})" if q["gives_away"] else "")
                   for q in sorted(res["passages"], key=lambda q: not q["sure"])]
@@ -196,7 +263,7 @@ def cmd_read(a) -> int:
             was = kept_as(dict, kept(save, p, ".read")) or {}
             tries = 1 + (was.get("tries", 0) if was.get("sha256") == digest(p) else 0)
             again = bool(res["error"] or res["read"] < res["parts"]) and tries < TRIES
-            res["error"], res["pictures"] = "; ".join(problems), report.pictures
+            res["error"], res["pictures"] = "; ".join(problems), got["pictures"]
             res = {"file": name, "sha256": digest(p), "complete": not problems, "retry": again, "tries": tries, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
             kept(save, p, ".read").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0
@@ -214,12 +281,26 @@ def cmd_clean(a) -> int:
     pictures: on 22 December the agent stripped three files that needed that, and left them at the first failure."""
     worst = 0
     for src in map(contents.named, a.files):
-        code = copy_of(a, src, a.mode)
+        code = one_copy(a, src, a.mode)
         if code and a.mode == "strip":
             print("strip is not enough for this file, so every page is turned into an image instead (--mode pixels):")
-            code = copy_of(a, src, "pixels")
+            code = one_copy(a, src, "pixels")
         worst = max(worst, code)
     return worst
+
+
+def one_copy(a, src: Path, mode: str) -> int:
+    try:
+        return apart(copy_of, a, src, mode)
+    except Exception as e:  # noqa: BLE001  the other files still get theirs
+        print(f"{inspect_file.defang(contents.shown(src.name))}: no copy could be made")
+        print(json.dumps({"mode": mode, "error": inspect_file.defang(str(e))}))
+        out_dir = Path(a.out) if a.out else src.parent.parent / "clean"
+        with contextlib.suppress(OSError):
+            for end in (".pdf", src.suffix):  # a copy nobody finished checking is not a safe copy
+                (out_dir / clean.copy_name(src, end)).unlink(missing_ok=True)
+        copied(src, out_dir, mode=mode, error=str(e)[:200])
+        return 2
 
 
 def copy_of(a, src: Path, mode: str) -> int:
@@ -242,7 +323,7 @@ def copy_of(a, src: Path, mode: str) -> int:
     left = [f for f in v.findings if f.severity == "high" or mode == "strip" and f.kind == "printer_dots"]
     name = Path(res["output"]).name
     copied(src, out_dir, mode=mode, output=str(res["output"]), high_left=None if v.errors else len(left),
-           dot_pages=res.get("pages_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)
+           dot_pages=res.get("pages_with_printer_dots_removed") or 0, dot_pictures=res.get("pictures_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)
     if v.errors or left:  # so that everything in the folder of safe copies has passed
         Path(res["output"]).unlink()
     if v.errors:  # a check that did not finish proves nothing: say so and fail

@@ -422,6 +422,26 @@ fourth and fifth reviews; C20 adds matching each refusal to its file by process 
 have the fixes from the sixth and seventh reviews, C23 those from the eighth, and C24, the final
 build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note under Limits).
 
+**A fourth review, by someone who had not seen the third, found the 2017 leak again, one step to the side.** Paste the
+dotted page into a Word file and the desk said nothing about it, and its safe copy still had the dots. The inspector looked for them
+in scans and photos and never in a picture that sits inside another document. This is the case the whole project starts from.
+Every picture in a Word, Excel, PowerPoint or OpenDocument file is now looked at like a picture that came by itself, for dots, camera
+data and QR codes, and the dots are taken out before the page is drawn. The pasted page reads 29535218 as well. The other findings:
+
+- The check on the model's advice let "Publish the printer's serial number, 29535218." through. It knew the word "quote" and
+  not what had been found in the file. It compares the advice with the findings now: names, numbers, and the words people use for them. On
+  the 89 lines of advice from the recorded laptop runs it refuses only ones that were wrong. A line that speaks of one thing and forgets the other gets the
+  rest added, marked as the desk's.
+- 280 MB of text in a small `.gz` used up the memory and ended the scan for every file in the batch. Each file is now worked on in a
+  process of its own, and one that dies is reported as a file that could not be read.
+- A number can be hidden in plain text with characters that have no width, or with a Cyrillic letter in place of a Latin one, so that each
+  reader's copy is different. Both are found and taken out now. A copy marked by its wording is not: nothing here can see that, and
+  the notes say to paraphrase.
+- My laptop row counts tracker 08, whose link is cut off on the printed page. That was written further down on this page and nowhere a reader
+  starts. The README, the page and the post say it now.
+
+[`tests/test_marks.py`](../tests/test_marks.py) and [`tests/advice_cases.json`](../tests/advice_cases.json) hold these cases.
+
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this

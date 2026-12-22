@@ -455,6 +455,25 @@ What changed because of it:
 Loading this build also showed a fault in my installer. It waited for OpenClaw's gateway with a command that says yes while the gateway is
 still down, so its last check could fail and end the script without a word, with everything installed. It asks the gateway itself now, and says so when a check fails.
 
+## Before the thirteenth run, L13
+
+22 December, evening in Ontario, with the build that will be the last one unless this run shows a fault. New since L12: the three changes
+above, each file worked on in its own process, pictures inside documents, hidden characters, and the check that compares advice with what was
+found. Same 20 files and same post.
+
+| | Expected in L13 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Safe copies | 20, or 19 with the reason |
+| Notes with every finding, and with a line on what to do | 20 and 20 |
+| Findings against L12 | the same, plus the address the email was sent to |
+| Calls to the model | under 30 (23 in L12) |
+| From the post to the brief | under 20 minutes |
+| Advice to publish something that points at the source, in a note or in the brief | 0 |
+| Sentences that send the reporter after the source or a colleague | 0 |
+| Attachments | 6 |
+| Outside addresses contacted by the machine | as in L12, and `clawhub.ai` if the gateway has just started |
+
 ## And once more with the cloud model, C25
 
 The 25 scored cloud runs are all from before the guard and before code wrote the notes, so nothing shows the finished desk

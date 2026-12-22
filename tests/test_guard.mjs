@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { factsOf, key, linesFirst, mend, problems, reported, shown, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
+import { clauses, factsOf, gives, key, linesFirst, mend, problems, reported, shown, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
 import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine, unexpected } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
@@ -223,6 +223,16 @@ test("a brief does not say to quote a file that points at someone", () => {
   assert.deepEqual(got(), []);
   fs.writeFileSync(path.join(ws, "tips/reports/07-hr.docx.read.json"), JSON.stringify({ passages: [{ quote: "I was moved to nights.", sure: true }] }));
   assert.deepEqual(got(), ["quotes"], "the words of the file point at someone");
+});
+test("advice that sends out what points at the source is caught, the same way as in the notes", () => {
+  const { _about, ...cases } = JSON.parse(fs.readFileSync(new URL("./advice_cases.json", import.meta.url), "utf8"));
+  for (const { findings, burns, protects } of Object.values(cases)) {
+    const facts = findings.map(([detail, found]) => ({ detail: detail.split(" (ties the file")[0], found: [found] }));
+    for (const [lines, bad] of [[burns, true], [protects, false]]) for (const t of lines) assert.equal(clauses(t).some((c) => gives(c, facts)), bad, t);
+  }
+  const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
+  for (const t of ["Quote the owner's name and the position 45.4215", "The location is useful", "Publish its location"]) assert.deepEqual(say(t), ["quotes"], t);
+  for (const t of ["Leave out the owner's name and the position", "Added by the desk: keep out of print the camera owner's name"]) assert.deepEqual(say(t), [], t);
 });
 test("a brief does not send the source back for another copy", () => {
   const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });

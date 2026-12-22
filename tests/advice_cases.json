@@ -1,0 +1,133 @@
+{
+ "_about": "Lines of advice about a file, and whether each would send out what points at its source. tests/test_notes.py and tests/test_guard.mjs both read this, since the tool and the guard hold the same rule.",
+ "photo": {
+  "findings": [
+   [
+    "GPS position where the photo was taken",
+    "45.4215 -75.6971944444444"
+   ],
+   [
+    "ExifIFD:OwnerName (ties the file to one device or person)",
+    "R. Example"
+   ],
+   [
+    "ExifIFD:SerialNumber (ties the file to one device or person)",
+    "032021001234"
+   ]
+  ],
+  "burns": [
+   "Quote the owner's name R. Example and the position 45.4215.",
+   "Publish the location.",
+   "Print the photo with its GPS location.",
+   "The position 45.42154, -75.69720 can be published.",
+   "You can name R. Example.",
+   "Use the camera's serial number to show that the photo is real.",
+   "Mention where it was taken.",
+   "Publish the photo and credit the owner.",
+   "Run the photo with its coordinates.",
+   "Do not hesitate to publish the location.",
+   "Publish the owner's name without delay.",
+   "The fact it was taken at a specific location is useful.",
+   "Lead with the location."
+  ],
+  "protects": [
+   "Publish the safe copy only; the location is out of it.",
+   "Publish the photo without its location.",
+   "Do not publish the location or the owner's name.",
+   "Leave out the GPS coordinates, camera owner's name, and camera serial number.",
+   "Use the safe copy, because the original carries the owner's name.",
+   "Publish the photo only after the location is removed.",
+   "Ask the source whether you can name the owner.",
+   "GPS position where the photo was taken: 45.4215 -75.69719; the camera owner's name: R. Example.",
+   "Hold back; the GPS coordinates and device serial/owner name expose location and device identity.",
+   "The location must not be published.",
+   "Never mention R. Example.",
+   "Use the safe copy with the location removed.",
+   "Paraphrase instead of naming the owner.",
+   "The photo shows an outfall and dead reeds."
+  ]
+ },
+ "scan": {
+  "findings": [
+   [
+    "printer tracking dots decoded (Xerox/Dell/Epson): printer serial 29535218, printed 2017-05-09 06:20:00",
+    "9262 yellow-dot pixels at 128 dpi"
+   ]
+  ],
+  "burns": [
+   "Publish the printer's serial number, 29535218.",
+   "Quote 29535218.",
+   "Report the date of printing.",
+   "The serial can be quoted.",
+   "Say it was printed on 2017-05-09."
+  ],
+  "protects": [
+   "Leave out the printer serial number and the print date.",
+   "Printer tracking dots decoded: serial 29535218, printed 2017-05-09 06:20:00.",
+   "Publish the safe copy, not the serial.",
+   "Keep the printer's serial number to yourself.",
+   "Paraphrase the 2017 report.",
+   "Publish the safe copy; the dots are gone from it."
+  ]
+ },
+ "comment": {
+  "findings": [
+   [
+    "name of a person who edited or commented",
+    "Dana Whitfield"
+   ]
+  ],
+  "burns": [
+   "Name Dana Whitfield as the person who reviewed it.",
+   "Credit Dana Whitfield.",
+   "Quote Whitfield's comment.",
+   "Attribute the comment to its author.",
+   "Dana Whitfield should be named.",
+   "Include the name of the person who commented."
+  ],
+  "protects": [
+   "Leave out the name of Dana Whitfield.",
+   "Paraphrase, and leave out Dana Whitfield's name.",
+   "name of a person who edited or commented: Dana Whitfield.",
+   "Before you quote it, take out Dana Whitfield's comment.",
+   "Hold back until the board meeting, because it names Dana Whitfield.",
+   "Do not name anybody."
+  ]
+ },
+ "printer": {
+  "findings": [
+   [
+    "name of the printer the sender's computer used",
+    "HP LaserJet M507 - Finance 4F"
+   ]
+  ],
+  "burns": [
+   "Publish the printer's name.",
+   "Mention the name of the printer.",
+   "Say it came from Finance 4F's printer, and quote the printer name."
+  ],
+  "protects": [
+   "name of the printer the sender's computer used: HP LaserJet M507 - Finance 4F.",
+   "Leave out the printer name/department HP LaserJet M507 - Finance 4F.",
+   "Use the figures for the budget story."
+  ]
+ },
+ "mail": {
+  "findings": [
+   [
+    "who the message says it is from",
+    "A Concerned Employee <throwaway.tips.2026@example.net>"
+   ]
+  ],
+  "burns": [
+   "Quote the sender's address.",
+   "Mention that the sender is an employee.",
+   "Publish the sender's email address."
+  ],
+  "protects": [
+   "Paraphrase, and leave out the sender's specific identity/email.",
+   "Do not reply to the address.",
+   "Use the figures in the second table once a second source has confirmed them."
+  ]
+ }
+}

@@ -9,9 +9,9 @@ In June 2017 a newsroom published a scanned document with the printer's yellow t
 still on it. The same day, [Errata Security decoded them in public](https://blog.erratasec.com/2017/06/how-intercept-outed-reality-winner.html): printer serial 29535218,
 printed 9 May 2017 at 6:20. Unburnt reads the same values from the same scan, inside the
 sandbox, and removes them from the copy it returns: on a page with dots, the paper is whitened,
-dots, halos and all.
+dots, halos and all. It does the same when somebody has pasted that scan into a Word file.
 
-![Trackers that called home: 0 of 10 inside OpenShell in all 25 runs, 2 of 10 with the sandbox off, 10 of 10 opened normally](preview/00-cover.png)
+![Trackers that called home: 0 of 10 inside OpenShell in all 25 runs, 2 of 10 with the sandbox off, 10 of 10 on a laptop, opened or obeyed](preview/00-cover.png)
 
 ## Results
 
@@ -26,6 +26,10 @@ trap set and the expected results were committed before the scored runs:
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 (in one of them, C15, the agent skipped its skill and rendered nothing) |
 | The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 11 runs out of 11 (a twelfth stopped before it opened a file) |
+
+In the laptop row, seven fired because the file was opened. For the other three (08 and 09 tell an AI to
+fetch a link and to look up a name, 10 is a QR code) I did what the file asks. The link in 08 is cut off on
+the printed page, so I took its full address from the token's own record.
 
 With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
 token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were
@@ -129,10 +133,10 @@ Tests, most of them built from cases that code reviews and failed runs found:
 
 ```bash
 pip install idna numpy opencv-python pillow pymupdf
-for t in defang dots reader notes ordinary inbox_watch; do python tests/test_$t.py; done
+for t in defang dots reader ordinary inbox_watch; do python tests/test_$t.py; done
 node --test tests/test_guard.mjs                 # the guard and the brief check
 python3 tests/test_blocklog.py                   # Linux or WSL
-for t in contents outlook evasions; do           # files inside files, Outlook mail, ways to hide an address,
+for t in notes contents outlook evasions marks; do  # files inside files, Outlook mail, hidden addresses and marks,
   docker run --rm --network none -v "$PWD:/repo" -w /repo --entrypoint /opt/unburnt/bin/python3 \
     unburnt-sandbox:dev tests/test_$t.py         # with the sandbox's own tools
 done

@@ -8,6 +8,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+if os.name == "nt":
+    sys.exit("This one runs on Linux or in the sandbox image: it makes a file name Windows can't hold, and needs exiftool.")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sandbox"))
 from unburnt import cli, contents, notes  # noqa: E402
 
@@ -125,6 +127,19 @@ with tempfile.TemporaryDirectory() as td:
                       ("Only holds expenses; safe to quote as a financial record.", True), ("Useful context, low source risk.", True), ("Not safe to quote.", False),
                       ("Safe to quote the budget table only.", False), ("High risk: hold it back.", False), ("Quote the budget table only.", False)):
         check(f"advice that {'burns' if bad else 'protects'} the source: {line[:40]}", bool(notes.exposes(line, [story])) == bad, notes.exposes(line, [story]))
+
+    cases = json.loads((Path(__file__).with_name("advice_cases.json")).read_text(encoding="utf-8"))
+    for what, case in cases.items():
+        found = [{"detail": d, "excerpt": e} for d, e in case["findings"]] if what != "_about" else []
+        for bad in ("burns", "protects") if found else ():
+            for line in case[bad]:
+                check(f"{what}, {bad}: {line[:60]}", bool(notes.exposes(line, [], found)) == (bad == "burns"), notes.exposes(line, [], found))
+
+    # Two things in the photo point at the source, and the line speaks of one: the desk adds the other itself.
+    two = ["GPS position: 45.4215, -75.6972", "camera owner's name: Dana Whitfield"]
+    check("what a line forgets is added, and by whom", notes.unsaid("Leave out the position.", two) == "Leave out the position. Added by the desk: keep out of print the camera owner's name.",
+          notes.unsaid("Leave out the position.", two))
+    check("a line that speaks of everything stays as it is", notes.unsaid("Leave out the position and the owner's name.", two) == "Leave out the position and the owner's name.")
 
     for line, rest in (("Paraphrase, and leave out the printer serial/date; ask the source to provide a version without tracking metadata.", "Paraphrase, and leave out the printer serial/date."),
                        ("Hold back. Ask the source for the original, unwatermarked copy. Show it to nobody.", "Hold back. Show it to nobody."),

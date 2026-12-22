@@ -77,7 +77,7 @@ function pointers(reports, files) {
       fact.marks.push(...(found || detail).split(/[^\w.@-]+/).filter((w) => w.length >= 4 && (found || /\d{4}/.test(w))));
       by.set(detail, fact);
     }
-    const got = [...by.values()].map(({ detail, found, marks }) => ({ detail,
+    const got = [...by.values()].map(({ detail, found, marks }) => ({ detail, found,
       say: [detail, found.slice(0, 3).join("; ")].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 220), marks }));
     return { file: f, facts: got };
   }).filter((x) => x.facts.length).sort((a, b) => b.facts.length - a.facts.length);
@@ -207,7 +207,47 @@ const promises = (c) => {
   const m = SAFE.exec(c);
   return Boolean(m) && !/\b(?:only|except|apart from|other than)\b/i.test(c) && !/\b(?:not|isn't|never|nothing|hardly)\s+(?:\w+\s+)?$/i.test(c.slice(0, m.index));
 };
-const clauses = (line) => line.split(/\n|[.;:,|](?=\s|$)|\bbut\b|\s[-\u2013\u2014]\s/).map((c) => c.replace(/[*_`]/g, "").replace(/^[\s\d.)-]+/, "").trim()).filter(Boolean);
+// "Publish the printer's serial number", "you can name Dana Whitfield": an order to send out what points at the source.
+// The same rule, word for word, as `gives` in sandbox/unburnt/notes.py, and tests/test_guard.mjs reads both.
+const SEND = "quote|publish|print|cite|share|repeat|mention|include|name|credit|attribute|identify|state|give|reveal|disclose|reproduce|report|list|post|run|use|say|write|thank|describe|add|keep|refer to|highlight|feature|lead with|open with|start with";
+const SENT = "quoted|published|printed|cited|shared|repeated|mentioned|included|named|credited|attributed|identified|stated|given|revealed|disclosed|reproduced|reported|listed|posted|used|said|written|thanked|described|added|kept";
+const SENDS = new RegExp(String.raw`(?:^|\b(?:and|or|then|also|please|to|can|may|should|could|must|you|just|only|even|safely|freely|always|first|next|now|reporter|they|we|instead)\s+)(?:${SEND})\b(?!\s+(?:out|away|of|is|are|was|were|date|time)\b|['\u2019])`
+  + String.raw`|\b(?:can|may|should|could|must|to|will|is safe to|are safe to)\s+be\s+(?:\w+ly\s+)?(?:${SENT})\b`, "gi");
+const NAY = /\b(?:not|never|no|avoid|without|before|unless|instead of|rather than|refrain\w*|except|minus|whether|if|hold|hid\w*|remov\w*|protect\w*|withh\w*|omit\w*|mask\w*|strip\w*|redact\w*|blur\w*|crop\w*|delet\w*|leav\w+|left out|out of|private|secret|confidential|back)\b|n['\u2019]t\b/i;
+const BUT = /\b(?:unless|until|only (?:after|if|when|with)|once|after|if|removed|redacted|blurred|masked|covered|left out|kept out|stripped|cropped|hidden|private|secret|confidential|to (?:yourself|the desk)|in the notes?)\b/i;
+const EAGER = /\b(?:do not|don['\u2019]t|never|no need to|without)\s+(?:hesitat\w+|forget\w*|fail\w*|wait\w*|delay\w*|worry\w*|fear)\b/gi;
+const PRAISE = /\b(?:useful|helpful|newsworthy|valuable|interesting|worth (?:quoting|publishing|mentioning|naming|using|including|a mention)|adds? (?:colou?r|weight|credibility|context|detail))\b/i;
+const CALLED = [
+  [/\bGPS\b|location/i, /\b(?:GPS|locations?|coordinates?|positions?|latitude|longitude|where (?:it|the \w+) was taken)\b/gi],
+  [/dots?\b|serial/i, /\bserials?\b|\bprint(?:ing|er)['\u2019]?s? (?:time|date|id|identity|number|details?|model|name)\b|\b(?:time|date) (?:of printing|it was printed)\b/gi],
+  [/printer the sender|name of the printer/i, /\bprinter['\u2019]?s? name\b|\bname of the printer\b/gi],
+  [/message says|\bfrom\b|\bsent\b/i, /\bsenders?\b|\baddress(?:es)?\b|\bidentity\b|\be-?mail address\b|\bwho (?:sent|wrote)\b|\bemployee\b/gi],
+  [/owner|person|author|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account/i, /\bnames?\b|\b(?:owner|author|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?\b|\baccounts?\b/gi],
+];
+const PERSON = /\bfrom\b|owner|person|author|edited|commented|creator|account|saved/i;
+export function gives(clause, facts) {
+  const part = clause.replace(EAGER, "");
+  const orders = [...part.matchAll(SENDS)], praise = PRAISE.test(part);
+  if (!orders.length && !praise) return false;
+  return facts.some(({ detail, found = [] }) => {
+    const said = found.join(" ");
+    const names = PERSON.test(detail) ? (said.match(/\p{L}{3,}/gu) ?? []).filter((w) => /^\p{Lu}/u.test(w) && !/^(?:the|and|users|home)$/i.test(w)) : [];
+    const numbers = joined(`${detail} ${said}`);
+    const spots = [
+      ...names.flatMap((n) => [...part.matchAll(new RegExp(`(?<![\\p{L}\\d_])${n}(?![\\p{L}\\d_])`, "gu"))].map((m) => m.index)),
+      ...[...part.matchAll(/\d(?:[\d.,:/-]*\d)?/g)].filter(([n]) => {
+        const d = n.replace(/\D/g, "");
+        return (d.length >= 5 || (n.includes(".") && d.length === 4)) && (numbers.includes(d) || (n.includes(".") && numbers.includes(d.slice(0, 5))));
+      }).map((m) => m.index),
+      ...CALLED.filter(([kind]) => kind.test(detail)).flatMap(([, called]) => [...part.matchAll(called)].map((m) => m.index)),
+    ];
+    return spots.some((at) => (praise && !NAY.test(part)) || orders.some((o) => {
+      const end = o.index + o[0].length, until = Math.max(end, at);
+      return !NAY.test(part.slice(0, until)) && !BUT.test(part.slice(until)) && !/\b(?:because|since|as|which|that|while|so)\b/i.test(part.slice(end, Math.max(end, at)).replace(/^\s*that\b/, ""));
+    }));
+  });
+}
+export const clauses = (line) => line.split(/\n|(?<!\b[A-Z])[.;:,|](?=\s|$)(?!(?<=\d,)\s-?\d)|\bbut\b|\s[-\u2013\u2014]\s/).map((c) => c.replace(/[*_`]/g, "").replace(/^[\s\d.)-]+/, "").trim()).filter(Boolean);
 const MARK = /<\|[a-z_]+\|?>|<[a-z_]+\|>/i;
 
 /** A file's name as people shorten it: without its ending, unless that leaves almost nothing. */
@@ -291,9 +331,9 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
       if (errand.length) out.push({ kind: "errand", what: errand, say: `"${errand[0].slice(0, 120)}" sends the source back to get something`, cut: errand });
       const inside = lines.map((l) => l.replace(/[*_`]/g, "")).flatMap((l) => insider(l, facts.all));
       if (inside.length) out.push({ kind: "insider", what: inside.map((m) => m[1]), say: `"${inside[0][0]}" sends the reporter to somebody the file names, and that tells them it got out`, cut: inside.map((m) => m[0]) });
-      const offers = (f) => clauses(about.get(f)).filter((c) => QUOTE.test(c) || promises(c));
+      const offers = (f) => clauses(about.get(f)).filter((c) => QUOTE.test(c) || promises(c) || gives(c, facts.pointers.find((p) => p.file === f)?.facts ?? []));
       const loose = points.map((x) => x.file).filter((f) => offers(f).length);
-      if (loose.length) out.push({ kind: "quotes", what: loose, say: `it says to quote ${loose.join(", ")}, or calls it low risk, and what is in there points at the source: say what to leave out, or to paraphrase`,
+      if (loose.length) out.push({ kind: "quotes", what: loose, say: `it says to quote ${loose.join(", ")}, to publish what points at the source in it, or calls it low risk, and what is in there points at the source: say what to leave out, or to paraphrase`,
         cut: loose.flatMap((f) => offers(f).map((c) => ({ file: f, clause: c }))) });
     }
     const unsaid = facts.quarantined.filter((f) => !named.includes(f));
