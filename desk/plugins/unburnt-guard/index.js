@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { factsOf, problems, reported, stillStarting } from "./brief.js";
+import { factsOf, linesFirst, problems, reported, stillStarting } from "./brief.js";
 import { guardReply, hasAddress, restorePristine } from "./guard.js";
 
 const HOME = path.join(os.homedir(), ".openclaw", "unburnt-guard");
@@ -69,6 +69,7 @@ export default {
     // that it goes out with the problem written under it (needs hooks.allowConversationAccess).
     // By conversation: a brief written for the night watch must not mark the reporter's own chat.
     const open = new Map();
+    const lined = new Set(); // conversations sent back for the notes' own lines, once each
     const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
     const failedBrief = (key, text) => {
       if (open.has(key)) return key;
@@ -93,15 +94,24 @@ export default {
       const key = keyOf(event, ctx) ?? "";
       const facts = factsOf(workspace);
       const owed = Boolean(facts.mark) && facts.mark !== told();
-      const found = problems(event.lastAssistantMessage, facts, { owed, asked: askedIn(event.messages) });
+      const first = owed && !lined.has(key) && linesFirst(facts);
+      if (first) {
+        lined.add(key);
+        log({ guard: "brief", sentBack: ["unadvised"], what: facts.unadvised });
+        const instruction = `${CHECK} ${first}`;
+        return { action: "revise", reason: instruction, retry: { instruction, idempotencyKey: "unburnt-lines", maxAttempts: 1 } };
+      }
+      const asked = askedIn(event.messages);
+      const found = problems(event.lastAssistantMessage, facts, { owed, asked });
       if (!found.length) {
         if (owed) delivered(facts.mark, facts.files);
         open.delete(key);
+        lined.delete(key);
         return;
       }
       const why = found.map((p) => p.say).join("; ");
       const digest = found.some((p) => p.kind !== "number" && p.kind !== "file") ? facts.digest : "";
-      open.set(key, { why, digest, mark: owed ? facts.mark : null, files: facts.files, said: flat(event.lastAssistantMessage) });
+      open.set(key, { why, digest, asked, mark: owed ? facts.mark : null, said: flat(event.lastAssistantMessage) });
       log({ guard: "brief", sentBack: found.map((p) => p.kind), what: found.flatMap((p) => p.what) });
       const instruction = [
         `${CHECK} your answer was not sent to the reporter, because ${why}.`,
@@ -119,10 +129,14 @@ export default {
         check("before the reply");
         const key = event.payload?.text ? failedBrief(keyOf(event, ctx) ?? "", event.payload.text) : undefined;
         if (key !== undefined) { // sent although it did not pass: say so, and give the facts
-          const was = open.get(key);
-          notices.push(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? ` What the tools found:_\n\n${was.digest}\n\n_End of the tools' list.` : ""}`);
-          if (was.mark) delivered(was.mark, was.files);
+          const was = open.get(key), facts = factsOf(workspace);
+          // OpenClaw stops asking after three revisions in a run, so an answer after the third was never read.
+          const again = flat(event.payload.text) !== was.said && problems(event.payload.text, facts, { owed: Boolean(was.mark), asked: was.asked });
+          if (again) was.why = again.map((p) => p.say).join("; ");
+          if (was.why) notices.push(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? ` What the tools found:_\n\n${was.digest}\n\n_End of the tools' list.` : ""}`);
+          if (was.mark) delivered(facts.mark ?? was.mark, facts.files);
           open.delete(key);
+          lined.delete(key);
         }
         const { payload, removed } = guardReply(event.payload, { workspace, staged, notices });
         notices = [];

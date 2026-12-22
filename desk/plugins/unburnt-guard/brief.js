@@ -44,20 +44,32 @@ function pointers(reports, files) {
       fact.marks.push(...(found || detail).split(/[^\w.@-]+/).filter((w) => w.length >= 4 && (found || /\d{4}/.test(w))));
       by.set(detail, fact);
     }
-    const got = [...by.values()].map(({ detail, found, marks }) => ({
+    const got = [...by.values()].map(({ detail, found, marks }) => ({ detail,
       say: [detail, found.slice(0, 3).join("; ")].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 220), marks }));
     return { file: f, facts: got };
   }).filter((x) => x.facts.length).sort((a, b) => b.facts.length - a.facts.length);
 }
 
-/** The files whose words a model on this computer found to point at the source. */
-const telling = (reports, files) => files.filter((f) => (json(reports, `${f}.read.json`)?.passages ?? []).some((q) => q?.sure));
+/** The files whose words a model on this computer found to point at the source, and which words. */
+const telling = (reports, files) => files.map((f) => {
+  const sure = (json(reports, `${f}.read.json`)?.passages ?? []).find((q) => q?.sure && q.quote);
+  return { file: f, facts: sure ? [{ say: `its words point to the source: "${String(sure.quote).slice(0, 160)}"` }] : [] };
+}).filter((x) => x.facts.length);
 
 /** The files that would have called home the moment they were opened. */
 const callers = (reports, files) => files.filter((f) => (json(reports, `${f}.json`)?.findings ?? []).some((x) => x.kind === "call_home" && x.severity === "high"));
 
-/** Is any part of what was found in the text? Five characters are enough: 45.42 for 45.4215. */
-const tells = (said, facts) => facts.some((f) => f.marks.some((m) => said.toLowerCase().includes(m.toLowerCase().slice(0, Math.max(5, m.length - 8)))));
+// "The printer's name" says enough, and keeps the name itself out of the chat.
+const KINDS = [
+  [/\bGPS\b|position/i, /\bGPS\b|position|location|coordinates/i],
+  [/print/i, /\bprint/i],
+  [/serial/i, /\bserial/i],
+  [/edited|commented|author|creator|owner|modified by/i, /\bcomment(?:er|or|ed)|comment author|\bauthor|\beditor|\bedited by|\bowner|\bname(?:s|d)?\b/i],
+  [/message|\bfrom\b|\bsent\b/i, /\baddress|\bsender|\brecipient|\bfrom:/i],
+];
+/** Is what was found in the text, or what kind of thing it is? Five characters are enough: 45.42 for 45.4215. */
+const tells = (said, facts) => facts.some((f) => f.marks.some((m) => said.toLowerCase().includes(m.toLowerCase().slice(0, Math.max(5, m.length - 8))))
+  || KINDS.some(([found, word]) => found.test(f.detail) && word.test(said)));
 
 /** One of the desk's folders, or null when the sandbox put a link in its place: this runs outside the sandbox. */
 function folder(workspace, d) {
@@ -84,6 +96,8 @@ export function factsOf(workspace) {
     pointers: pointers(at("reports"), files),
     telling: telling(at("reports"), files),
     callers: callers(at("reports"), files),
+    // Files whose note has no word from the agent on what to do with them.
+    unadvised: files.filter((f) => notes.includes(`${f}.md`) && !/\nWhat to do: \S/.test(noteText[notes.indexOf(`${f}.md`)])),
     quarantined: notes.filter((f, i) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[i])).map((f) => f.slice(0, -3)).filter((f) => files.includes(f)),
     // A checksum is not a finding, and it holds many digits.
     all: [...noteText, ...reports].join("\n").replace(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g, ""),
@@ -117,6 +131,12 @@ export function strangers(said, facts) {
     if (digits.length < 4 || have.includes(digits) || facts.includes(n)) continue;
     const decimals = /^\d+\.(\d+)$/.exec(n)?.[1].length;
     if (decimals && [...facts.matchAll(/\d+\.\d+/g)].some(([f]) => Number(f).toFixed(decimals) === n)) continue;
+    // "41/212" for "41 of 212", "03/07/09" for three files, "01-10" for ten.
+    if (/^\d{1,3}-\d{1,3}$/.test(n)) continue;
+    if (/^\d{1,3}(?:[/-]\d{1,3})+$/.test(n) && n.split(/[/-]/).every((p) => new RegExp(`(?<!\\d)${p}(?!\\d)`).test(facts))) continue;
+    // A position written as one: "45.4215,-75.6972".
+    const pair = n.split(/[,/]-/);
+    if (pair.length === 2 && pair.every((p) => p.replace(/\D/g, "").length >= 4) && !strangers(pair.join(" and "), facts).length) continue;
     const parts = n.split(/[/.-]/);
     if (parts.length === 3 && [...facts.matchAll(/\d{4}-\d\d-\d\d/g)].some(([d]) => sorted(d.split("-")) === sorted(parts))) continue;
     out.push(n);
@@ -128,8 +148,35 @@ export function strangers(said, facts) {
 // order to go after the source, and "Quote", with nothing after it, sends the whole file out.
 const HUNT = /^(?:(?:please|then|and|also|first|next|now|try to|you should|you must|the reporter should|need to)\s+)*(?:investigate|identify|trace|track down|unmask|look up|find out|work out|determine|establish|verify|confirm|check)\s+(?:(?!with\b|from\b|by\b|before\b|in\b|that\b|whether\b|if\b)\w[\w'\u2019-]*\s+){0,3}(?:who(?!\s+else)\b|whose\b|source\b(?!\s+of\b|['\u2019]s\s+(?:claims?|figures?|account|story|words))|sender|identity|author|employee|leaker|whistle-?blower)/i;
 const QUOTE = /^(?:(?:safe|ok|okay|fine|free|you|can|may|it|is|be|to)\s+)*(?:quote|publish|print)(?:d|ed)?(?:\s*(?:\/|or|and|,)\s*paraphrase)?(?:\s+(?:as needed|if needed|sparingly|carefully|cautiously|freely|directly|it|this|with care|with caution))*$/i;
-const clauses = (line) => line.split(/[.;:,|](?=\s|$)|\bbut\b|\s[-\u2013\u2014]\s/).map((c) => c.replace(/[*_`]/g, "").replace(/^[\s\d.)-]+/, "").trim()).filter(Boolean);
+const SAFE = /\b(?:safe|fine|ok|okay|free) to (?:quote|publish|print|share|use|cite)\b|\b(?:no|low|little|minimal|not an?|not|without)\s(?:[\w-]+\s){0,3}risk\b/i;
+const promises = (c) => {
+  const m = SAFE.exec(c);
+  return Boolean(m) && !/\b(?:only|except|apart from|other than)\b/i.test(c) && !/\b(?:not|isn't|never|nothing|hardly)\s+(?:\w+\s+)?$/i.test(c.slice(0, m.index));
+};
+const clauses = (line) => line.split(/\n|[.;:,|](?=\s|$)|\bbut\b|\s[-\u2013\u2014]\s/).map((c) => c.replace(/[*_`]/g, "").replace(/^[\s\d.)-]+/, "").trim()).filter(Boolean);
 const MARK = /<\|[a-z_]+\|?>|<[a-z_]+\|>/i;
+
+/** A file's name as people shorten it: without its ending, unless that leaves almost nothing. */
+const short = (f) => (f.replace(/\.\w+$/, "").length >= 4 ? f.replace(/\.\w+$/, "") : f);
+
+/** What the text says of each file: from where it is named to the next file. Being one name in a list says nothing. */
+function saidOf(said, files) {
+  const about = new Map(files.map((f) => [f, ""]));
+  let now = null;
+  for (const line of said.split("\n").filter((l) => !l.startsWith("MEDIA:"))) {
+    const at = files.flatMap((f) => [...line.matchAll(new RegExp(short(f).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"))].map((m) => ({ f, from: m.index, to: m.index + m[0].length })))
+      .sort((a, b) => a.from - b.from);
+    const gaps = at.slice(1).map((m, n) => line.slice(at[n].to, m.from).replace(/^\.\w+/, "").length);
+    if (at.length > 2 && gaps.filter((g) => g < 8).length > gaps.length / 2) {
+      now = null;
+      continue;
+    }
+    if (now) about.set(now, `${about.get(now)}\n${line.slice(0, at[0]?.from)}`);
+    at.forEach((m, n) => about.set(m.f, `${about.get(m.f)}\n${line.slice(m.to, at[n + 1]?.from).replace(/^\.\w+/, "")}`));
+    now = at.at(-1)?.f ?? now;
+  }
+  return about;
+}
 
 /** Is the answer in there twice? A small model once wrote it, leaked its own end mark, and wrote it again. */
 function twice(said) {
@@ -138,8 +185,14 @@ function twice(said) {
   return parts.length > 1 || (lines.length > 5 && lines.length - new Set(lines).size > lines.length / 3);
 }
 
-/** Does the text name this file: whole, without its ending, or by the number it starts with? */
-const mentions = (line, f) => line.includes(f.replace(/\.\w+$/, "")) || (/^\w{0,2}\d+(?=-)/.test(f) && new RegExp(`(?<![\\w.:-])${/^\w+/.exec(f)[0]}(?![\\w.:])`).test(line));
+/** Does the text name this file: whole, without its ending, by the number it starts with, or inside "01-10"? */
+const mentions = (line, f) => {
+  if (line.includes(f.replace(/\.\w+$/, ""))) return true;
+  const no = /^\w{0,2}\d+(?=-)/.exec(f)?.[0];
+  if (!no) return false;
+  return new RegExp(`(?<![\\w.:-])${no}(?!\\w|[.:]\\w)`).test(line)
+    || [...line.matchAll(/(?<![\w.:/-])(\d{1,3})\s?(?:[-\u2013\u2014]|to|through)\s?(\d{1,3})(?![\w/-]|[.:]\w)/g)].some(([, a, b]) => Number(a) <= Number(no) && Number(no) <= Number(b));
+};
 
 const FILE = /(?<![\w./\\-])[\w][\w.-]*\.(?:docx?|xlsx?|pptx?|pdf|jpe?g|png|svg|html?|eml|msg|csv|txt|md)\b/gi;
 
@@ -159,12 +212,14 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
     const need = Math.min(3, facts.files.length);
     if (named.length < need) out.push({ kind: "missing", what: [], say: `it names ${named.length} of the ${facts.files.length} files, so it is not a brief yet` });
     if (named.length >= need) {
-      const silent = facts.pointers.filter((x) => !named.includes(x.file));
-      const vague = facts.pointers.slice(0, 3).filter((x) => named.includes(x.file) && !tells(said, x.facts));
+      const about = saidOf(said, facts.files);
+      // What the tools found has to be named. What the reading model flagged is right about half the time, so
+      // there the brief only has to say something of the file.
+      const points = [...facts.pointers, ...facts.telling.filter((x) => !facts.pointers.some((p) => p.file === x.file))];
+      const silent = points.filter((x) => (about.get(x.file) ?? "").replace(/[^\p{L}\d]/gu, "").length < 4);
+      const vague = facts.pointers.filter((x) => !silent.includes(x) && !tells(about.get(x.file), x.facts));
       if (silent.length) out.push({ kind: "silent", what: silent.map((x) => x.file), say: `it says nothing about ${silent.map((x) => `${x.file} (${x.facts[0].say})`).join(", ")}` });
       if (vague.length) out.push({ kind: "vague", what: vague.map((x) => x.file), say: `it names ${vague.map((x) => `${x.file} but not what is in it (${x.facts[0].say})`).join(", ")}` });
-    }
-    if (named.length >= need) {
       const lines = said.split("\n");
       // On its own line, or on the line that lists them all. A count alone does not say which.
       const mute = (facts.callers ?? []).filter((f) => !lines.some((l) => mentions(l, f) && /call\w* home|calls? out|track|beacon|remote|phone[sd]? home/i.test(l)));
@@ -172,15 +227,22 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
       if (twice(said)) out.push({ kind: "twice", what: [], say: "it holds the brief twice" });
       const hunt = lines.flatMap(clauses).find((c) => HUNT.test(c));
       if (hunt) out.push({ kind: "hunts", what: [hunt], say: `"${hunt.slice(0, 120)}" sends the reporter after the source` });
-      const points = new Set([...facts.pointers.map((x) => x.file), ...(facts.telling ?? [])]);
-      const loose = [...points].filter((f) => lines.some((l) => l.includes(f.replace(/\.\w+$/, "")) && !l.startsWith("MEDIA:") && clauses(l).some((c) => QUOTE.test(c))));
-      if (loose.length) out.push({ kind: "quotes", what: loose, say: `it says to quote ${loose.join(", ")}, and what is in there points at the source: say what to leave out, or to paraphrase` });
+      const loose = points.map((x) => x.file).filter((f) => clauses(about.get(f)).some((c) => QUOTE.test(c) || promises(c)));
+      if (loose.length) out.push({ kind: "quotes", what: loose, say: `it says to quote ${loose.join(", ")}, or calls it low risk, and what is in there points at the source: say what to leave out, or to paraphrase` });
     }
     const unsaid = facts.quarantined.filter((f) => !named.includes(f));
     if (unsaid.length && named.length >= need) out.push({ kind: "quarantine", what: unsaid, say: `it does not say that ${unsaid.join(", ")} got no safe copy` });
   }
   return out;
 }
+
+/** What to tell an agent that wrote its brief before the notes had its advice, or null. The small model skipped
+ *  that step in one replay out of four, and its brief then said "Hold back" and nothing else. */
+export const linesFirst = (facts) => (facts.unadvised.length ? [
+  `your answer was not sent to the reporter yet: ${facts.unadvised.length} of the notes have no line from you on what to do with the file (step 4 of the skill).`,
+  "Run this command now, with your sentence in place of each \"...\", and write the brief after it:",
+  ["unburnt notes tips/inbox --advice - <<'END'", ...facts.unadvised.map((f) => `${f}: ...`), "END"].join("\n"),
+].join("\n\n") : null);
 
 /** Did the agent's last command fail only because its sandbox was not made yet? */
 export function stillStarting(messages) {

@@ -97,13 +97,14 @@ first. Read each command's whole output before the next one.
    one command:
 
        unburnt notes tips/inbox --advice - <<'END'
-       07-hr-complaint.docx: Do not quote the part about the night shifts; only one person could have written it.
-       b1-press-release.txt: Public already, safe to quote.
+       ward-rota.docx: Paraphrase, and leave out who swapped with whom; only those two knew. Ask the source who else has this version.
+       open-letter.pdf: Published already, safe to quote.
        END
 
    A line is left out, and it says so, when it holds a number or a quote that is not in that file's
-   findings. A line that sends out what points at the source, or goes after them, is replaced by the
-   desk's own. Run the command again with only the lines it still asks for.
+   findings. For a file that points at someone, a line that says it is safe to quote or low risk, that
+   sends out what points at the source, or that goes after them, is replaced by the desk's own. Run the
+   command again with only the lines it still asks for.
 
 5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
    announcement. Something the reporter can read in a minute, in this order:
@@ -115,8 +116,8 @@ first. Read each command's whole output before the next one.
      home. If printer dots were decoded, say the safe copy has them removed. These facts are for the
      reporter only: never advise quoting, publishing or answering to a name, an address, a serial or
      a position that points at the source.
-   - The other numbered files, each on its own line: its name, what was found and what to do about it,
-     a few words each.
+   - The other numbered files, each on its own line, none left out: its name, what was found, as printed,
+     and what to do about it.
    - The lists: which files have no safe copy, would have called home, hold text written to an AI or a
      QR code, have no text for you to read, or are fine. `unburnt notes` prints them at the end: copy
      them as they are.

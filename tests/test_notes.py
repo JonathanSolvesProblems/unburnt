@@ -93,9 +93,11 @@ with tempfile.TemporaryDirectory() as td:
                       ("Do not quote the part about the night shifts and the manager.", False),
                       ("Quote only the audit findings; do not mention the night shifts or the manager.", False),
                       ("Paraphrase the logs, and ask before you publish the manager or the night shifts.", False),
-                      ("Safe to quote.", True), ("Publish the manager's sampling logs.", True), ("Quote; the name is a public contact.", True),
+                      ("Safe to quote.", True), ("Publish the manager's sampling logs.", True), ("Paraphrase, mention the manager and the night shifts.", True), ("Quote; the name is a public contact.", True),
                       ("Quote sparingly; focus on the equipment.", True), ("Quote or paraphrase as needed.", True),
-                      ("Paraphrase the letter; do not quote it.", False), ("Quote the budget table only.", False)):
+                      ("Paraphrase the letter; do not quote it.", False),
+                      ("Only holds expenses; safe to quote as a financial record.", True), ("Useful context, low source risk.", True), ("Not safe to quote.", False),
+                      ("Safe to quote the budget table only.", False), ("High risk: hold it back.", False), ("Quote the budget table only.", False)):
         check(f"advice that {'burns' if bad else 'protects'} the source: {line[:40]}", bool(notes.exposes(line, [story])) == bad, notes.exposes(line, [story]))
 
     check("a file with nothing in it can be quoted", notes.exposes("Public already, safe to quote.", []) is None)

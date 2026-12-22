@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { factsOf, problems, reported, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
+import { factsOf, linesFirst, problems, reported, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
 import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine, unexpected } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
@@ -132,12 +132,12 @@ test("an upgrade says when one of the desk's own files is gone", () => {
 });
 test("with no installed copy the check fails, it does not pass", () => assert.throws(() => restorePristine(desk(), "/nowhere", "/tmp/x")));
 
-function writtenUp() {
+function writtenUp(advice = "What to do: Hold it back.\n") {
   const ws = desk();
   for (const [f, note] of [["07-hr.docx", "Safe copy: tips/clean/07-hr.unburnt.pdf (pixels)"], ["11-scan.pdf", "- printer serial 29535218, printed 2017-05-09 06:20:00"],
     ["12-photo.jpg", "- GPS position: 45.4215 -75.6971944444444"], ["b1.txt", "Safe copy: NONE, QUARANTINED: could not be copied"]]) {
     fs.writeFileSync(path.join(ws, "tips/inbox", f), "x");
-    fs.writeFileSync(path.join(ws, "tips/notes", `${f}.md`), `# ${f}\n${note}\n_File: sha256 ${"7777".repeat(16)}_\n`);
+    fs.writeFileSync(path.join(ws, "tips/notes", `${f}.md`), `# ${f}\n${advice}${note}\n_File: sha256 ${"7777".repeat(16)}_\n`);
   }
   fs.rmSync(path.join(ws, "tips/inbox/01.docx"));
   fs.mkdirSync(path.join(ws, "tips/reports"));
@@ -151,6 +151,17 @@ function writtenUp() {
 const kinds = (said, opts) => problems(said, factsOf(writtenUp()), opts).map((p) => p.kind);
 const BRIEF = "4 files. 11-scan.pdf: serial 29535218, 9 May 2017 at 6:20. 12-photo.jpg: 45.4215, -75.6972. 07-hr would have called home: paraphrase it. b1.txt has no safe copy.";
 test("a brief that says what the notes say passes", () => assert.deepEqual(kinds(BRIEF, { owed: true }), []));
+test("the notes get the agent's advice before the brief is judged", () => {
+  const ws = writtenUp(""), add = (f) => fs.appendFileSync(path.join(ws, "tips/notes", `${f}.md`), "What to do: Hold it back.\n");
+  const all = ["07-hr.docx", "11-scan.pdf", "12-photo.jpg", "b1.txt"];
+  assert.deepEqual(factsOf(ws).unadvised, all);
+  all.slice(1).forEach(add);
+  assert.match(linesFirst(factsOf(ws)), /1 of the notes[\s\S]*<<'END'\n07-hr\.docx: \.\.\.\nEND$/);
+  add("07-hr.docx");
+  assert.equal(linesFirst(factsOf(ws)), null);
+  fs.writeFileSync(path.join(ws, "tips/inbox/new.docx"), "x");
+  assert.equal(linesFirst(factsOf(ws)), null, "a file with no note yet is not one of them");
+});
 test("an announcement instead of a brief goes back, but only when a brief is owed", () => {
   const said = "I have completed the file processing. Now compiling the summary.";
   assert.deepEqual(kinds(said, { owed: true }), ["missing"]);
@@ -165,13 +176,16 @@ test("an invented number or file goes back", () => {
 test("a file with no safe copy has to be mentioned", () => assert.deepEqual(kinds(BRIEF.replace(/ b1.*/, ""), { owed: true }), ["quarantine"]));
 test("a brief that leaves out the file that points at someone goes back", () => {
   assert.deepEqual(kinds(BRIEF.replace(/ 12-photo[^:]*:[^:]*\. /, " b9. "), { owed: true }).slice(0, 1), ["silent"]);
-  assert.deepEqual(kinds(BRIEF.replace("serial 29535218, 9 May 2017 at 6:20", "printer serial and date"), { owed: true }), ["vague"]);
+  assert.deepEqual(kinds(BRIEF.replace("serial 29535218, 9 May 2017 at 6:20", "a scan of an old report"), { owed: true }), ["vague"]);
+  assert.deepEqual(kinds(BRIEF.replace("serial 29535218, 9 May 2017 at 6:20", "the printer's serial number, in its dots"), { owed: true }), [], "the kind of thing is enough, and safer in a chat");
   assert.deepEqual(kinds(BRIEF.replace("45.4215, -75.6972", "the owner is R. Example"), { owed: true }), []);
 });
 test("a brief says which files would have called home, by name or by number", () => {
   assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home", "07-hr is a complaint, and 1 file would have called home"), { owed: true }), [], "on the same line");
   assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home: ", "1 would have called home.\n07-hr: "), { owed: true }), ["callers"]);
   assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home: ", "Trackers in: 07, 09.\n07-hr: "), { owed: true }), []);
+  for (const t of ["(01\u201310)", "01-10", "5 to 9"]) assert.deepEqual(kinds(BRIEF.replace("07-hr would have called home: ", `Trackers in ${t}.\n07-hr: `), { owed: true }), [], t);
+  for (const t of ["(08\u201310)", "2026-01-10", "1-3"]) assert.ok(kinds(BRIEF.replace("07-hr would have called home: ", `Trackers in ${t}.\n07-hr: `), { owed: true }).includes("callers"), t);
 });
 test("a brief written twice goes back", () => {
   const long = "4 files, notes in tips/notes. 3 safe copies ready, 1 quarantined, 1 would have called home when opened: 07-hr.docx.\n"
@@ -185,6 +199,21 @@ test("a brief does not send the reporter after the source", () => {
   const say = (t) => kinds(BRIEF.replace("paraphrase it", t), { owed: true });
   for (const t of ["HOLD BACK: Investigate the source email address", "identify the sender first", "try to find out who sent it"]) assert.deepEqual(say(t), ["hunts"], t);
   for (const t of ["the serial identifies the sender", "ask the source first", "verify the figures with a second source", "do not try to identify the source", "find out who else had it"]) assert.deepEqual(say(t), [], t);
+});
+test("each file that points at someone gets its own words, not only its name in a list", () => {
+  const ws = writtenUp(), kindsOf = (t) => problems(t, factsOf(ws), { owed: true }).map((p) => p.kind);
+  fs.writeFileSync(path.join(ws, "tips/reports/07-hr.docx.read.json"), JSON.stringify({ passages: [{ quote: "I was moved to nights.", sure: true }, { quote: "In May.", sure: false }] }));
+  const top = "4 files.\n12-photo.jpg: 45.4215, -75.6972.\n11-scan.pdf: serial 29535218.\nNo copy: b1.txt\n";
+  const list = "Would have called home when opened: 07-hr.docx\nHave no text, so a person has to look: 11-scan.pdf, 12-photo.jpg, 07-hr.docx\nAll three were moved here.";
+  assert.deepEqual(kindsOf(`${top}07-hr.docx: he was moved to nights, so leave that out.\n${list}`), []);
+  assert.deepEqual(kindsOf(`${top}${list}`), ["silent"], "what comes after a list is not about its last file");
+  assert.deepEqual(kindsOf(`${top}07-hr.docx: paraphrase it.\n${list}`), [], "a model flagged it, and that model is often wrong: any words will do");
+  assert.deepEqual(kindsOf(`${top}**07-hr.docx**\n- one person was moved\n- leave it out\n${list}`), [], "a heading with lines under it");
+});
+test("a brief does not promise that a file that points at someone is safe", () => {
+  const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
+  for (const t of ["Only a photo; safe to quote as a record", "Useful context, low source risk", "No immediate risk"]) assert.deepEqual(say(t), ["quotes"], t);
+  for (const t of ["Not safe to quote", "Safe to publish the copy only", "High risk"]) assert.deepEqual(say(t), [], t);
 });
 test("a brief does not say to quote a file that points at someone", () => {
   const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
@@ -207,6 +236,10 @@ test("numbers pass rounded, as a time, or as the same date written another way",
   const f = "45.4215 -75.6971944444444 printed 2017-05-09 06:20:00";
   assert.deepEqual(strangers("-75.6972, 05/09/2017, 9.5.2017, 06:20, 2017", f), []);
   assert.deepEqual(strangers("-75.6982, 05/10/2017, 07:21, 2018", f), ["75.6982", "05/10/2017", "07:21", "2018"]);
+  assert.deepEqual(strangers("45.4215,-75.6972 and 45.4215/-75.6972", f), []);
+  assert.deepEqual(strangers("45.4215,-75.6982", f), ["45.4215,-75.6982"]);
+  assert.deepEqual(strangers("41/212 were logged, see 03/07/09", "41 of 212 in 03-a, 07-b and 09-c"), []);
+  assert.deepEqual(strangers("42/212 were logged", "41 of 212"), ["42/212"]);
 });
 test("a brief about the files that came overnight does not have to name the old ones", () => {
   const ws = writtenUp(), night = (said) => problems(said, factsOf(ws), { owed: true }).map((p) => p.kind);
@@ -271,6 +304,27 @@ test("a brief that failed in one conversation does not mark another's reply", as
     assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: BRIEF, messages: [] }, {}), undefined);
     assert.equal(send(night, BRIEF), BRIEF);
     assert.ok(fs.existsSync(path.join(ws, "tips/reports/.told.json")));
+  } finally {
+    [process.env.HOME, process.env.USERPROFILE] = was;
+  }
+});
+test("a brief with no advice in the notes goes back for that first, once", async () => {
+  const ws = writtenUp(""), home = fs.mkdtempSync(path.join(os.tmpdir(), "home-")), was = [process.env.HOME, process.env.USERPROFILE];
+  process.env.HOME = process.env.USERPROFILE = home;
+  try {
+    const plugin = (await import("../desk/plugins/unburnt-guard/index.js?second")).default, on = {};
+    takePristine(ws, path.join(os.homedir(), ".openclaw/unburnt-guard/installed"));
+    plugin.register({ pluginConfig: { workspace: ws }, on: (name, fn) => { on[name] = fn; } });
+    const end = (text) => on.before_agent_finalize({ sessionKey: "a", lastAssistantMessage: text, messages: [] }, {});
+    const send = (text) => on.reply_payload_sending({ sessionKey: "a", payload: { text } }, {}).payload.text;
+    assert.match(end(BRIEF).retry.instruction, /4 of the notes have no line/);
+    const wrong = BRIEF.replace("29535218", "29535219");
+    assert.match(end(wrong).reason, /29535219 is in none/, "then the brief is judged as it is");
+    assert.equal(send(BRIEF), BRIEF, "an answer after the last revision is read as it goes out");
+    fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), "more");
+    assert.equal(end(BRIEF).action, "revise", "new notes, a new brief");
+    end(wrong);
+    assert.match(send(BRIEF.replace("45.4215", "45.4299")), /45\.4299 is in none/, "with what is wrong in that one");
   } finally {
     [process.env.HOME, process.env.USERPROFILE] = was;
   }

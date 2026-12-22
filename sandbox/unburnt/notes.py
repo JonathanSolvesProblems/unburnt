@@ -24,9 +24,9 @@ NO_TEXT = "no text to read"
 BATCH, TOLD = ".batch.json", ".told.json"  # the files the next brief is about, and those the reporter has had one for
 READY = """NEXT: every note is written. Your next message is the brief itself, for the reporter, with nothing before it:
 - one line of counts
-- the three that matter most, worst first (the first three above unless you have a reason), each with what was found, as printed above, and what the reporter should do about it
+- the three that matter most, worst first (the first three above unless you have a reason), each with what was found, as printed above, and what to do about it
 - keep out of print whatever points at the source: never tell the reporter to quote, publish or answer to a name, address, serial or position
-- the other numbered files, each on its own line, by name, with what was found and what to do about it, a few words each"""
+- the other numbered files, none left out, each on its own line: name, what was found, as printed above, and what to do about it"""
 
 
 def load(p: Path, sha: str) -> dict | None:
@@ -159,12 +159,16 @@ def unfounded(said: str, facts: str) -> str | None:
     return None
 
 
-OUT = re.compile(r"\b(?:quote|quoted|quoting|publish|published|print|cite|share|repeat|use)\b", re.I)
+OUT = re.compile(r"\b(?:quote|quoted|quoting|publish|published|print|cite|share|repeat|use|mention|include)\b", re.I)
 NOT = re.compile(r"\b(?:not|never|don't|avoid|without|before|only after|hold|remove|leave out|unless|instead of|rather than)\b", re.I)
 
 
 FILLER = re.compile(r"\b(?:safe|ok|okay|fine|free|or|and|to|be|can|you|may|it|this|the|a|is|as|with|when|if|file|document|text|whole|all|directly|freely|"
                     r"sparingly|carefully|cautiously|care|caution|needed|necessary|required|paraphrase|summari[sz]e)\b", re.I)
+# "Safe to quote", "low source risk": said of a file that points at someone, that is a promise nobody can make.
+SAFE = re.compile(r"\b(?:safe|fine|ok|okay|free) to (?:quote|publish|print|share|use|cite)\b|\b(?:no|low|little|minimal|not an?|not|without)\s(?:[\w-]+\s){0,3}risk\b", re.I)
+LIMITED = re.compile(r"\b(?:only|except|apart from|other than)\b", re.I)
+DENIED = re.compile(r"\b(?:not|isn't|never|nothing|hardly)\s+(?:\w+\s+)?$", re.I)
 # "Identify the sender", at the start of a clause: an order. "The serial identifies the sender" is a finding.
 HUNT = re.compile(r"^(?:(?:please|then|and|also|first|next|now|try to|you should|you must|the reporter should|need to)\s+)*"
                   r"(?:investigate|identify|trace|track down|unmask|look up|find out|work out|determine|establish|verify|confirm|check)\s+"
@@ -184,6 +188,8 @@ def exposes(said: str, pointing: list[str]) -> str | None:
     the reporter to "quote only the facts about the manager/night shifts", one person's story, and to "Quote" a file
     with a colleague's name in it, with no word on what to leave out."""
     for part in re.split(r"[.;,](?:\s|$)|\bbut\b", said):
+        if pointing and (m := SAFE.search(part)) and not LIMITED.search(part) and not DENIED.search(part[:m.start()]):
+            return part.strip()
         if not OUT.search(part) or NOT.search(part):
             continue
         if pointing and not re.search(r"\w", FILLER.sub("", OUT.sub("", part))):
@@ -263,7 +269,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         unread += [name] * (words_short == NO_TEXT)
         # What names one person or place first, then what the words give away. A missing copy goes before both.
         facts = [] if ok else [state]
-        facts += short + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
+        # Six decimals of a degree are ten centimetres; a photo's position is printed with five.
+        facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
             listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
                             "; ".join(facts) + (f" | to do: {said}" if said else "")))
