@@ -218,6 +218,7 @@ function init(d) {
       else if (p) $("#chat").insertAdjacentHTML("beforeend", chatMsg(p, e.i === d.thread.length - 1 && e.i > 1));
       $("#chat").scrollTop = $("#chat").scrollHeight;
     }
+    if (e.kind === "tool" && /unburnt scan /.test(e.text)) Object.values(tiles).forEach((t) => setTile(t, "", "scanning"));
     if (e.kind === "render") {
       if (rendering && !rendering.classList.contains("refused")) setTile(rendering, "done", "safe copy");
       rendering = tiles[e.file];
@@ -250,12 +251,18 @@ function init(d) {
     cancelAnimationFrame(raf); reset();
     if (reduced.matches) { showAll(); return; }
     $("#play").textContent = "Restart";
-    let i = 0; const t0 = performance.now(), speed = 20;
+    // 20 times speed, and no wait longer than WAIT seconds on the page: the scan took four minutes of this run.
+    // The clock still counts every minute of it.
+    const SPEED = 20, WAIT = 1.6, ts = d.events.map((e) => e.t), at = [];
+    ts.forEach((t, k) => at.push((k ? at[k - 1] : 0) + Math.min((t - (k ? ts[k - 1] : 0)) / SPEED, WAIT)));
+    let i = 0; const t0 = performance.now();
     const step = (now) => {
-      const t = ((now - t0) / 1000) * speed;
-      while (i < d.events.length && d.events[i].t <= t) apply(d.events[i++]);
-      $("#clock").textContent = clock(Math.min(t, last));
-      if (i < d.events.length) raf = requestAnimationFrame(step); else finish();
+      const s = (now - t0) / 1000;
+      while (i < at.length && at[i] <= s) apply(d.events[i++]);
+      if (i >= at.length) { finish(); return; }
+      const from = i ? at[i - 1] : 0, was = i ? ts[i - 1] : 0;
+      $("#clock").textContent = clock(was + (ts[i] - was) * Math.max(0, s - from) / (at[i] - from || 1));
+      raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
   };
