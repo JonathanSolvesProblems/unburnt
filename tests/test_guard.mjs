@@ -226,8 +226,15 @@ test("a brief does not say to quote a file that points at someone", () => {
 });
 test("a brief does not send the source back for another copy", () => {
   const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
-  for (const t of ["Ask the source for a clean copy", "Hold back; ask them to provide a version without the metadata", "Paraphrase, and ask the source to send the original photo"]) assert.deepEqual(say(t), ["errand"], t);
-  for (const t of ["Ask the source who else has this version", "Ask the source for permission to use the photo", "Ask the source before using the file"]) assert.deepEqual(say(t), [], t);
+  for (const t of ["Ask the source for a clean copy", "Hold back; ask them to provide a version without the metadata", "Paraphrase, and ask the source to send the original photo", "Ask the source if they are willing to share documentation with the newsroom", "Ask the source if the paper forms can be reviewed by the newsroom"]) assert.deepEqual(say(t), ["errand"], t);
+  for (const t of ["Ask the source who else has this version", "Ask the source for permission to use the photo", "Ask the source before using the file", "Ask the source if they can provide context for the photo", "Ask the source whether the file can be quoted"]) assert.deepEqual(say(t), [], t);
+});
+test("a brief does not send the reporter to somebody the file names", () => {
+  const ws = writtenUp();
+  fs.appendFileSync(path.join(ws, "tips/notes/07-hr.docx.md"), '- "Ask Priya in the lab for the paper forms."\n');
+  const say = (t) => problems(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), factsOf(ws), { owed: true }).map((p) => p.kind);
+  for (const t of ["For paper forms, check with Priya in the lab", "Hold back and ask **Priya** for the forms", "Confirm the figures with Priya"]) assert.deepEqual(say(t), ["insider"], t);
+  for (const t of ["Do not ask Priya about it", 'It says "Ask Priya in the lab for the forms"', "Call Priya for comment before you publish", "Check with Morgan first", "Ask Legal first"]) assert.deepEqual(say(t), [], t);
 });
 test("at most six files, and the notes that go with the copies", () => {
   const u = "---18ff0927-ae05-43eb-af67-b3648d110b2a";

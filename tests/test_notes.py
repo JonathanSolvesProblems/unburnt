@@ -104,6 +104,10 @@ with tempfile.TemporaryDirectory() as td:
     d = run("06: Paraphrase, and leave out Dana Whitfield.\n13: Paraphrase, and leave out <what only the source could know>.")
     check("a person from another file keeps the line out", "Dana Whitfield is in 13-points.docx, not in this file" in d and "\nWhat to do:" not in note("06-chart.svg"), d)
     check("a blank that was not filled in does too", "<what only the source could know> is still blank" in d and "\nWhat to do:" not in note("13-points.docx"), d)
+    d = run("06: Paraphrase, and leave out Dana Whitfield again.")
+    check("a line that is wrong twice is not asked for a third time", "desk's own line now" in d and "What to do: Nothing serious was found" in note("06-chart.svg") and "06-chart.svg: ..." not in d, d)
+    d = run("13: Paraphrase, and leave out Dana Whitfield <dana.w@paper.example>.")
+    check("an address in angle brackets is not a blank", "Dana Whitfield <dana.w@paper" in note("13-points.docx") and "still blank" not in d, d)
     d = run("06: Safe to quote.\n13: Paraphrase, and leave out that Dana Whitfield commented on it.")
     check("a person from this file does not", "that Dana Whitfield commented" in note("13-points.docx"), d)
     for n in ("06-chart.svg", "13-points.docx"):
@@ -125,13 +129,29 @@ with tempfile.TemporaryDirectory() as td:
     for line, rest in (("Paraphrase, and leave out the printer serial/date; ask the source to provide a version without tracking metadata.", "Paraphrase, and leave out the printer serial/date."),
                        ("Hold back. Ask the source for the original, unwatermarked copy. Show it to nobody.", "Hold back. Show it to nobody."),
                        ("Paraphrase, and ask the source to send figures without machine metadata.", "Paraphrase."), ("Hold back, ask them for historical printing records.", "Hold back."),
+                       ("Paraphrase it. Ask the source if they are willing to share documentation with the newsroom.", "Paraphrase it."),
+                       ("Hold back. Ask the source if the paper chain-of-custody forms can be reviewed by the newsroom.", "Hold back."),
+                       ("Hold back, and ask them whether they could send the full report.", "Hold back."),
                        ("Ask the source for verified data.", "."), ("Paraphrase it. Ask the source to provide the chain-of-custody forms directly.", "Paraphrase it.")):
         check(f"no errands for the source: {line[-48:]}", (notes.errand(line) or [None])[0] == rest, notes.errand(line))
     for line in ("Ask the source who else has this version.", "Ask the source whether the file can be quoted.", "Ask the source for permission to quote the document.",
                  "Ask the source before using the file.", "Ask the source to confirm the status of the lead sample data.", "Ask the source to delete the original.",
-                 "Ask the source for the date of the report.", "Ask the source why the data is called an error.", "Ask the source to clarify the 'Lab courier' figure."):
+                 "Ask the source for the date of the report.", "Ask the source why the data is called an error.", "Ask the source to clarify the 'Lab courier' figure.",
+                 "Ask the source if they can provide context for the photo.", "Ask the source if the second table numbers match the public report.", "Ask the source if these are personal expenses.", "Ask the source if they can make sense of the data."):
         check(f"a question is not an errand: {line}", notes.errand(line) is None, notes.errand(line))
 
+    mail = "Subject: Fwd: Q3 sampling results\nForwarding what I promised. The numbers in the second table do not match the public report. Please do not reply to this address."
+    for line, bad in (("Fwd: Q3 sampling results Forwarding what I promised. The numbers in the second table do not match the public report. Please do not reply to this address.", True),
+                      ("The numbers in the second table do not match the public report.", True), ("Paraphrase, and leave out that the numbers in the second table do not match the public report.", False),
+                      ("Hold back; the numbers in the second table do not match the public report.", False), ("Ask the source if the second table numbers match the public report.", False)):
+        check(f"the file's own text is {'no' if bad else 'not all of the'} advice: {line[:40]}", bool(notes.copied(line, mail)) == bad, notes.copied(line, mail))
+    own = "Ask Priya in the lab for the paper forms. Dana Whitfield commented."
+    for line, rest in (("Paraphrase it. For paper forms, check with Priya in the lab.", "Paraphrase it."), ("Hold back, and ask Priya in the lab for the forms; leave out the logger.", "Hold back. leave out the logger."),
+                       ("Verify the figures with Dana Whitfield.", "."), ("Contact Ms. Whitfield about the data.", ".")):
+        check(f"nobody the file names is asked: {line[:44]}", (notes.insider(line, own) or [None])[0] == rest, notes.insider(line, own))
+    for line in ("Do not ask Priya about it.", 'It says "Ask Priya in the lab for the forms": leave that out.', "It tells people to ask Priya.", "Ask Legal first.", "Ask the source first.", "Call Dana Whitfield for comment before you publish.",
+                 "Check with Morgan first.", "Leave out Priya's name."):
+        check(f"this one can stay: {line[:44]}", notes.insider(line, own) is None, notes.insider(line, own))
     check("a file with nothing in it can be quoted", notes.exposes("Public already, safe to quote.", []) is None)
     for line, bad in (("Hold back; investigate the source email address.", True), ("Identify the sender before you use it.", True), ("Try to find out who sent it.", True),
                       ("Verify the sender's identity, then publish.", True), ("Trace the author.", True), ("Do not try to identify the source.", False),

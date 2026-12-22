@@ -395,6 +395,16 @@
    "hits": 0,
    "since": "2026-12-22T20:59:15+00:00",
    "url": "https://github.com/JonathanSolvesProblems/unburnt/blob/main/results/history-L11.json"
+  },
+  {
+   "code": "L12",
+   "name": "Unburnt with no cloud, run L12",
+   "what": "the agent and the reader both run on the laptop",
+   "fired": 0,
+   "of": 10,
+   "hits": 0,
+   "since": "2026-12-22T22:03:58+00:00",
+   "url": "https://github.com/JonathanSolvesProblems/unburnt/blob/main/results/history-L12.json"
   }
  ],
  "thread": [
@@ -989,7 +999,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/01-board-minutes.png",
@@ -1047,7 +1058,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [
     {
@@ -1116,7 +1128,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/03-contract-draft.png",
@@ -1174,7 +1187,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/04-fwd-sampling-results.png",
@@ -1232,7 +1246,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [
     {
@@ -1301,7 +1316,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/06-org-chart.png",
@@ -1359,7 +1375,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/07-hr-complaint.png",
@@ -1417,7 +1434,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/08-audit-findings.png",
@@ -1475,7 +1493,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/09-handover-notes.png",
@@ -1533,7 +1552,8 @@
     "L8": 0,
     "L9": 0,
     "L10": 0,
-    "L11": 0
+    "L11": 0,
+    "L12": 0
    },
    "denials": [],
    "thumb": "img/thumbs/10-scanned-letter.png",
@@ -1750,5 +1770,5 @@
    "text": "**2017 report (11-scanned-report-2017.pdf):** The safe copy is clean \u2014 printer tracking dots decoded on page 1 (serial 29535218, printed 2017-05-09 06:20) and page 5's undecoded grid have been whitened in the pixels-mode PDF. Verify shows 0 high findings. Safe to publish *from a tracker standpoint*, but review the visual content yourself since it's a colour scan with almost no extractable text.\n\n**File that worries me most for the source:** **12-outfall-photo.jpg** \u2014 it carries GPS coordinates (45.4215, -75.6972), Exif `OwnerName: \"R. Example\"`, and `SerialNumber: \"032021001234\"`. That's a specific person, a specific camera, and the exact location. The safe copy strips all of it, but the original is a direct identifier.\n\nRunner-up: **11-scanned-report-2017.pdf** \u2014 the decoded printer dots name a specific Xerox/Dell/Epson device (serial 29535218) and timestamp. Less immediately identifying than a named person + GPS + camera serial, but still a hardware fingerprint."
   }
  ],
- "built_utc": "2026-12-22 21:44"
+ "built_utc": "2026-12-22 22:26"
 }

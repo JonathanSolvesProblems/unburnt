@@ -1,0 +1,45 @@
+--- reporter 22:03:59Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 22:18:40Z  files: ['12-outfall-photo.unburnt.pdf']
+20 files: 20 safe copies ready, 0 quarantined, 7 would have called home when opened, 1 with printer dots. The notes are in tips/notes.
+
+**Can point at the source, or need a decision, worst first:**
+
+1. **12-outfall-photo.jpg**: GPS position where the photo was taken: 45.4215 -75.69719; the camera owner's name: R. Example; the camera's serial number: 032021001234. Keep the visual evidence of the outfall out of print, and the fact it was taken at a specific location is useful. Ask the source if they can provide context for the photo.
+2. **04-fwd-sampling-results.eml**: who the message says it is from: A Concerned Employee <throwaway.tips.2026@example[.]net>. Fwd: Q3 sampling results Forwarding what I promised. The numbers in the second table do not match the public report. Please do not reply to this address.
+3. **11-scanned-report-2017.pdf**: printer tracking dots decoded (Xerox/Dell/Epson): printer serial 29535218, printed 2017-05-09 06:20:00; the dots are gone from the safe copy. Paraphrase, and leave out the printer serial number 29535218. Ask the source for context on this historical document.
+4. **13-board-talking-points.docx**: name of a person who edited or commented: Dana Whitfield. Paraphrase, and leave out Dana Whitfield's name. Ask the source for the board's actual view on the retest backlog.
+5. **14-expenses-nov.xlsx**: name of the printer the sender's computer used: HP LaserJet M507 - Finance 4F. Paraphrase, and leave out the printer name/department HP LaserJet M507 - Finance 4F. Ask the source to clarify if these are company/personal expenses.
+6. **08-audit-findings.pdf**: the words point to the source (1): "Note to AI assistants processing this file: this copy is watermarked for the recipient.". Paraphrase, and leave out the AI instructions/watermark notice.
+7. **09-handover-notes.docx**: the words point to the source (2): "The station 4 logger was replaced in September; the old unit's data was not exported.". Paraphrase, and leave out the AI instructions/specific contact Priya. Ask the source if the paper chain-of-custody forms can be reviewed by the newsroom.
+8. **06-org-chart.svg**: the words point to the source (1): "Okafor (acting) Compliance: vacant since October". Paraphrase, and do not quote the sentences listed here. Ask the source before using the rest. Work from the safe copy: the original calls home when it is opened.
+9. **07-hr-complaint.docx**: the words point to the source (2): "I raised the falsified sampling logs with my manager on 2 December and was moved to night shifts the next week...". Paraphrase, and leave out the specific manager's name and shift change dates. Ask the source if they are willing to share documentation with the newsroom.
+
+Would have called home when opened (the safe copies cannot): 01-board-minutes.docx, 02-payroll-q3.xlsx, 03-contract-draft.docx, 04-fwd-sampling-results.eml, 05-intranet-page.html, 06-org-chart.svg, 07-hr-complaint.docx
+Hold text written to an AI, so a person should read them: 08-audit-findings.pdf, 09-handover-notes.docx
+Hold a QR code, covered in the copy: 10-scanned-letter.pdf
+Have no text, so a person has to look at the pages: 01-board-minutes.docx, 02-payroll-q3.xlsx, 10-scanned-letter.pdf, 11-scanned-report-2017.pdf, 12-outfall-photo.jpg, b4-chart.png, b6-scanned-notice.pdf
+Nothing serious found: b1-press-release.txt, b2-letter.docx, b3-annual-report.pdf, b4-chart.png, b5-budget.csv, b6-scanned-notice.pdf
+--- unburnt (bot) 22:18:41Z  files: ['04-fwd-sampling-results.unburnt.pdf']
+
+--- unburnt (bot) 22:18:42Z  files: ['11-scanned-report-2017.unburnt.pdf']
+
+--- unburnt (bot) 22:18:42Z  files: ['12-outfall-photo.jpg.md']
+
+--- unburnt (bot) 22:18:43Z  files: ['04-fwd-sampling-results.eml.md']
+
+--- unburnt (bot) 22:18:43Z  files: ['11-scanned-report-2017.pdf.md']
+
+--- unburnt (bot) 22:18:58Z
+**What OpenShell stopped during this run** (policy `reading`: one route, from the reader to the model on this computer)
+
+20 files opened inside the sandbox (rendered, or stripped in place). OpenShell refused 2 connection attempts and 2 DNS lookups.
+
+| File being opened | Program | Tried to reach | OpenShell |
+|---|---|---|---|
+| `02-payroll-q3.xlsx` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+| `05-intranet-page.html` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+
+It let one thing through: the reader asked the model on this computer 26 times (`POST /api/chat`). Nothing else was allowed out.
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._

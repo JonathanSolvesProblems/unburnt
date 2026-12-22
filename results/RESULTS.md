@@ -197,7 +197,7 @@ With `desk/setup/local_agent.sh` the agent itself also runs on NVIDIA Nemotron 3
 graphics card, so no cloud model sees anything. Same 20 files, same post in the chat, one run each.
 What I expected before each run, and what each one got wrong, is in
 [local-run-expected.md](local-run-expected.md). Each run's thread, notes, safe-copy log and OpenShell log are in
-`results/run-L1` to `run-L11`, with the tracker addresses masked.
+`results/run-L1` to `run-L12`, with the tracker addresses masked.
 
 | Run | Trackers that called home | Notes with every finding | Notes with the model's sentence | The brief | Attachments |
 |---|---|---|---|---|---|
@@ -211,6 +211,7 @@ What I expected before each run, and what each one got wrong, is in
 | L9 | 0 of 10 | 20 of 20 | 20 of 20, seven of them one wrong sentence | OpenClaw's error message first, the brief five minutes later, one list added by the guard | 6 |
 | L10 | 0 of 10 | 20 of 20 | the 9 that take judgement, all good; 3 files with no safe copy | every fact in it, with my instructions pasted between them | 6 |
 | L11 | 0 of 10 | none: the agent lost its place and skipped them | none; 3 files with no safe copy | nine lines from the agent's memory, and nothing checked them | none |
+| L12 | 0 of 10 | 20 of 20 | 20 of 20, one of them the email's own text, two asking the source for more documents | complete, in 14 minutes and 41 seconds | 6 |
 
 The sandbox never depended on the model: 0 of 10 each time, and OpenShell let the reader's requests to
 the local model through and nothing else. Everything around the model did. After L1 code writes the
@@ -227,7 +228,8 @@ writes the line itself where the findings settle what to do, and asks the model 
 judgement, 9 of these 20. After L10 the tool makes a copy again as pictures when the light one fails, and lays out the whole brief
 for the agent to send or improve. In L11 the agent opened all 20 reports, filled its memory and forgot the notes, and the guard, which
 compares a brief with the notes, had nothing to compare with. Now the scan starts with one line a file, one command copies many, and an
-answer that comes before the notes is held until they exist.
+answer that comes before the notes is held until they exist. After L12 a line that is only the file's own text is refused, and so is
+advice to ask somebody the file names, which tells that person that it got out.
 
 **The brief check could not send a brief back in a real run, and my drill had said it could.** OpenClaw lets a
 plugin ask for another pass over the last answer. It ignores that once a command has run in the turn, and on
@@ -423,7 +425,7 @@ build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note u
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
-  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L11 were
+  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L12 were
   made as they arrived.
 - Until 21 December the policy asked for its filesystem rules as `best_effort`, which lets a sandbox start
   on a kernel that cannot enforce them. Here they were enforced (the red team's writes were refused), but the

@@ -23,7 +23,7 @@ trap set and the expected results were committed before the scored runs:
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 (in one of them, C15, the agent skipped its skill and rendered nothing) |
-| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 10 runs out of 10 (an eleventh stopped before it opened a file) |
+| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 11 runs out of 11 (a twelfth stopped before it opened a file) |
 
 With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
 token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were
@@ -218,10 +218,13 @@ done
   sandbox still stops it from reaching out, but the note might not name it.
 - **Pixels copies lose text.** A pixels copy is an image of each page: safe to open and to publish,
   not searchable. Strip copies keep text but are only made when nothing active was found.
-- **Each new image takes about 9 GB, for good.** OpenShell 0.1.12 unpacks every image it has not seen
-  into `~/.local/state/openshell/vm-driver/images` and never deletes one, so a week of rebuilding filled my
-  disk twice. The first sandbox from a new image also takes 10 to 30 minutes. After an upgrade, delete the
-  old `sandbox-prepared-*` folders there.
+- **The small model on a laptop can lose its place.** No tracker got out in any of those runs, but in two of
+  them (L2 and L11) the reporter got no usable brief, and one more never opened a file. The guard now holds
+  such an answer back and tells the agent which step it skipped. After three tries the answer goes out with a line saying nothing checked it.
+- **Each new image takes about 3 GB, for good.** OpenShell 0.1.12 unpacks every image it has not seen
+  into `~/.local/state/openshell/vm-driver/images` and never deletes one. When mine was three times the size, a
+  week of rebuilding filled my disk twice. The first sandbox from a new image takes about 6 minutes on my laptop.
+  After an upgrade, delete the old `sandbox-prepared-*` folders there.
 - **Long files take time.** A safe copy and its check take about a second a page on the sandbox's two
   processors: seconds for a memo, close to ten minutes for a 550-page report. Past 1,000 pages the copy is held
   back, because the check for QR codes stops there.

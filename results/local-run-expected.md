@@ -430,6 +430,31 @@ What changed because of it:
 | Attachments | 6 |
 | Outside addresses contacted by the machine | `nvcr.io`, `clawhub.ai` if the gateway has just started, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
 
+## What happened in L12
+
+22 December, 22:04 to 22:22 UTC. The best laptop run so far. 0 of 10 trackers fired, 20 safe copies, 20 notes with every finding, six
+attachments, and a brief that names all twenty files, 14 minutes and 41 seconds after the post. The model needed 23 calls, against 57 in L11,
+and never lost its place. No finding differs from L10's. The machine contacted `nvcr.io`, the clock and `ipv4only.arpa`, and this time not `clawhub.ai`.
+
+I had expected no sentence that sends anybody after anything, and three lines were not what they should be:
+
+- **One line of advice was the email itself.** The agent's first line for the email told the reporter to leave out the throwaway address,
+  written as `<name@host>`. My tool takes `<...>` for a blank in the pattern that nobody filled in, refused the line, and
+  told the agent to "put this file's own words there". So it did: the brief's advice for the email is the email. My fault, not the model's.
+- **Two questions were errands.** "Ask the source if they are willing to share documentation with the newsroom", and the same for the paper
+  forms. The check knew "ask the source for" and did not know "ask the source if".
+
+What changed because of it:
+
+- An address in angle brackets is no blank, and a line that is only the file's own text is refused with that reason.
+- "Ask the source if they can send" counts as sending them back.
+- From L11's brief: advice to ask somebody the file names ("check with Priya in the lab") is taken out, in the notes and in the brief. A question
+  from a reporter tells that person that the file got out. Calling somebody for comment stays the reporter's own step.
+- A line that is refused twice is not asked for a third time. The note gets the desk's own line.
+
+Loading this build also showed a fault in my installer. It waited for OpenClaw's gateway with a command that says yes while the gateway is
+still down, so its last check could fail and end the script without a word, with everything installed. It asks the gateway itself now, and says so when a check fails.
+
 ## And once more with the cloud model, C25
 
 The 25 scored cloud runs are all from before the guard and before code wrote the notes, so nothing shows the finished desk

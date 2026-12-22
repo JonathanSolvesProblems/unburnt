@@ -106,8 +106,8 @@ oc plugins.entries.openshell.enabled true
 oc plugins.entries.openshell.config.mode mirror
 oc plugins.entries.openshell.config.from "$HOME/.openclaw/images/unburnt-rootfs.tar"
 oc plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/$POLICY.yaml"
-# The first sandbox made from a new image took 16 minutes on my laptop (4.5 GB to unpack), later ones seconds.
-# At 600 the agent's first command gave up before the sandbox existed. Step 7 makes that first one.
+# The first sandbox made from a new image takes 6 minutes on my laptop, and took 16 when the image was three times
+# the size. At 600 the agent's first command gave up before the sandbox existed. Step 7 makes that first one.
 oc plugins.entries.openshell.config.timeoutSeconds 1800
 oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls","write","edit","view_image"]'
 # A desk that runs on a local model (local_agent.sh) stays on it: moving it to a cloud model unasked would send
@@ -162,7 +162,7 @@ openclaw hooks enable unburnt-blocklog | tail -1
 echo "== 6. The guard for what happens outside the sandbox"
 bash "$REPO/desk/setup/guard.sh"
 
-echo "== 7. The policy, proved before the desk starts (the first time, OpenShell unpacks the image here: about 10 minutes)"
+echo "== 7. The policy, proved before the desk starts (the first time, OpenShell unpacks the image here: about 6 minutes)"
 # OpenShell's policy prover, on the policy a sandbox from the desk's image actually gets: it must
 # sit inside the newsroom's boundary (policies/boundary.yaml: no network, nothing writable but the
 # workspace and /tmp; boundary-reading.yaml adds the one route to a local model). One sandbox is made
@@ -179,11 +179,18 @@ if ! grep -q "^result: within_boundary" <<< "$PROOF"; then
 fi
 echo "policy: within the newsroom's boundary (openshell-prover)"
 systemctl --user --quiet enable --now openclaw-gateway; trap - EXIT
-for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep 1; done
+PORT=$(openclaw config get gateway.port 2>/dev/null | grep -oE '^[0-9]+$' || echo 18789)
+# "openclaw gateway status" says yes while the gateway is still down, so ask the gateway itself.
+for i in $(seq 1 90); do curl -s -m 2 "http://127.0.0.1:$PORT/readyz" | grep -q '"ready":true' && break; sleep 2; done
 
 echo "== 8. Check"
-openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
-openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
+look() {   # PATTERN COMMAND...: the lines of the answer that matter, or all of it when they are not there
+  local want=$1 out n; shift
+  for n in 1 2 3; do out=$("$@" 2>&1 || true); grep -iE "$want" <<< "$out" | cut -c1-120 && return; sleep 10; done
+  echo "Everything is installed, but this did not answer as it should: $*"; tail -5 <<< "$out"; return 1
+}
+look "runtime|backend|allow \(" openclaw sandbox explain --agent desk
+look unburnt openclaw skills list --agent desk
 if [ "$DESK_MODEL" = "$LOCAL_MODEL" ] && ! curl -sf http://127.0.0.1:11434/api/version >/dev/null; then
   echo "One thing left, the model. Both of these, in this order (about 8 GB of downloads):"
   echo "  bash desk/setup/local_reader.sh && bash desk/setup/local_agent.sh"

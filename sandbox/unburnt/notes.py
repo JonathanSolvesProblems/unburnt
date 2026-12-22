@@ -8,6 +8,7 @@ findings keeps it out of the note.
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import re
@@ -22,7 +23,7 @@ ADDRESS = re.compile(r"h(?:xx|tt)ps?://[^\s\"'<>]+|\\\\[^\s\"'<>]+")
 
 
 NO_TEXT = "no text to read"
-BATCH, TOLD = ".batch.json", ".told.json"  # the files the next brief is about, and those the reporter has had one for
+BATCH, TOLD, TRIED = ".batch.json", ".told.json", ".tried.json"  # the files the next brief is about, those the reporter has had one for, and refused lines
 # What follows it is the brief itself. Told how to write one, the small model pasted the instructions into its brief (22 December).
 READY = "NEXT: every note is written. Your next message is the brief, and here it is, from the next line to the last. Send it as it stands, or say a thing better where you know better: facts, numbers and file names stay as they are."
 IN_FULL = 15  # with a longer list, the advice on the files after these is in their notes
@@ -166,6 +167,18 @@ def unfounded(said: str, facts: str) -> str | None:
 BLANK = re.compile(r"<[^<>]*\w[^<>]*>")  # "<what only the source knew>", copied from the skill's pattern and not filled in
 
 
+def copied(said: str, text: str) -> str | None:
+    """The start of a line that is the file's own text and no advice. In L12 the line for an email was the email:
+    "Forwarding what I promised. The numbers in the second table do not match"."""
+    words = lambda s: re.findall(r"[^\W_]+", s.lower())  # noqa: E731
+    mine, theirs = words(said), words(text)
+    runs = [m for m in difflib.SequenceMatcher(None, mine, theirs, autojunk=False).get_matching_blocks() if m.size >= 5]
+    own = " ".join(w for i, w in enumerate(mine) if not any(m.a <= i < m.a + m.size for m in runs))
+    if sum(m.size for m in runs) >= 8 and not re.search(r"\b(?:paraphrase|leave|keep|hold|ask|not|quote|publish|check|remove|avoid|call|wait|use|read|have|confirm|verify|redact)\b", own):
+        return " ".join(said.split()[:8])
+    return None
+
+
 def borrowed(said: str, own: str, others: dict[str, str]) -> tuple[str, str] | None:
     """A person named in the line who is in another file and not in this one, and that file. On 22 December the line
     for an organisation chart told the reporter to leave out Dana Whitfield, who had commented on another file."""
@@ -190,10 +203,20 @@ HUNT = re.compile(r"^(?:(?:please|then|and|also|first|next|now|try to|you should
                   r"(?:investigate|identify|trace|track down|unmask|look up|find out|work out|determine|establish|verify|confirm|check)\s+"
                   r"(?:(?!with\b|from\b|by\b|before\b|in\b|that\b|whether\b|if\b)\w[\w'\u2019-]*\s+){0,3}"
                   r"(?:who(?!\s+else)\b|whose\b|source\b(?!\s+of\b|['\u2019]s\s+(?:claims?|figures?|account|story|words))|sender|identity|author|employee|leaker|whistle-?blower)", re.I)
-# "Ask the source for a clean copy", "ask them to provide a version without the dots": a question is fine, an errand is not.
-FETCH = re.compile(r"\b(?:ask|tell|have|get|request|urge)(?:ing)?\s+(?:the\s+|your\s+|our\s+)?(?:original\s+)?(?:source|sender|them|him|her)\s+(?:for|to|(?=provide|send|share|make|scan))\b"
-                   r"(?:(?!(?<!-)\b(?:who|whether|if|which|when|why|how|what|where|about|of|on|in|before|permission|consent|context|clarif\w*|expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b(?!-))[^.;:])*?"
-                   r"\b(?:cop(?:y|ies)|versions?|originals?|scans?|files?|photos?|pictures?|images?|documents?|documentation|records?|data|figures?|evidence|forms?|paperwork|materials?|print-?outs?|e-?mails?|reports?|spreadsheets?|logs?|metadata)\b[^.;]*", re.I)
+# "Ask the source for a clean copy", "ask them to provide a version without the dots", "ask if they are willing to share
+# documentation": a question is fine, an errand is not.
+THING = (r"\b(?:cop(?:y|ies)|versions?|originals?|scans?|files?|photos?|pictures?|images?|documents?|documentation|records?|data|"
+         r"figures?|evidence|forms?|paperwork|materials?|print-?outs?|e-?mails?|reports?|spreadsheets?|logs?|metadata)\b")
+GAP = (r"(?:(?!(?<!-)\b(?:who|whether|if|which|when|why|how|what|where|about|of|on|in|before|permission|consent|context|clarif\w*|"
+       r"expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b(?!-))[^.;:])*?")
+FETCH = re.compile(r"\b(?:ask|tell|have|get|request|urge)(?:ing)?\s+(?:the\s+|your\s+|our\s+)?(?:original\s+)?(?:source|sender|them|him|her)\s+"
+                   r"(?:(?:for|to|(?=provide|send|share|make|scan))\b" + GAP + THING +
+                   r"|(?:if|whether)\s+(?:they|he|she)\s+(?:\w+\s+){1,4}?(?:share|provide|send|get|obtain|scan|photograph|print|hand over|pass on|supply|forward|make)\b" + GAP + THING +
+                   r"|(?:if|whether)\s[^.;]*?" + THING + r"[^.;]*?\b(?:can|could|may|might)\s+be\s+(?:shared|provided|sent|reviewed|obtained|seen|copied|scanned|supplied|made available)\b)[^.;]*", re.I)
+# "Ask Priya in the lab for the paper forms" stood in a handover note, and in L11 the small model passed it on as advice.
+# A question to somebody the file names tells them that the file got out. Asking for comment is the reporter's own step.
+INSIDER = re.compile(r"\b(?:[Aa]sk|[Cc]all|[Pp]hone|[Mm]essage|[Cc]ontact|[Ee]-?mail|[Rr]each out to|[Gg]et in touch with|(?:[Cc]heck|[Cc]onfirm|[Vv]erify|[Ff]ollow up|[Ss]peak|[Tt]alk|[Mm]eet)(?: [\w-]+){0,4}? (?:with|to)) "
+                     r"(?:(?:Mr|Mrs|Ms|Mx|Dr|Prof)\.? )?(?!(?:Legal|Editorial|Security|The|Your|Our)\b)([A-Z][\w\u2019'-]+)(?![^.;]*\bfor (?:a )?comment\b)[^.;]*")
 OWN = " (The desk's own line, not the agent's.)"
 # "Hold back, because it would have called home": the original would, and the copy is there so that nobody opens that.
 HOLD, CALLS = re.compile(r"\b(?:hold|held|holding|wait)\b", re.I), re.compile(r"\bcall(?:s|ed|ing)? home\b|\btrack(?:er|ers|ing)\b(?! dots)|\bbeacon", re.I)
@@ -231,6 +254,16 @@ def errand(said: str) -> tuple[str, str] | None:
         return None
     rest = re.sub(r"(?:[\s,;:.]|\b(?:and|then|or|but|also|please)\b)+$", "", said[:m.start()], flags=re.I) + "." + re.sub(r"^[\s.;]+", " ", said[m.end():])
     return rest.strip(), m[0].strip()
+
+
+def insider(said: str, own: str) -> tuple[str, str, str] | None:
+    """The line without the part that sends the reporter to somebody the file names, that part, and the name."""
+    for m in INSIDER.finditer(re.sub(r'"[^"]*"|\u201c[^\u201d]*\u201d', lambda q: "_" * len(q[0]), said)):
+        if re.search(rf"\b{re.escape(m[1])}\b", own) and not re.search(r"(?:\bnot|n't|\bnever|\bwithout|\bavoid|\bto) $|['\u2018]$", said[:m.start()]):
+            before = re.sub(r"(?:^|(?<=[.;] ))(?:For|About|On|If)\b[^.;]*, $", "", said[:m.start()])  # "For paper forms, check with ..."
+            rest = re.sub(r"(?:[\s,;:.]|\b(?:and|then|or|but|also|please)\b)+$", "", before, flags=re.I) + "." + re.sub(r"^[\s.;]+", " ", said[m.end():])
+            return rest.strip(), said[m.start():m.end()].strip(), m[1]
+    return None
 
 
 def exposes(said: str, pointing: list[str]) -> str | None:
@@ -278,6 +311,10 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         batch = json.loads((reports / BATCH).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         batch = None
+    try:  # how often a line was refused for a file
+        tried = {k: int(n) for k, n in json.loads((reports / TRIED).read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        tried = {}
     out.mkdir(parents=True, exist_ok=True)
     listing, quiet, refused, missing, waiting, unheard, earlier = [], [], [], [], [], [], 0
     same: dict[str, list[str]] = {}
@@ -315,8 +352,10 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         why = None
         if said and (bad := unfounded(said, own)):
             why = f"{bad} is not in this file's findings"
-        elif said and (bad := BLANK.search(said)):
-            why = f"{bad[0]} is still blank: put this file's own words there"
+        elif said and (bad := next((b[0] for b in BLANK.finditer(said) if "@" not in b[0] and b[0][1:-1] not in own), None)):
+            why = f"{bad} is still blank: say there what in this file has to stay out"
+        elif said and (bad := copied(said, texts[name])):
+            why = f'"{bad} ..." is what the file says, not what to do with it'
         elif said and (bad := borrowed(said, own, {n: texts[n] for n in texts if n != name})):
             why = f"{bad[0]} is in {bad[1]}, not in this file"
         points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
@@ -326,11 +365,15 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         mine = own_line(ok, short, any(q["sure"] for q in (read or {}).get("passages", [])), home_now, bool(to_ai), bool(qr), words_short == NO_TEXT, half)
         # What takes judgement is asked of the agent. The rest is settled by the findings.
         open_question = bool(points or not ok or rep["errors"] or words_short not in ("", NO_TEXT))
-        if why:
-            refused.append(f"! {name}: your line was left out, because {why}")
-            said = None
+        if why:  # asked for once more, and after that the desk's own line does
+            tries = tried[f"{key(name)} {sha}"] = tried.get(f"{key(name)} {sha}", 0) + 1
+            refused.append(f"! {name}: your line was left out, because {why}" + ". The note has the desk's own line now" * (tries > 1))
+            said = mine if tries > 1 else None
         if said and (sent := errand(said)):
             refused.append(f'! {name}: I took "{sent[1]}" out of your line. Getting something again is how a source is seen, and the safe copy is clean already')
+            said = sent[0] if len(re.findall(r"\w{3,}", sent[0])) > 1 else mine
+        if said and said != mine and (sent := insider(said, own)):
+            refused.append(f'! {name}: I took "{sent[1]}" out of your line. The file names {sent[2]}, and a question from a reporter would tell them that it got out')
             said = sent[0] if len(re.findall(r"\w{3,}", sent[0])) > 1 else mine
         bad = said and said != mine and (exposes(said, points) or hunts(said))
         if bad:
@@ -375,6 +418,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
                             "; ".join(facts), (said or "").removesuffix(OWN)))
         elif not (home_now or to_ai or qr):
             quiet.append(name)
+    if tried:
+        (reports / TRIED).write_text(json.dumps(tried), encoding="utf-8")
     order = sorted(listing, key=lambda x: -x[0])
     refused += [f'! {", ".join(names)} got the same line, "{line}". That says nothing about any of them, so their notes have the desk\'s own lines now; send a better one for each if you have it' for line, names in same.items()]
     done = [n for n in files if batch is None or n in batch]  # the files this brief is about
