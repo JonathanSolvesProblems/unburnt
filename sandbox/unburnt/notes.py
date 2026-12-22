@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 from pathlib import Path
 
 from . import contents, inspect_file
@@ -396,7 +397,10 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     unheard = [n for n in done if n in unheard]
     few = lambda names: ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")  # noqa: E731
     if waiting:
-        lines.append(f"NEXT: {len(waiting)} file{'s are' if len(waiting) != 1 else ' is'} not inspected or not copied yet ({few(waiting)}). Do that, then run this again.")
+        # The next command, whole: an agent that lost its place finds it again here.
+        box, raw = inbox.as_posix(), [n for n in waiting if load(reports / f"{key(n)}.json", hashlib.sha256(there[n].read_bytes()).hexdigest()) is None]
+        lines += [f"NEXT: {len(raw or waiting)} file{'s are' if len(raw or waiting) != 1 else ' is'} not {'inspected' if raw else 'copied'} yet ({few(raw or waiting)}). Run this, then `unburnt notes {box}` again:",
+                  f"unburnt scan {box} --new" if raw else f"unburnt clean --mode pixels {' '.join(shlex.quote(f'{box}/{n}') for n in waiting[:40])}"]
     elif unheard:
         lines.append(f"NEXT: nobody has read the words of {few(unheard)} yet. Run `unburnt read {inbox.as_posix()}`, wait until it has ended, then run this again.")
     elif missing:

@@ -132,6 +132,11 @@ export function factsOf(workspace) {
     pointers: pointers(at("reports"), files),
     telling: telling(at("reports"), files),
     callers: callers(at("reports"), files),
+    // Files that were scanned and never written up. A note ends with the checksum of the file it is about.
+    unwritten: files.filter((f) => {
+      const sha = json(at("reports"), `${key(f)}.json`)?.sha256;
+      return sha && !noteText[notes.indexOf(`${key(f)}.md`)]?.includes(sha);
+    }),
     // Files whose note has no word from the agent on what to do with them.
     unadvised: files.filter((f) => notes.includes(`${key(f)}.md`) && !/\nWhat to do: \S/.test(noteText[notes.indexOf(`${key(f)}.md`)])),
     advice: new Map(files.map((f) => [f, /\nWhat to do: (\S.*)/.exec(noteText[notes.indexOf(`${key(f)}.md`)] ?? "")?.[1]])),
@@ -321,6 +326,14 @@ export const linesFirst = (facts) => (facts.unadvised.length ? [
   `your answer was not sent to the reporter yet: ${facts.unadvised.length} of the notes have no line from you on what to do with the file (step 4 of the skill).`,
   "Run this command now, with your sentence in place of each \"...\", and write the brief after it:",
   ["unburnt notes tips/inbox --advice - <<'END'", ...facts.unadvised.map((f) => `${f}: ...`), "END"].join("\n"),
+].join("\n\n") : null);
+
+/** What to tell an agent that answers before it has written anything up. In L11 the small model's memory was full after the
+ *  reading. OpenClaw summed it up for it, the steps that were left were not in there, and it wrote a brief from what it recalled. */
+export const notesFirst = (facts) => (facts.unwritten.length ? [
+  `your answer was not sent to the reporter: ${facts.unwritten.length} of the files are scanned and have no note yet, so nothing in it can be checked. You are at step 4 of the skill.`,
+  "Run the command below now. It ends with a line that starts with NEXT: do what that says, and go on like that until it says that every note is written. If a command of yours is still running, wait for its end first.",
+  "unburnt notes tips/inbox",
 ].join("\n\n") : null);
 
 /** Did the agent's last command fail only because its sandbox was not made yet? */

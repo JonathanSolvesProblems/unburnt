@@ -5,10 +5,11 @@
 #   bash desk/setup/local_agent.sh off    back to the model it had before
 #
 # It also turns off two calls OpenClaw's gateway makes when it starts, before any message arrives: a
-# look for models at api.anthropic.com and a look for plugin updates at clawhub.ai. And it turns off
-# OpenShell's usage reports to NVIDIA. None of these carries a tip: redteam/outbound.py is how I found
-# them, and I would rather have a desk that is silent than explain which calls are harmless. One is
-# left: when OpenShell makes a sandbox it looks up its base image at nvcr.io.
+# look for models at api.anthropic.com and a look for a newer OpenClaw. And it turns off OpenShell's
+# usage reports to NVIDIA. None of these carries a tip: redteam/outbound.py is how I found them, and I
+# would rather have a desk that is silent than explain which calls are harmless. Two are left, and I
+# found no setting for them: when OpenShell makes a sandbox it looks up its base image at nvcr.io, and
+# after each start OpenClaw's gateway asks clawhub.ai whether its own plugins have an update.
 set -euo pipefail
 export PATH="$HOME/.local/node/bin:$PATH"
 M=${UNBURNT_AGENT_MODEL:-nemotron-3.5-bolt:e4b}; CTX=40960; KEEP=~/.openclaw/unburnt-guard/cloud-model.json

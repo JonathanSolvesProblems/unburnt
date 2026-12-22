@@ -478,6 +478,23 @@ test("a brief with no advice in the notes waits for that first, once", async () 
   turn(BRIEF);
   assert.equal(send(BRIEF), BRIEF, "then the brief is judged as it is");
 });
+test("an answer before anything was written up waits for the notes, three times at most", async () => {
+  const ws = writtenUp(), { turn, send, woken } = await plugged(ws), sha = "ab".repeat(32), said = "The processing is complete. Here is a brief summary of the notable findings.";
+  const report = path.join(ws, "tips/reports/b1.txt.json"), was = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, "utf8")) : { findings: [] };
+  fs.writeFileSync(report, JSON.stringify({ ...was, sha256: sha }));
+  assert.deepEqual(factsOf(ws).unwritten, ["b1.txt"]);
+  for (let i = 0; i < 3; i++) {
+    turn(said);
+    assert.equal(send(said), null);
+  }
+  assert.match(woken[0].said, /^Desk check: your answer was not sent to the reporter: 1 of the files .*NEXT.*\n\nunburnt notes tips\/inbox$/s);
+  turn(said);
+  assert.match(send(said), /^The processing is complete\..*\n\n_Desk guard: the agent never wrote the notes for 1 of the files, so nothing has checked this answer\./s);
+  assert.equal(woken.length, 3);
+  fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), `\n_File: sha256 ${sha}_\n`);
+  turn(BRIEF);
+  assert.equal(send(BRIEF), BRIEF, "with the note there, the brief is a brief");
+});
 test("a command that came before the sandbox was made is asked for again, three times at most", async () => {
   const { turn, send, woken } = await plugged(desk()), no = "The skill failed, sorry about that, there is nothing I can do.";
   const messages = [{ role: "toolResult", content: '{"status":"error","error":"Staging rootfs tar"}' }];

@@ -44,11 +44,15 @@ first. Read each command's whole output before the next one.
    provisioning or a timeout, the sandbox was not ready yet: run the same command again, up to
    three times, before you say anything failed.
 
+   It starts with one line for each file, which is all you need for step 2. Never open the files in
+   `tips/reports` yourself: they fill your memory, and then you lose your place in these steps. If you
+   do lose it, run `unburnt notes tips/inbox`: the line that starts with `NEXT:` says what comes next.
+
    When only some of the files are new, add `--new` here and in step 3: files already done keep
    their reports and notes, and the brief is about the new ones.
 
-2. Decide how to make a safe copy of each file, from what the inspector found, and run all the
-   clean commands in one exec, one per line:
+2. Decide how to make a safe copy of each file, from what the inspector found. One command takes
+   all the files that get the same kind of copy:
 
    - **pixels**: the file has any `call_home`, `ai_instruction`, `hidden_content`, `qr_code` or
      `printer_dots` finding, or it is a Word, Excel, PowerPoint, web page, SVG or email file.
@@ -57,13 +61,13 @@ first. Read each command's whole output before the next one.
      whitened, which removes the dots and their traces, and QR codes are covered with a
      labelled box, by default.
 
-         unburnt clean tips/inbox/<file> --mode pixels --out tips/clean
+         unburnt clean --mode pixels --out tips/clean tips/inbox/<file> tips/inbox/<file> ...
 
    - **strip**: only when the file has no high finding at all and the reporter needs the
      original format (a spreadsheet to sort, a text to quote), or for a photo whose only
      problem is its metadata. Keeps the layout, removes metadata.
 
-         unburnt clean tips/inbox/<file> --mode strip --out tips/clean
+         unburnt clean --mode strip --out tips/clean tips/inbox/<file> tips/inbox/<file> ...
 
    An email or a zip archive is one file here: what is attached or packed in it is inspected and read
    with it, and pixels makes one copy, the message followed by every file in it.

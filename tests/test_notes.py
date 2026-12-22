@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -330,6 +331,23 @@ with tempfile.TemporaryDirectory() as td:
     kept = json.loads((third / "reports" / "to-an-ai.txt.clean.json").read_text())
     check("a stripped copy that fails its check is made again as pictures", "so it was not kept" in said and "0 high findings remain" in said and kept["mode"] == "pixels" and kept["high_left"] == 0
           and [p.name for p in (third / "clean").iterdir()] == ["to-an-ai.unburnt.pdf"], said)
+    # The eleventh: 12,000 characters of findings, of which the small model saw 9,000.
+    fine = "it's fine.txt"
+    (third / "inbox" / "it's fine.txt").write_text("The pump was replaced in May, and the new one has worked since.")
+    said = say("scan", str(third / "inbox"))
+    first, _, rest = said.partition("\nAnd in full:\n")
+    check("a scan starts with one line for each file", first.startswith("3 files. ") and "\nto-an-ai.txt: high ai_instruction" in first and "\nit's fine.txt: nothing found" in first and rest.count("FILE ") == 3
+          and first.count("\n") <= 5, first)
+    said = say("notes", str(third / "inbox"))
+    check("the next command is whole, with the names as a shell takes them", said.rstrip().endswith(f"unburnt clean --mode pixels {shlex.quote((third / 'inbox').as_posix() + chr(47) + fine)} {(third / 'inbox').as_posix()}/sealed.7z"), said)
+    (third / "inbox" / "later.txt").write_text("One more file that came in after the scan was done.")
+    said = say("notes", str(third / "inbox"))
+    check("a file nobody scanned comes first", "NEXT: 1 file is not inspected yet (later.txt)" in said and said.rstrip().endswith("/third/inbox --new"), said)
+    (third / "inbox" / "later.txt").unlink()
+    said = say("clean", "--mode", "strip", *(str(third / "inbox" / n) for n in ("it's fine.txt", "sealed.7z", "to-an-ai.txt")))
+    check("one command for many files, and one that fails does not stop the rest", said.count("0 high findings remain") == 2 and "sealed.7z: no copy could be made" in said and '"cleaner"' not in said
+          and sorted(p.name for p in (third / "clean").iterdir()) == ["it's fine.unburnt.txt", "to-an-ai.unburnt.pdf"], said + str(list((third / "clean").iterdir())))
+    (third / "clean" / "it's fine.unburnt.txt").unlink(missing_ok=True)
     said = say("clean", str(third / "inbox" / "sealed.7z"), "--mode", "strip")
     kept = json.loads((third / "reports" / "sealed.7z.clean.json").read_text())
     check("a file neither can copy is quarantined, and leaves nothing behind", "error" in kept and kept["mode"] == "pixels" and len(list((third / "clean").iterdir())) == 1, said)

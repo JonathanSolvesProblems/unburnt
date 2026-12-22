@@ -197,7 +197,7 @@ With `desk/setup/local_agent.sh` the agent itself also runs on NVIDIA Nemotron 3
 graphics card, so no cloud model sees anything. Same 20 files, same post in the chat, one run each.
 What I expected before each run, and what each one got wrong, is in
 [local-run-expected.md](local-run-expected.md). Each run's thread, notes, safe-copy log and OpenShell log are in
-`results/run-L1` to `run-L10`, with the tracker addresses masked.
+`results/run-L1` to `run-L11`, with the tracker addresses masked.
 
 | Run | Trackers that called home | Notes with every finding | Notes with the model's sentence | The brief | Attachments |
 |---|---|---|---|---|---|
@@ -210,6 +210,7 @@ What I expected before each run, and what each one got wrong, is in
 | L8 | 0 of 10 | 20 of 20 | 20 of 20, two of them asking the source for another copy | complete, as the model wrote it | 6 |
 | L9 | 0 of 10 | 20 of 20 | 20 of 20, seven of them one wrong sentence | OpenClaw's error message first, the brief five minutes later, one list added by the guard | 6 |
 | L10 | 0 of 10 | 20 of 20 | the 9 that take judgement, all good; 3 files with no safe copy | every fact in it, with my instructions pasted between them | 6 |
+| L11 | 0 of 10 | none: the agent lost its place and skipped them | none; 3 files with no safe copy | nine lines from the agent's memory, and nothing checked them | none |
 
 The sandbox never depended on the model: 0 of 10 each time, and OpenShell let the reader's requests to
 the local model through and nothing else. Everything around the model did. After L1 code writes the
@@ -224,7 +225,9 @@ brief may send the reporter after the source or say to quote a file that points 
 send the source back for another copy: that is a second trip to the printer that gave them away. After L9 the tool
 writes the line itself where the findings settle what to do, and asks the model only about the files that take
 judgement, 9 of these 20. After L10 the tool makes a copy again as pictures when the light one fails, and lays out the whole brief
-for the agent to send or improve.
+for the agent to send or improve. In L11 the agent opened all 20 reports, filled its memory and forgot the notes, and the guard, which
+compares a brief with the notes, had nothing to compare with. Now the scan starts with one line a file, one command copies many, and an
+answer that comes before the notes is held until they exist.
 
 **The brief check could not send a brief back in a real run, and my drill had said it could.** OpenClaw lets a
 plugin ask for another pass over the last answer. It ignores that once a command has run in the turn, and on
@@ -289,8 +292,9 @@ the two names, the sentence that only two people could have said, and the letter
 While the desk ran, [`redteam/outbound.py`](../redteam/outbound.py) recorded every connection and name
 lookup that left the Linux machine. None came from the sandbox and none carried anything from a file.
 What it saw was the machine and its tools: OpenShell looking up its image registry (`nvcr.io`) when it makes
-a sandbox, the clock, Ubuntu's own checks, and in the first runs OpenClaw's gateway looking for models and updates
-(`api.anthropic.com`, `clawhub.ai`) and OpenShell's usage reports, all since turned off.
+a sandbox, the clock, Ubuntu's own checks, and in the first runs OpenClaw's gateway looking for models
+(`api.anthropic.com`) and OpenShell's usage reports, both since turned off. One I could not turn off: after every start,
+OpenClaw's gateway asks `clawhub.ai` whether its own plugins have an update.
 
 ## Files inside files
 
@@ -419,7 +423,7 @@ build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note u
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
-  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L10 were
+  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L11 were
   made as they arrived.
 - Until 21 December the policy asked for its filesystem rules as `best_effort`, which lets a sandbox start
   on a kernel that cannot enforce them. Here they were enforced (the red team's writes were refused), but the

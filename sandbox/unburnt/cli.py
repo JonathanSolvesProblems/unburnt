@@ -5,8 +5,8 @@
   unburnt inspect FILE [--json]    what could call home, what could identify the source
   unburnt read FILE|DIR...         which of the words could identify the source: the whole text,
                                    read by a model on this computer (needs policies/reading.yaml)
-  unburnt clean FILE --mode pixels|strip [--keep-dots] [--keep-qr] [--grayscale] [--out DIR]
-                                   make a safe copy, then inspect the copy to prove it
+  unburnt clean FILE... --mode pixels|strip [--keep-dots] [--keep-qr] [--grayscale] [--out DIR]
+                                   make a safe copy of each, then inspect the copy to prove it
   unburnt notes DIR                one risk note per file, put together from everything above, with
                                    the agent's own line per file given with --advice
 """
@@ -92,6 +92,13 @@ def cmd_inspect(a) -> int:
     return 0
 
 
+def in_short(r: inspect_file.Report) -> str:
+    """One file on one line. OpenClaw shows a small model the first 9,000 characters of a long answer: on 22 December
+    it saw 14 files of 20, opened every report by itself, ran out of memory and forgot what it was doing."""
+    by = {s: sorted({f.kind for f in r.findings if f.severity == s}) for s in ("high", "medium", "low")}
+    return f"{r.file}: " + ("; ".join([f"{s} {', '.join(k)}" for s, k in by.items() if k] + ["! part of it could not be opened"] * bool(r.errors)) or "nothing found")
+
+
 def cmd_scan(a) -> int:
     files = files_in([a.dir])
     save = kept_in(a.save, a.dir)
@@ -114,6 +121,7 @@ def cmd_scan(a) -> int:
         told = kept_as(list, save / notes.TOLD)
         if told is not None:  # a file that came again under an old name is news
             (save / notes.TOLD).write_text(json.dumps([n for n in told if n not in now]), encoding="utf-8")
+    short, full = [], []
     for p in files:
         try:
             r = inspect_file.inspect(p)
@@ -122,10 +130,13 @@ def cmd_scan(a) -> int:
         except Exception as e:  # noqa: BLE001  one file must not keep the others from being looked at
             r = inspect_file.Report(contents.shown(p.name), digest(p), p.stat().st_size, "?", errors=[f"could not be inspected: {type(e).__name__}"])
             said, found = inspect_file.to_text(r), inspect_file.to_json(r)
-        print(said)
-        print()
+        short.append(inspect_file.defang(in_short(r)))
+        full.append(said)
         if save:
             kept(save, p).write_text(found, encoding="utf-8")
+    if len(files) > 1:
+        print(f"{len(files)} files. What was found in each, which is all you need to choose how to copy them:", *short, "", "And in full:", "", sep="\n")
+    print("\n\n".join(full) + "\n")
     if skipped := notes.skipped(Path(a.dir)):
         print(skipped)
     return 0
@@ -201,33 +212,36 @@ def copied(src: Path, out_dir: Path, **what) -> None:
 def cmd_clean(a) -> int:
     """Make a copy and prove it. What fails its own check is not kept, and a stripped copy that fails is made again as
     pictures: on 22 December the agent stripped three files that needed that, and left them at the first failure."""
-    src = contents.named(a.file)
-    code = copy_of(a, src)
-    if code and a.mode == "strip":
-        print("strip is not enough for this file, so every page is turned into an image instead (--mode pixels):")
-        a.mode = "pixels"
-        code = copy_of(a, src)
-    return code
+    worst = 0
+    for src in map(contents.named, a.files):
+        code = copy_of(a, src, a.mode)
+        if code and a.mode == "strip":
+            print("strip is not enough for this file, so every page is turned into an image instead (--mode pixels):")
+            code = copy_of(a, src, "pixels")
+        worst = max(worst, code)
+    return worst
 
 
-def copy_of(a, src: Path) -> int:
+def copy_of(a, src: Path, mode: str) -> int:
     out_dir = Path(a.out) if a.out else src.parent.parent / "clean"
     try:
-        if a.mode == "pixels":
+        if mode == "pixels":
             res = clean.pixels(src, out_dir, mask_dots=not a.keep_dots, grayscale=a.grayscale, keep_qr=a.keep_qr)
         else:
             res = clean.strip(src, out_dir)
     except Exception as e:  # noqa: BLE001
-        print(json.dumps({"mode": a.mode, "error": inspect_file.defang(str(e))}))
-        copied(src, out_dir, mode=a.mode, error=str(e)[:200])
+        print(f"{inspect_file.defang(contents.shown(src.name))}: no copy could be made")
+        print(json.dumps({"mode": mode, "error": inspect_file.defang(str(e))}))
+        copied(src, out_dir, mode=mode, error=str(e)[:200])
         return 2
-    print(json.dumps(inspect_file.defang_tree(res)))
+    if len(a.files) == 1:  # for one file, all of it; for many, what counts
+        print(json.dumps(inspect_file.defang_tree(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
     # A stripped copy keeps its pictures, so dots that are only suspected in them count too.
-    left = [f for f in v.findings if f.severity == "high" or a.mode == "strip" and f.kind == "printer_dots"]
+    left = [f for f in v.findings if f.severity == "high" or mode == "strip" and f.kind == "printer_dots"]
     name = Path(res["output"]).name
-    copied(src, out_dir, mode=a.mode, output=str(res["output"]), high_left=None if v.errors else len(left),
+    copied(src, out_dir, mode=mode, output=str(res["output"]), high_left=None if v.errors else len(left),
            dot_pages=res.get("pages_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)
     if v.errors or left:  # so that everything in the folder of safe copies has passed
         Path(res["output"]).unlink()
@@ -291,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--new", action="store_true", help="skip files whose result in --save is still about the same bytes")
     p.set_defaults(fn=cmd_read)
     p = sub.add_parser("clean")
-    p.add_argument("file")
+    p.add_argument("files", nargs="+")
     p.add_argument("--mode", choices=["pixels", "strip"], required=True)
     p.add_argument("--keep-dots", action="store_true", help="leave printer dots in (no whitening on dotted pages)")
     p.add_argument("--keep-qr", action="store_true", help="do not cover QR codes")

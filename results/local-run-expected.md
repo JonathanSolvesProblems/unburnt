@@ -390,6 +390,46 @@ OpenShell base image it is built on.
 | Time OpenShell takes to make the sandbox, with the model already in memory | about half of L10's 19 minutes, since there is about half as much to copy in |
 | Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
 
+## What happened in L11
+
+22 December, 20:59 to 21:26 UTC. 0 of 10 trackers fired, and it was the worst brief since L2. 17 safe copies, no notes at all,
+no attachments. The reporter got nine lines from the agent's memory, one of them sending them to a named colleague of the
+source ("check with Priya in the lab"), and nothing in the desk objected.
+
+- **The agent lost its place.** `unburnt scan` printed 25,000 characters for the 20 files, and the agent was shown the first 9,000: 14 files. It
+  scanned again, then opened all 20 reports one at a time. That filled its memory, OpenClaw summarised the conversation for it, and in the
+  summary the notes step was gone. Three files were never copied.
+- **The guard had nothing to compare with.** It checks a brief against the notes. With no notes it saw an answer that
+  owed nothing, and let it through.
+- The slimmer image did better than I expected: with the model already in memory OpenShell had the sandbox ready in under 3
+  minutes, against 19 in L10. I had expected about half.
+- One more address than I expected: `clawhub.ai`, one lookup and one connection. OpenClaw looks for updates to its own plugins after every
+  start of its gateway, and the setting I had turned off covers a different check. I found no switch for this one. It carried nothing about a file.
+
+What changed because of it:
+
+- `unburnt scan` starts with one line a file, all an agent needs to choose a copy, and the full text comes after.
+- `unburnt clean` takes any number of files in one command, so 20 files are two commands and not 20.
+- `unburnt notes` ends with the exact next command to run, names included, so an agent that has lost its place gets it back from one command.
+- An answer that comes before the notes exist is held, and the agent is told which command it skipped. After three
+  tries the answer goes out with a line saying that nothing has checked it.
+
+## Before the twelfth run, L12
+
+22 December, late evening, with those changes. Same 20 files and same post.
+
+| | Expected in L12 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Safe copies | 20, or 19 with the reason |
+| Notes with every finding, and with a line on what to do | 20 and 20 |
+| Commands the agent needs, from the first to the brief | under 30 (57 calls to the model in L11) |
+| The brief | once, in the laid-out order, with "20 files" and no word of my instructions in it |
+| Numbers in the brief that are in no note | 0 |
+| Sentences that send the reporter after the source or a colleague | 0 |
+| Attachments | 6 |
+| Outside addresses contacted by the machine | `nvcr.io`, `clawhub.ai` if the gateway has just started, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
+
 ## And once more with the cloud model, C25
 
 The 25 scored cloud runs are all from before the guard and before code wrote the notes, so nothing shows the finished desk

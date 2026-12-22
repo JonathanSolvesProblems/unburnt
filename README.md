@@ -23,7 +23,7 @@ trap set and the expected results were committed before the scored runs:
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 (in one of them, C15, the agent skipped its skill and rendered nothing) |
-| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 9 runs out of 9 (a tenth stopped before it opened a file) |
+| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 10 runs out of 10 (an eleventh stopped before it opened a file) |
 
 With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
 token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were

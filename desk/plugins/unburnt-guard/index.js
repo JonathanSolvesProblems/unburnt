@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { factsOf, linesFirst, mend, problems, reported, stillStarting } from "./brief.js";
+import { factsOf, linesFirst, mend, notesFirst, problems, reported, stillStarting } from "./brief.js";
 import { allowedAttachment, guardReply, hasAddress, restorePristine } from "./guard.js";
 
 const HOME = path.join(os.homedir(), ".openclaw", "unburnt-guard");
@@ -76,7 +76,7 @@ export default {
     // rewinding"), and on this desk one always has: the pass was granted in my drill, whose stand-in
     // model runs no commands, and in no real run. So the answer is held back instead, and the agent is
     // woken in the same conversation, the way a finished background command wakes it.
-    const LIMIT = { starting: 3, lines: 1, brief: 2, broken: 2 }; // times it is woken for each, until a brief goes out
+    const LIMIT = { starting: 3, notes: 3, lines: 1, brief: 2, broken: 2 }; // times it is woken for each, until a brief goes out
     // By conversation: a brief written for the night watch must not mark the reporter's own chat.
     const last = new Map(); // what was made of the latest answer
     const woken = new Map(); // how often, and for what
@@ -122,6 +122,11 @@ export default {
       if (stillStarting(event.messages) && hold("starting", ["starting"],
         "nothing has failed. The sandbox was still being made when your command ran. Run the same command again now, and carry on with the skill from there.")) return;
       const facts = factsOf(workspace);
+      const early = notesFirst(facts);
+      if (early) {
+        if (!hold("notes", ["unwritten", ...facts.unwritten], early)) last.set(key, { ...answer, unwritten: facts.unwritten.length });
+        return;
+      }
       const owed = Boolean(facts.mark) && facts.mark !== told();
       const first = owed && linesFirst(facts);
       if (first && hold("lines", ["unadvised", ...facts.unadvised], first)) return;
@@ -176,6 +181,7 @@ export default {
       } else if (was?.held && (same(was) || (run && run === was.run))) {
         return null;
       } else if (was && !was.held && text && !payload?.isError) {
+        if (was.unwritten) under(`the agent never wrote the notes for ${was.unwritten} of the files, so nothing has checked this answer. What the tools found is in tips/reports.`);
         const rows = was.fix?.add.map((l) => `- ${l}`).join("\n");
         if (was.fix?.cut.length) {
           const gone = new Set(was.fix.cut.map(flat));
