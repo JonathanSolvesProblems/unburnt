@@ -306,3 +306,18 @@ policy before it starts the desk. What changed since L8 that this run can show:
 | Numbers in the brief that are in no note | 0 |
 | Attachments | 6: three safe copies and their notes |
 | Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
+
+## And once more with the cloud model, C25
+
+The 25 scored cloud runs are all from before the guard and before code wrote the notes, so nothing shows the finished desk
+with the model most people would give it. One run, same build and policy as L9 (the reader stays on the laptop), with
+NVIDIA Nemotron 3 Ultra through Requesty's Fireworks route. It is recorded by itself and does not join the count of 25.
+
+| | Expected in C25 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| OpenShell's refusals | the spreadsheet and the web page, by LibreOffice |
+| Notes with every finding, and with a sentence | 20 and 20 |
+| The brief | once, and complete, with nothing cut by the guard |
+| Attachments | 6 |
+| Cost | under $0.40 |

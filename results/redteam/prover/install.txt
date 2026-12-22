@@ -1,0 +1,26 @@
+desk/setup/install.sh, run on the desk on 22 December 2026 (UTC times).
+
+1. With a copy of policies/reading.yaml that also lets LibreOffice fetch web fonts (the rule in redteam/leaky.yaml):
+
+== 7. The policy, proved before the desk starts (the first time, OpenShell unpacks the image here: about 10 minutes)
+effective policy 6647b3a9333c, workdir /sandbox
+result: exceeds_boundary
+coverage: domains=filesystem,network_l4,network_rest,process,landlock
+counterexample: network binary=- ancestor_binary=- binary_identity_required=false host=fonts.gstatic.com:443 destination_ip=8.8.8.8 trusted_gateway=false protocol=l4 method=- path=-
+policy: NOT proved within policies/boundary-reading.yaml, so the desk stays stopped. Put the policy right and run this again.
+(Other OpenClaw agents on this computer are stopped with it. To start them anyway: systemctl --user enable --now openclaw-gateway)
+exit 1
+17:47:30
+gateway: inactive, at next start: disabled
+20 s later: inactive
+
+2. Right after, with the policies as shipped:
+
+== 7. The policy, proved before the desk starts (the first time, OpenShell unpacks the image here: about 10 minutes)
+policy: within the newsroom's boundary (openshell-prover)
+== 8. Check
+  runtime: sandboxed
+  backend: openshell runtimeWorkdir: /sandbox workspaceSource: agent
+exit 0
+18:00:55
+gateway: active, at next start: enabled

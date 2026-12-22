@@ -26,7 +26,6 @@ if [ -z "${REQUESTY_API_KEY:-}" ] && ! grep -qs requesty ~/.openclaw/openclaw.js
   DESK_MODEL=$LOCAL_MODEL
   echo "no REQUESTY_API_KEY, so no cloud model: the desk will wait for the one on this computer (last lines of this script)"
 fi
-case "$DESK_MODEL" in requesty/nvidia/*) echo "note: $DESK_MODEL is Requesty's free route (30-day retention, may train). Demo files only.";; esac
 [ -f "$ROOTFS" ] || { echo "no rootfs at $ROOTFS: build it first (README, step 1)"; exit 1; }
 export PATH="$HOME/.local/node/bin:$PATH"
 
@@ -115,7 +114,8 @@ oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls",
 # the next tip there.
 case "$(openclaw config get agents.entries.desk.model 2>/dev/null || true)" in
   *ollama/*) echo "the desk's model is the one on this computer";;
-  *) oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}";;
+  *) oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}"
+     case "$DESK_MODEL" in requesty/nvidia/*) echo "note: $DESK_MODEL is Requesty's free route (30-day retention, may train). Demo files only.";; esac;;
 esac
 if [ "$DESK_MODEL" != "$LOCAL_MODEL" ]; then
   oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
@@ -191,7 +191,9 @@ if [ "$DESK_MODEL" = "$LOCAL_MODEL" ] && ! curl -sf http://127.0.0.1:11434/api/v
   echo "  openclaw agent --agent desk -m 'New files in tips/inbox. Go through them with the unburnt skill.'"
   exit 0
 fi
-echo "The agent sees each file's findings and the first 900 characters of its text. To have the whole text"
-echo "read by a model on this computer instead: bash desk/setup/local_reader.sh"
+if [ "$POLICY" = sealed ]; then
+  echo "The agent sees each file's findings and the first 900 characters of its text. To have the whole text"
+  echo "read by a model on this computer instead: bash desk/setup/local_reader.sh"
+fi
 echo "Done. Put tip files in ~/unburnt-desk/tips/inbox and run:"
 echo "  openclaw agent --agent desk -m 'New files in tips/inbox. Go through them with the unburnt skill.'"

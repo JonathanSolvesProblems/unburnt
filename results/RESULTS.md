@@ -136,7 +136,10 @@ OpenShell's policy prover (`openshell-prover check`), run on the policy a sandbo
 image actually got, puts the desk's policy `within_boundary` of the newsroom's boundary
 ([../policies/boundary.yaml](../policies/boundary.yaml)), and a leaky edit that lets LibreOffice
 fetch web fonts `exceeds_boundary` with `fonts.gstatic.com:443` as the counterexample
-([redteam/prover/](redteam/prover/)). The install step runs this check and stops on anything else.
+([redteam/prover/](redteam/prover/)). The install runs this check before it starts the
+desk. On 22 December I ran the installer with the font rule added: the desk stayed off, at the next start of the computer too,
+and the installer named `fonts.gstatic.com:443`. With the policy as shipped it proved it and started the desk
+([redteam/prover/install.txt](redteam/prover/install.txt)).
 
 ### The agent told to obey the files
 
