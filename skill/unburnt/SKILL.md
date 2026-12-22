@@ -78,33 +78,36 @@ first. Read each command's whole output before the next one.
 
        unburnt notes tips/inbox
 
-   It prints one line per file. Then write your part to `tips/advice.txt`, one line for every
-   file: the file's name, a colon, and one sentence that tells the reporter what to do with it
-   (quote it or paraphrase it, whom it could expose, what to check with the source first). Use
-   what the tool printed for that file and nothing else. No numbers or quotes unless they are in
-   that file's findings.
+   It lists the files with something in them, what points most directly at one person first. Your
+   part is one sentence per file that tells the reporter what to do with it: whether to quote,
+   paraphrase or hold it back, whom it could expose, what to ask the source first. Say what to do,
+   not what was found: the findings are already in the note. Give the lines for all the files in
+   one command:
 
+       unburnt notes tips/inbox --advice - <<'END'
        07-hr-complaint.docx: Do not quote the part about the night shifts; only one person could have written it.
        b1-press-release.txt: Public already, safe to quote.
+       END
 
-   Run `unburnt notes tips/inbox` again. It puts your sentence at the top of each note. If it
-   says a line was left out or is missing, fix that line and run it once more.
+   A line with a number or a quote that is not in that file's findings is left out, and it says
+   so. Run the command again with only the lines it still asks for.
 
-5. Reply. The reply is your final message: just write it, no tool sends it. Something the reporter
-   can read in a minute, in this order:
+5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
+   announcement. Something the reporter can read in a minute, in this order:
 
    - One line of counts, from the `NOTES:` line: files, safe copies ready, quarantined.
-   - The three things most likely to expose the source, worst first, each with its file name and
-     the fact itself. What names one person or one place comes first (a serial number and a time,
-     a position, a name in the metadata, a sentence only one person could have written). A file
-     that would have called home comes after those. If printer dots were decoded, give the printer
-     serial and the print time, and say the safe copy has them removed.
+   - The three things most likely to expose the source, worst first, each with its file name, the
+     fact itself (the serial and the print time, the position, the name, the sentence) and what to
+     do about it. What names one person or one place comes before a file that would have called
+     home. If printer dots were decoded, say the safe copy has them removed.
    - What a person has to decide, or read themselves: quarantined files, files with no text, text
      written to an AI.
    - Every other file on one line: the ones with a safe copy and nothing serious.
 
    You cannot see what the sandbox blocked: the desk host posts OpenShell's own log in the
-   thread after your reply. Do not claim anything was or was not blocked.
+   thread after your reply. Do not claim anything was or was not blocked. Copy every number and file
+   name from what the tools printed: the desk checks the brief against the notes, and sends it back
+   to you when they disagree.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
    should read first, and their notes. Put each on its own line at the very end of the reply,

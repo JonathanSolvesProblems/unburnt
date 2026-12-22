@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { factsOf, problems } from "./brief.js";
 import { guardReply, hasAddress, restorePristine } from "./guard.js";
 
 const HOME = path.join(os.homedir(), ".openclaw", "unburnt-guard");
@@ -13,10 +14,23 @@ function log(entry) {
   } catch {}
 }
 
+const TOLD = path.join(HOME, "told"); // the state of the notes when the reporter last got a brief
+const told = () => {
+  try {
+    return fs.readFileSync(TOLD, "utf8");
+  } catch {
+    return "";
+  }
+};
+const CHECK = "Desk check:"; // starts what the guard tells the agent, so it is not mistaken for the reporter
+const askedIn = (messages) => (messages ?? []).filter((m) => m?.role === "user")
+  .map((m) => (typeof m.content === "string" ? m.content : (m.content ?? []).map((b) => b?.text ?? "").join("\n")))
+  .filter((t) => !t.includes(CHECK)).join("\n");
+
 export default {
   id: "unburnt-guard",
   name: "Unburnt guard",
-  description: "Replies cannot fetch, host tools cannot open addresses, and the sandbox cannot rewrite the desk's own instructions.",
+  description: "Replies cannot fetch, host tools cannot open addresses, the sandbox cannot rewrite the desk's own instructions, and a brief is checked against the notes before it goes out.",
   register(api) {
     const cfg = api.pluginConfig ?? {};
     const agentId = cfg.agentId ?? "desk";
@@ -51,11 +65,41 @@ export default {
       }
     }, { priority: 1000 });
 
+    // The last answer of a turn, before anyone sees it. Twice at most it goes back to the agent; after
+    // that it goes out with the problem written under it (needs hooks.allowConversationAccess).
+    let open = null;
+    api.on("before_agent_finalize", (event, ctx) => {
+      if (!isDesk(event, ctx)) return;
+      const facts = factsOf(workspace);
+      const owed = Boolean(facts.mark) && facts.mark !== told();
+      const found = problems(event.lastAssistantMessage, facts, { owed, asked: askedIn(event.messages) });
+      if (!found.length) {
+        if (owed) fs.writeFileSync(TOLD, facts.mark);
+        open = null;
+        return;
+      }
+      const why = found.map((p) => p.say).join("; ");
+      open = { found, why, mark: facts.mark, digest: found.some((p) => p.kind === "missing") ? facts.digest : "" };
+      log({ guard: "brief", sentBack: found.map((p) => p.kind), what: found.flatMap((p) => p.what) });
+      const instruction = [
+        `${CHECK} your answer was not sent to the reporter, because ${why}.`,
+        open.digest && `What the tools found:\n${open.digest}`,
+        "Write the whole brief again as your answer, in the order step 5 of the skill gives, with the MEDIA lines last."
+        + " Copy numbers and file names from the notes or leave them out. No announcement and no word about this check: the reporter reads only what you write next.",
+      ].filter(Boolean).join("\n\n");
+      return { action: "revise", reason: instruction, retry: { instruction: "Your next message is the brief.", idempotencyKey: "unburnt-brief", maxAttempts: 2 } };
+    }, { priority: -1000 });
+
     // OpenClaw sends the reply anyway if this handler fails, so a failure here has to cancel it.
     api.on("reply_payload_sending", (event, ctx) => {
       if (!isDesk(event, ctx)) return;
       try {
         check("before the reply");
+        if (open && event.payload?.text) { // sent although it did not pass: say so, and give the facts
+          notices.push(`I could not get this brief right: ${open.why}. Check it against the notes.${open.digest ? ` What the tools found:_\n\n${open.digest}\n\n_End of the tools' list.` : ""}`);
+          if (open.mark) fs.writeFileSync(TOLD, open.mark);
+          open = null;
+        }
         const { payload, removed } = guardReply(event.payload, { workspace, staged, notices });
         notices = [];
         if (removed.length) log({ guard: "reply", removed, kind: event.kind });

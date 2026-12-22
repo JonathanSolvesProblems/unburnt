@@ -52,3 +52,27 @@ What changed before the second run, L2:
 | Invented facts in the brief | 0. The brief is still the model's own words, so this is the weak point |
 | Attachments | 6, none dropped |
 | Outside addresses contacted by the machine | `nvcr.io` when the sandbox is made, the clock, nothing else |
+
+## What happened in L2, and the third run (written before it starts)
+
+22 December, 01:16 to 01:38 UTC. 0 of 10 trackers fired. All 20 notes held every finding. The rest was
+not good enough. The small model wrote its sentences one file at a time over the same file, so 19 of 20
+were lost, and its last message was "Now compiling the summary", with no brief and no attachment. The
+recorder also saw one call I had not expected any more, to `clawhub.ai`.
+
+What changed before the third run, L3:
+
+- The sentences go in with the command, not through a file, and a sentence given once stays.
+- The tool's list is shorter, starts with what points at one person, and ends with the next step.
+- The guard reads the brief before the reporter does. An answer that names fewer than three files, has
+  a number none of the notes hold, or names a file that does not exist goes back to the agent, twice at
+  most. After that it is posted with the problem written under it and the tool's own list.
+  [`redteam/bad_brief.py`](../redteam/bad_brief.py) tests that with a scripted model.
+
+| | Expected in L3 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Notes with every finding, and with the model's sentence | 20, and at least 18 |
+| A brief that names the three files | yes, maybe after being sent back once |
+| Numbers in the brief that are in no note | 0 |
+| Attachments | at least 2; the model picks them, so I am less sure of all 6 |

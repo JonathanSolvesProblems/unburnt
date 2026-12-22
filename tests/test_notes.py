@@ -1,4 +1,5 @@
 """`unburnt notes`: code copies the facts, the model adds one checked line. Run: python tests/test_notes.py"""
+import hashlib
 import json
 import sys
 import tempfile
@@ -25,18 +26,17 @@ with tempfile.TemporaryDirectory() as td:
     for d in ("inbox", "reports", "clean"):
         (tips / d).mkdir()
 
-    def put(name, findings=(), read=None, copy=None, errors=()):
-        (tips / "inbox" / name).write_text("x")
-        (tips / "reports" / f"{name}.json").write_text(json.dumps({"file": name, "findings": list(findings), "errors": list(errors), "text_excerpt": ""}))
+    def put(name, findings=(), read=None, copy=None, errors=(), body="x"):
+        (tips / "inbox" / name).write_text(body)
+        sha = {"sha256": hashlib.sha256(body.encode()).hexdigest()}
+        (tips / "reports" / f"{name}.json").write_text(json.dumps({"file": name, **sha, "findings": list(findings), "errors": list(errors), "text_excerpt": ""}))
         if read:
-            (tips / "reports" / f"{name}.read.json").write_text(json.dumps(read))
+            (tips / "reports" / f"{name}.read.json").write_text(json.dumps({**sha, **read}))
         if copy:
-            (tips / "reports" / f"{name}.clean.json").write_text(json.dumps(copy))
+            (tips / "reports" / f"{name}.clean.json").write_text(json.dumps({**sha, **copy}))
 
-    def run(advice=None):
-        if advice is not None:
-            (tips / "advice.txt").write_text(advice, encoding="utf-8")
-        lines, _ = notes.build(tips / "inbox", tips / "reports", tips / "notes", tips / "advice.txt")
+    def run(advice=""):
+        lines, _ = notes.build(tips / "inbox", tips / "reports", tips / "notes", advice)
         return "\n".join(lines)
 
     def note(name):
@@ -86,7 +86,19 @@ with tempfile.TemporaryDirectory() as td:
     check("a wrong serial keeps the line out", "\nWhat to do:" not in note("11-scan.pdf") and "29535219 is not in this file's findings" in d, d)
     check("a real quote passes and an address is dead", "What to do: The words" in note("01-minutes.docx") and "http://evil" not in note("01-minutes.docx"), note("01-minutes.docx"))
     check("an invented quote keeps the line out", "\nWhat to do:" not in note("02-bad.pdf"), note("02-bad.pdf"))
-    check("files with no line are counted", "5 files have no" in d, d.splitlines()[-1])
+    check("files with no line are counted", "(5 to go)" in d and "02-bad.pdf: ..." in d or "not copied yet" in d, d)
+
+    # the next night: two files done before, one new, and one new file under an old name
+    put("06-new.txt", copy=ok("06-new.unburnt.txt", "strip"))
+    (tips / "reports" / notes.BATCH).write_text(json.dumps(["06-new.txt", "01-minutes.docx"]))
+    (tips / "inbox" / "01-minutes.docx").write_text("other bytes")
+    d = run("06-new.txt: Safe to quote.\n")
+    check("a file done before keeps its line and is not listed again", "What to do: Keep the original" in note("12-outfall-photo.jpg")
+          and "\n12-outfall" not in d and "1 more from before" in d, d)
+    check("a new file under an old name inherits nothing", "NOT INSPECTED" in note("01-minutes.docx") and "01-minutes.docx | NOT INSPECTED" in d, d)
+    put("01-minutes.docx", body="other bytes")
+    run()
+    check("not even the old line, once it is scanned", "What to do:" not in note("01-minutes.docx") and "NONE YET" in note("01-minutes.docx"), note("01-minutes.docx"))
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)

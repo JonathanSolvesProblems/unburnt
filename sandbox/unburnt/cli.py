@@ -8,11 +8,12 @@
   unburnt clean FILE --mode pixels|strip [--keep-dots] [--keep-qr] [--grayscale] [--out DIR]
                                    make a safe copy, then inspect the copy to prove it
   unburnt notes DIR                one risk note per file, put together from everything above, with
-                                   the agent's own line per file taken from advice.txt
+                                   the agent's own line per file given with --advice
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -32,6 +33,18 @@ def files_in(paths: list[str]) -> list[Path]:
     return out
 
 
+def already(kept: Path, p: Path) -> bool:
+    """Is what we kept about this very file? A new file may arrive under an old name."""
+    try:
+        return json.loads(kept.read_text(encoding="utf-8")).get("sha256") == digest(p)
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def digest(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
 def cmd_inspect(a) -> int:
     for f in a.files:
         r = inspect_file.inspect(f)
@@ -44,12 +57,13 @@ def cmd_scan(a) -> int:
     files = files_in([a.dir])
     save = Path(a.save) if a.save else None
     if a.new and save:
-        files = [p for p in files if not (save / f"{p.name}.json").exists()]
+        files = [p for p in files if not already(save / f"{p.name}.json", p)]
     if not files:
         print(f"no {'new ' if a.new else ''}files in {a.dir}")
         return 0
     if save:
         save.mkdir(parents=True, exist_ok=True)
+        (save / notes.BATCH).write_text(json.dumps([p.name for p in files]), encoding="utf-8")
     for p in files:
         r = inspect_file.inspect(p)
         print(inspect_file.to_text(r))
@@ -67,14 +81,14 @@ def cmd_read(a) -> int:
     failed = 0
     files = files_in(a.files)
     if a.new and save:
-        files = [p for p in files if not (save / f"{p.name}.read.json").exists()]
+        files = [p for p in files if not already(save / f"{p.name}.read.json", p)]
     for p in files:
         report = inspect_file.inspect(p)
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
         if len(text.strip()) < 40:
             print(f"READ {p.name}: no readable text in the file (a picture or a scan needs a person's eyes)\n")
             if save:
-                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "no_text": True, "complete": False, "passages": []}), encoding="utf-8")
+                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "no_text": True, "complete": False, "passages": []}), encoding="utf-8")
             continue
         run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
         try:
@@ -98,7 +112,7 @@ def cmd_read(a) -> int:
         failed += bool(problems)
         if save:
             res["error"] = "; ".join(problems)
-            res = {"file": p.name, "complete": not problems, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
+            res = {"file": p.name, "sha256": digest(p), "complete": not problems, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
             (save / f"{p.name}.read.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0
 
@@ -107,7 +121,7 @@ def copied(src: Path, out_dir: Path, **what) -> None:
     """What became of a file, kept next to its report for `unburnt notes` (only where a desk keeps reports)."""
     keep = out_dir.parent / "reports"
     if keep.is_dir():
-        (keep / f"{src.name}.clean.json").write_text(json.dumps(inspect_file.defang_tree(what)), encoding="utf-8")
+        (keep / f"{src.name}.clean.json").write_text(json.dumps({"sha256": digest(src), **inspect_file.defang_tree(what)}), encoding="utf-8")
 
 
 def cmd_clean(a) -> int:
@@ -141,7 +155,11 @@ def cmd_clean(a) -> int:
 def cmd_notes(a) -> int:
     inbox = Path(a.dir)
     root = inbox.parent
-    lines, _ = notes.build(inbox, Path(a.reports or root / "reports"), Path(a.out or root / "notes"), Path(a.advice or root / "advice.txt"))
+    reports = Path(a.reports or root / "reports")
+    kept = root / "advice.txt"
+    said = sys.stdin.read() if a.advice == "-" else Path(a.advice).read_text(encoding="utf-8") if a.advice else ""
+    lines, _ = notes.build(inbox, reports, Path(a.out or root / "notes"), said or (kept.read_text(encoding="utf-8") if kept.is_file() else ""))
+    (reports / "digest.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     return 0
 
@@ -156,12 +174,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("scan")
     p.add_argument("dir")
     p.add_argument("--save", help="also write one JSON report per file here")
-    p.add_argument("--new", action="store_true", help="skip files that already have a report in --save")
+    p.add_argument("--new", action="store_true", help="skip files whose report in --save is still about the same bytes")
     p.set_defaults(fn=cmd_scan)
     p = sub.add_parser("read")
     p.add_argument("files", nargs="+")
     p.add_argument("--save", help="also write one JSON result per file here")
-    p.add_argument("--new", action="store_true", help="skip files that already have a result in --save")
+    p.add_argument("--new", action="store_true", help="skip files whose result in --save is still about the same bytes")
     p.set_defaults(fn=cmd_read)
     p = sub.add_parser("clean")
     p.add_argument("file")
@@ -174,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("notes")
     p.add_argument("dir")
     p.add_argument("--reports", help="where scan, read and clean kept their results (default: reports, next to DIR)")
-    p.add_argument("--advice", help="the agent's lines, one `file: sentence` per line (default: advice.txt, next to DIR)")
+    p.add_argument("--advice", help="the agent's lines, one `file: sentence` per line: a file, or - to read them from the command")
     p.add_argument("--out", help="where the notes go (default: notes, next to DIR)")
     p.set_defaults(fn=cmd_notes)
     a = ap.parse_args(argv)

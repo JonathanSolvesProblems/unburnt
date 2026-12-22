@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { factsOf, problems, strangers } from "../desk/plugins/unburnt-guard/brief.js";
 import { allowedAttachment, defang, guardReply, hasAddress, restorePristine, takePristine } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
@@ -105,3 +106,40 @@ test("anything the sandbox writes over the desk's instructions is put back", () 
   assert.deepEqual(restorePristine(ws, store, ev), []);
 });
 test("with no installed copy the check fails, it does not pass", () => assert.throws(() => restorePristine(desk(), "/nowhere", "/tmp/x")));
+
+function writtenUp() {
+  const ws = desk();
+  for (const [f, note] of [["07-hr.docx", "Safe copy: tips/clean/07-hr.unburnt.pdf (pixels)"], ["11-scan.pdf", "- printer serial 29535218, printed 2017-05-09 06:20:00"],
+    ["12-photo.jpg", "- GPS position: 45.4215 -75.6971944444444"], ["b1.txt", "Safe copy: NONE, QUARANTINED: could not be copied"]]) {
+    fs.writeFileSync(path.join(ws, "tips/inbox", f), "x");
+    fs.writeFileSync(path.join(ws, "tips/notes", `${f}.md`), `# ${f}\n${note}\n_File: sha256 ${"7777".repeat(16)}_\n`);
+  }
+  fs.rmSync(path.join(ws, "tips/inbox/01.docx"));
+  return ws;
+}
+const kinds = (said, opts) => problems(said, factsOf(writtenUp()), opts).map((p) => p.kind);
+const BRIEF = "4 files. 11-scan.pdf: serial 29535218, 9 May 2017 at 6:20. 12-photo.jpg: 45.4215, -75.6972. 07-hr: paraphrase it. b1.txt has no safe copy.";
+test("a brief that says what the notes say passes", () => assert.deepEqual(kinds(BRIEF, { owed: true }), []));
+test("an announcement instead of a brief goes back, but only when a brief is owed", () => {
+  const said = "I have completed the file processing. Now compiling the summary.";
+  assert.deepEqual(kinds(said, { owed: true }), ["missing"]);
+  assert.deepEqual(kinds(said), []);
+  assert.deepEqual(kinds("NO_REPLY"), []);
+});
+test("an invented number or file goes back", () => {
+  assert.deepEqual(kinds(BRIEF.replace("29535218", "29535219"), { owed: true }), ["number"]);
+  assert.deepEqual(kinds("See 13-board.docx and 7777.", { asked: "" }), ["number", "file"]);
+  assert.deepEqual(kinds("Your invoice 88123 is not in there.", { asked: "is invoice 88123 in there?" }), []);
+});
+test("a file with no safe copy has to be mentioned", () => assert.deepEqual(kinds(BRIEF.replace(/ b1.*/, ""), { owed: true }), ["quarantine"]));
+test("numbers pass rounded, as a time, or as the same date written another way", () => {
+  const f = "45.4215 -75.6971944444444 printed 2017-05-09 06:20:00";
+  assert.deepEqual(strangers("-75.6972, 05/09/2017, 9.5.2017, 06:20, 2017", f), []);
+  assert.deepEqual(strangers("-75.6982, 05/10/2017, 07:21, 2018", f), ["75.6982", "05/10/2017", "07:21", "2018"]);
+});
+test("a new note means a new brief is owed", () => {
+  const ws = writtenUp(), before = factsOf(ws).mark;
+  fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), "more");
+  assert.notEqual(factsOf(ws).mark, before);
+  assert.equal(factsOf(desk()).mark, null);
+});
