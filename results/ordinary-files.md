@@ -11,8 +11,8 @@ documents break. So I ran the same inspector and the same safe copy on real file
   addresses and hashes in [`ordinary/open-canada-files.json`](ordinary/open-canada-files.json).
 
 [`redteam/ordinary.py`](../redteam/ordinary.py) takes the first files of each kind in name order, so I did not
-choose them, and runs in the sandbox image with no network. The published counts name no one: the
-findings quote real people.
+choose them, and runs in the sandbox image with no network. What I publish are counts ([`ordinary/`](ordinary/)):
+the findings themselves quote real people.
 
 ## What the first half taught me
 
@@ -52,3 +52,33 @@ Canadian files. I have not opened either. The code is frozen at this commit, and
 | Web pages, PDFs and documents reported as calling out by themselves | 6, each checked by hand and true | at most 2 files wrong, checked by hand |
 | Office files that name a person, an employer, a printer or a folder | 42 of 44 older, 25 of 32 modern | at least 85% of older, 65% of modern |
 | Files the inspector could not finish checking, and said so | 1 | at most 3 |
+
+## What happened (22 December, 09:20 to 10:10 UTC)
+
+| 137 files I had never opened | Expected | Measured |
+|---|---|---|
+| Files with a safe copy | all but files that have no pages | **missed.** 133 of 135. Two print to 2,008 and 2,648 pages, and the check stops at 1,000, so both copies were held back, after 12 and 18 minutes of work. Two Flash files were refused at once |
+| Safe copies handed over with a high finding left | 0 | 0 |
+| Text to an AI reported where there is none | at most 1 file | 0 |
+| Printer dots reported where there are none | at most 1 | 1: yellow weather symbols on a satellite picture |
+| Files reported as calling out by themselves | at most 2 wrong | 5, 1 wrong: a picture on the author's own `C:` drive. One of the four true ones is a visitor counter in an archived web page |
+| Office files that hold something about who made them, older | at least 85% | 44 of 44 |
+| The same, modern | at least 65% | 24 of 30 |
+| Files the inspector could not finish checking, and said so | at most 3 | 1, a damaged workbook inside a presentation |
+
+That last count of Office files is generous: it includes the numbers Word gives each editing session, which only
+matter next to another file. Counting only the name of a person or an employer, a printer, an email address or a
+folder on somebody's computer, it is **42 of 44 older files and 14 of 30 modern ones**. All of them are, or were, public
+downloads on a government site. That is what a source's file looks like before anyone tries to trap it.
+
+Changed since, with a test for each, so the numbers above are the frozen code's and not today's:
+
+- a file that prints to more than 1,000 pages is refused at once, and the answer says how many pages it has;
+- a picture or a workbook linked from the author's own disk is a path, not a call;
+- yellow specks in a picture smaller than four inches are reported as a maybe, not as a grid;
+- names such as "Unknown Author", "SnagIt 8" (a printer that is a program), colour profiles and software versions no
+  longer count as somebody.
+
+The counts per file: [thread 0](ordinary/development-thread0.json) and
+[the odd Canadian files](ordinary/development-canada.json) from development,
+[thread 1](ordinary/unseen-thread1.json) and [the even ones](ordinary/unseen-canada.json) unseen.

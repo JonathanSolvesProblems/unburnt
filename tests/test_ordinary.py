@@ -38,8 +38,31 @@ NOBODY = ["https://www.canada.ca/home/index.html", r"C:\Users\Public\Documents\x
 check("a folder named after an account is found", all((m := I.PATH_USER_RE.search(t)) and m[0].endswith(w) for t, w in NAMED.items()), {t: I.PATH_USER_RE.findall(t) for t in NAMED})
 check("a web page called home is not one", not any(I.PATH_USER_RE.search(t) for t in NOBODY), [t for t in NOBODY if I.PATH_USER_RE.search(t)])
 
-check("a printer every computer has names nobody", all(I.ANY_PRINTER.fullmatch(p) for p in ("Adobe PDF", "Send To OneNote 16", "Microsoft Print to PDF", "Fax", "Microsoft XPS Document Writer")))
+check("a printer every computer has names nobody", all(I.ANY_PRINTER.fullmatch(p) for p in ("Adobe PDF", "Send To OneNote 16", "Microsoft Print to PDF", "Fax", "Microsoft XPS Document Writer", "SnagIt 8", "Acrobat Distiller")))
 check("a printer in an office does", not any(I.ANY_PRINTER.fullmatch(p) for p in (r"\\whq24\22Eddy", "KONICA MINOLTA C454Se", "HP LaserJet 4")))
+
+SAYS_SOMETHING = ["FlashPix:Author", "PDF:Author", "XMP-dc:Creator", "FlashPix:Company", "XMP:SubmitterEmail", "EXIF:Copyright"]
+SAYS_NOTHING = ["XMP-x:XMPToolkit", "ICC_Profile:ProfileCopyright", "ICC-header:ProfileCreator", "Photoshop:CopyrightFlag", "PDF:Creator", "XMP:ModsGenreAuthority"]
+named = lambda k: bool(I.IDENTIFYING_KEYS.search(k.split(":", 1)[1])) and not I.NOBODYS_KEYS.match(k)  # noqa: E731
+check("metadata about a person counts", all(map(named, SAYS_SOMETHING)), [k for k in SAYS_SOMETHING if not named(k)])
+check("metadata about a program or a colour profile does not", not any(map(named, SAYS_NOTHING)), [k for k in SAYS_NOTHING if named(k)])
+
+
+
+def field(code):
+    r = I.Report("x.doc", "", 0, "application/msword")
+    I.field_finding(r, I.FIELD_RE.match(code), "raw bytes")
+    return [(f.kind, f.severity) for f in r.findings]
+
+
+D = "\\\\"  # a backslash the way Word writes it in a field
+OUT = ['INCLUDEPICTURE "https://t.example.org/a.png"', f'INCLUDEPICTURE "{D}{D}srv01{D}share{D}a.png"', r'INCLUDETEXT "\\srv01\share\a.doc"', f'LINK Excel.Sheet.8 "C:{D}a.xls" "https://t.example.org/x"',
+       f'DDEAUTO excel "C:{D}a.xls" x', "INCLUDEPICTURE https://t.example.org/a.png", "INCLUDEPICTURE", f"LINK Word.Document {D}{D}srv{D}a.doc"]
+HERE = {f'INCLUDEPICTURE {D}d "C:{D}My Documents{D}FORMS{D}disk.gif"': [("identifies_source", "medium")], f'LINK Excel.Sheet.8 "C:{D}Users{D}jexample{D}a.xls" "Sheet1!R1C1"': [("identifies_source", "high")],
+        f'LINK Excel.Sheet.8 "..{D}..{D}E:{D}wood{D}a.xls"': [("identifies_source", "medium")], 'INCLUDEPICTURE "logo.png"': [], 'INCLUDEPICTURE "../../img/logo.png"': []}
+check("a field that fetches from a network is a call", all(field(c) == [("call_home", "high")] for c in OUT), {c: field(c) for c in OUT if field(c) != [("call_home", "high")]})
+check("a field that names the author's own disk is a path", all(field(c) == w for c, w in HERE.items()), {c: field(c) for c in HERE})
+check("a placeholder is not a person", all(I.NOBODYS_NAME.fullmatch(n) for n in ("Unknown Author", "Author", "Microsoft Office User")) and not I.NOBODYS_NAME.fullmatch("Arthur"))
 
 TEMPLATES = [r"C:\Docs\Letter 2.dot", r"\\srv01\t\memo.dotm", "https://a.b/t/memo.dotx", "http://a.b/x.dot?id=3"]
 NO_TEMPLATE = ["see http://www.dot.gov/safety", "http://www.dot", "http://cio.ost.dot.gov", "Note: a.dot", "http://a.b/x.dot.gov/"]

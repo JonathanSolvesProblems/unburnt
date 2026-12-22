@@ -50,8 +50,8 @@ first. Read each command's whole output before the next one.
 2. Decide how to make a safe copy of each file, from what the inspector found, and run all the
    clean commands in one exec, one per line:
 
-   - **pixels**: the file has any `call_home`, `ai_instruction`, `hidden_content` or
-     `qr_code` finding, or it is a Word, Excel, PowerPoint, web page, SVG or email file.
+   - **pixels**: the file has any `call_home`, `ai_instruction`, `hidden_content`, `qr_code` or
+     `printer_dots` finding, or it is a Word, Excel, PowerPoint, web page, SVG or email file.
      Rendering every page to an image and rebuilding the PDF removes links, fields,
      templates, scripts, metadata and hidden text. On a page with printer dots the paper is
      whitened, which removes the dots and their traces, and QR codes are covered with a

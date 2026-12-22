@@ -258,6 +258,18 @@ with tempfile.TemporaryDirectory() as td:
         said = "a copy was made"
     except RuntimeError as e:
         said = str(e)
+    was, inspect_file.QR_PAGES = inspect_file.QR_PAGES, 2
+    book = pymupdf.open()
+    for _ in range(3):
+        book.new_page()
+    book.save(td / "long.pdf")
+    try:
+        clean.pixels(td / "long.pdf", td / "clean")
+        long = "a copy was made"
+    except RuntimeError as e:
+        long = str(e)
+    inspect_file.QR_PAGES = was
+    check("a file too long to check is refused before the work", "prints to 3 pages" in long, long)
     check("a file that has no pages is refused at once", "not something that can be shown as pages" in said and time.time() - began < 5, said)
 
 print("failures:", fails)

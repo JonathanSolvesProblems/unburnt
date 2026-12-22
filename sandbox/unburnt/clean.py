@@ -292,6 +292,10 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
             pdfs = _pdfs(src, work)
         finally:
             activity("render_end", src, mode="pixels", pids=sorted(LO_PIDS))
+        long = sum(map(_page_count, pdfs))
+        if long > inspect_file.QR_PAGES:  # say so now: the copy would take an hour and then fail its check
+            raise RuntimeError(f"{src.name} prints to {long:,} pages, and a copy is only checked up to {inspect_file.QR_PAGES:,}. Ask which part is needed, "
+                               "or, if it has no high finding, use --mode strip to keep it in its own format")
         done: list[tuple[int, int]] = []
 
         def page(pg: Path) -> tuple[Path, int, int]:

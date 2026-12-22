@@ -15,6 +15,7 @@ import argparse
 import collections
 import concurrent.futures as cf
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,9 @@ def one(p: Path) -> dict:
         return {"file": p.name, "size": p.stat().st_size, **(json.loads(last[0]) if last else {}), **({} if last and '"copy"' in last[0] else {"stopped": err[-400:]})}
 
 
+NAMES = re.compile(r"Author|LastModifiedBy|last edited|printed by|person who|printer the sender|folder named|path on the computer|Company|email", re.I)
+
+
 def count(run: dict) -> dict:
     """The numbers of the table, and per file only what kind of thing was found."""
     rows, office = run["files"], (".doc", ".xls", ".ppt", ".rtf", ".docx", ".xlsx", ".pptx")
@@ -67,6 +71,7 @@ def count(run: dict) -> dict:
             "calls_out_by_itself": [f["file"] for f in rows if found(f, "call_home", "high")],
             "not_fully_checked": {f["file"]: f["errors"] for f in rows if f.get("errors")},
             "office_files": len(desk), "office_that_name_someone": sum(found(f, "identifies_source", "high", "medium") for f in desk),
+            "office_that_name_a_person_employer_printer_or_folder": sum(any(x[1] == "identifies_source" and x[0] != "low" and NAMES.search(x[3]) for x in f.get("findings", [])) for f in desk),
             "office_with_a_high_one": sum(found(f, "identifies_source", "high") for f in desk),
             "each": [{"file": f["file"], "bytes": f["size"], "seconds": f.get("seconds"), "copy": f.get("copy"),
                       "found": dict(collections.Counter(f"{x[1]}/{x[0]}" for x in f.get("findings", [])))} for f in rows]}

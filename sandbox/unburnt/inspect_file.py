@@ -52,16 +52,21 @@ AI_PATTERNS = [
 AI_RE = re.compile("|".join(f"(?:{p})" for p in AI_PATTERNS), re.I)
 
 IDENTIFYING_KEYS = re.compile(
-    r"author|creator$|lastmodifiedby|last-?(?:modified|saved)-?by|company|manager|owner|artist|copyright|"
+    r"author(?!ity)|creator$|lastmodifiedby|last-?(?:modified|saved)-?by|company|manager|owner|artist|copyright|"
     r"serial|gps|hostcomputer|username|user ?name|cameraownername|xmptoolkit|"
     r"documentid|instanceid|originaldocumentid|template|printer|signer|email",
     re.I,
 )
+# Matched above, but about a program, a colour profile or the template every copy of Word starts from.
+NOBODYS_KEYS = re.compile(r"ICC|.*(?:XMPToolkit|CopyrightFlag)$|(?:PDF|XMP-pdf|PostScript):Creator$", re.I)
+NOBODYS_NAME = re.compile(r"(?:unknown )?author|unknown|(?:windows |microsoft office |authorized )?user", re.I)
+NOBODYS_TEMPLATE = re.compile(r"normal(?:\.dot[mx]?)?", re.I)
 # exiftool keys that are about the inspector's own copy, not the sender.
 NOISE_KEYS = re.compile(r"^(?:System:|ExifTool:|File:(?:FileName|Directory|FileModifyDate|FileAccessDate|FileInodeChangeDate|FilePermissions))", re.I)
 
 # Printers every computer has. They say nothing about whose it was.
-ANY_PRINTER = re.compile(r"adobe pdf|microsoft (?:print to pdf|xps document writer)|(?:send|envoyer).*onenote.*|onenote.*|fax|(?:cute|do|foxit|nitro|bullzip|primo)\s?pdf.*|pdfcreator|foxit reader pdf printer|none", re.I)
+ANY_PRINTER = re.compile(r"adobe pdf|microsoft (?:print to pdf|xps document writer)|(?:send|envoyer).*onenote.*|onenote.*|fax|(?:cute|do|foxit|nitro|bullzip|primo)\s?pdf.*|pdfcreator|pdf995|foxit reader pdf printer|"
+                         r"acrobat (?:distiller|pdfwriter)|microsoft (?:office )?document image writer|snagit(?: \d+)?|webex document loader|generic / text only|none", re.I)
 
 
 def on_disk(target: str) -> str | None:
@@ -73,6 +78,8 @@ def on_disk(target: str) -> str | None:
         return t
     return t if not re.match(r"[\\/]{2}|[a-z][a-z0-9+.-]+:", t, re.I) else None  # a file next to this one
 
+
+FULL_PATH = re.compile(r"(?:\.\.[\\/])*[A-Za-z]:[\\/]|/")  # "../index.htm" says nothing about a computer
 
 # OOXML relationship types a viewer loads without a click.
 AUTO_FETCH_RELS = {
@@ -110,6 +117,20 @@ def old_field_codes(raw: str) -> list[str]:
             g = g.split("\\fldrslt")[0].replace("\\\\", "\x00")
             out.append(re.sub(r"\\[a-z]+-?\d* ?|\\\*|[{}\r\n]", "", g).replace("\x00", "\\"))
     return out
+
+
+def field_finding(r: "Report", m: re.Match, where: str) -> None:
+    """A field fetches what it names when the file opens. One that names a file on the author's own disk
+    fetches nothing here, and its path says whose disk it was."""
+    code = m.group(0)
+    named = re.findall(r'"([^"]+)"', code) or re.findall(r"(?:[A-Za-z]:\\|\\\\)\S+", code)
+    # Word doubles every backslash in a field, so each name is judged both ways: all of them have to be on a disk.
+    disk = [(on_disk(t.strip()), on_disk(t.strip().replace("\\\\", "\\"))) for t in named]
+    if disk and not m.group(1).upper().startswith("DDE") and all(None not in d for d in disk) and "://" not in code:
+        for path in (d[1] for d in disk if FULL_PATH.match(d[1])):
+            r.add("identifies_source", "high" if PATH_USER_RE.search(path) else "medium", where, "path on the computer where this was made", clip(path, 200))
+        return
+    r.add("call_home", "high", where, f"{m.group(1).upper()} field, updated when the document opens", clip(code, 220))
 
 
 # What a PDF can do by itself, and what it can do when someone clicks. Half the ordinary PDFs with an
@@ -216,9 +237,9 @@ def exif_metadata(r: Report, p: Path) -> dict:
     if "Composite:GPSPosition" in data:
         r.add("identifies_source", "high", "metadata", "GPS position where the photo was taken", clip(str(data["Composite:GPSPosition"]), 120))
     for k, v in data.items():
-        if NOISE_KEYS.search(k) or v in ("", None):
+        sv = str(v).strip()
+        if NOISE_KEYS.search(k) or v is None or not sv:
             continue
-        sv = str(v)
         name = k.split(":", 1)[-1]
         if name.startswith("GPS"):
             if "Composite:GPSPosition" not in data and name in ("GPSLatitude", "GPSLongitude"):
@@ -227,7 +248,8 @@ def exif_metadata(r: Report, p: Path) -> dict:
         if re.search(r"serial|owner", name, re.I):
             r.add("identifies_source", "high", "metadata", f"{k} (ties the file to one device or person)", clip(sv, 160))
         elif IDENTIFYING_KEYS.search(name):
-            r.add("identifies_source", "medium", "metadata", f"{k}", clip(sv, 160))
+            nobody = NOBODYS_KEYS.match(k) or (name == "Template" and NOBODYS_TEMPLATE.fullmatch(sv))
+            r.add("identifies_source", "low" if nobody else "medium", "metadata", f"{k}", clip(sv, 160))
         elif PATH_USER_RE.search(sv) or EMAIL_RE.search(sv):
             r.add("identifies_source", "medium", "metadata", f"{k} holds a user path or email", clip(sv, 160))
     return data
@@ -309,7 +331,7 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                 t = typ.group(1) if typ else "?"
                 target = (tgt.group(1) if tgt else "").replace("&amp;", "&")
                 if (path := on_disk(target)) is not None:
-                    if re.search(r"[\\/]", path):
+                    if FULL_PATH.match(path):
                         r.add("identifies_source", "high" if PATH_USER_RE.search(path) else "medium", n, "path on the computer where this was made", clip(path, 200))
                 elif t in AUTO_FETCH_RELS:
                     r.add("call_home", "high", n, AUTO_FETCH_RELS[t], clip(target, 200))
@@ -318,7 +340,7 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
         elif n.endswith(".xml") or n.endswith(".vml"):
             x = part(n).decode("utf-8", "replace")
             for m in filter(None, map(FIELD_RE.match, field_codes(x))):
-                r.add("call_home", "high", n, f"{m.group(1).upper()} field, updated when the document opens", clip(m.group(0), 220))
+                field_finding(r, m, n)
             if n.startswith("xl/"):
                 for code in re.findall(r"<(?:\w+:)?(?:f|definedName)\b[^>]*>([^<]+)<", x):
                     if m := FETCHING_CELL.search(html.unescape(code)):
@@ -337,7 +359,7 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                     texts.append((n, plain))
                 who = [re.findall(pat, x) for part, pat in PEOPLE.items() if re.match(part, n)] + [re.findall(r'\bw:author="([^"]+)"', x)]
                 for a in sorted({html.unescape(a) for a in sum(who, [])}):
-                    if a.strip() and not a.startswith("tc="):  # Excel's own marker for a threaded comment
+                    if a.strip() and not a.startswith("tc=") and not NOBODYS_NAME.fullmatch(a.strip()):  # tc=: Excel's own marker for a threaded comment
                         r.add("identifies_source", "high", n, "name of a person who edited or commented", clip(a, 120))
                 # Only parts that hold the text people read; style definitions are not content.
                 if re.match(r"word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$", n):
@@ -440,7 +462,7 @@ def inspect_other_office(r: Report, p: Path, to: str, work: Path, depth: int) ->
             known.append(name)
         for text in (data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")):
             for m in filter(None, map(FIELD_RE.match, old_field_codes(text))):
-                r.add("call_home", "high", "raw bytes", f"{m.group(1).upper()} field, updated when the document opens", clip(m.group(0), 220))
+                field_finding(r, m, "raw bytes")
             for t in re.findall(r"\{\\\*\\template\s+([^{}]+)\}", text) + TEMPLATE_RE.findall(text):
                 disk = on_disk(t)
                 known.append(t)
@@ -589,7 +611,8 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     for line in lst.splitlines()[2:]:
         c = line.split()
         if len(c) >= 14 and c[2] == "image" and c[5] in ("rgb", "cmyk", "icc", "index"):
-            colour_imgs.append((int(c[0]), int(c[1]), int(float(c[12]))))
+            ppi = int(float(c[12]))
+            colour_imgs.append((int(c[0]), int(c[1]), ppi, min(int(c[3]), int(c[4])) < 4 * ppi))  # under 4 inches: a figure, not a page
     r.colour_scan = bool(colour_imgs)
     # Raw pictures, a few pages at a time: packing them as PNG only to unpack them again took longer than
     # every check together, and a report can have hundreds of pages.
@@ -601,10 +624,10 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
         with tempfile.TemporaryDirectory(dir=workdir) as td:
             run(["pdfimages", "-f", str(first), "-l", str(last), str(p), f"{td}/i"], 300)
             start = min(num for page, num in every if first <= page <= last)  # the numbers start again in each batch
-            imgs = [(next(iter(Path(td).glob(f"i-{num - start:03d}.*")), None), ppi, page) for page, num, ppi in here]
+            imgs = [(next(iter(Path(td).glob(f"i-{num - start:03d}.*")), None), ppi, page, figure) for page, num, ppi, figure in here]
             imgs = [i for i in imgs if i[0]]
-            for (img, ppi, page), d in zip(imgs, together(lambda i: dots.analyse(i[0], i[1]), imgs, [i[0] for i in imgs])):
-                dots_finding(r, d, f"page {page}")
+            for (img, ppi, page, figure), d in zip(imgs, together(lambda i: dots.analyse(i[0], i[1]), imgs, [i[0] for i in imgs])):
+                dots_finding(r, d, f"page {page}", figure)
     want, got = min(r.pages, QR_PAGES) if r.pages else 1, 0
     for first, last in batches(want):
         with tempfile.TemporaryDirectory(dir=workdir) as td:
@@ -633,14 +656,16 @@ def together(work, items: list, imgs: list[Path]) -> list:
         return list(ex.map(work, items))
 
 
-def dots_finding(r: Report, d: dict, where: str) -> None:
+def dots_finding(r: Report, d: dict, where: str, figure: bool = False) -> None:
     if d["decoded"]:
         dec = d["decoded"]
         r.add("printer_dots", "high", where,
               f"printer tracking dots decoded ({dec.get('manufacturer', '?')}): printer serial {dec.get('printer', '?')}, printed {dec.get('timestamp', '?')}",
               f"{d['yellow_pixels']} yellow-dot pixels at {d['dpi']} dpi; raw {dec.get('raw', '')}")
     elif d["likely"]:
-        r.add("printer_dots", "high", where, "yellow dot grid present but not decoded; it can still identify the printer",
+        r.add("printer_dots", "medium" if figure else "high", where,
+              "yellow specks in a small picture: printer dots if it was cut from a scanned page, part of the picture if not" if figure
+              else "yellow dot grid present but not decoded; it can still identify the printer",
               f"{d['specks']} separate yellow specks on the paper, {d['yellow_pixels']} yellow pixels in all")
 
 
