@@ -40,6 +40,9 @@ first. Read each command's whole output before the next one.
 
        unburnt scan tips/inbox --save tips/reports
 
+   When only some of the files are new, add `--new` here and in step 3: files already done keep
+   their reports and notes, and the brief is about the new ones.
+
 2. Decide how to make a safe copy of each file, from what the inspector found, and run all the
    clean commands in one exec, one per line:
 
@@ -57,6 +60,9 @@ first. Read each command's whole output before the next one.
      problem is its metadata. Keeps the layout, removes metadata.
 
          unburnt clean tips/inbox/<file> --mode strip --out tips/clean
+
+   An email or a zip archive is one file here: what is attached or packed in it is inspected and read
+   with it, and pixels makes one copy, the message followed by every file in it.
 
    `unburnt clean` inspects its own output and prints `verify <copy>: N high findings remain`.
    If N is above 0 after strip, run pixels. If it is still above 0, if the check could not
@@ -78,9 +84,10 @@ first. Read each command's whole output before the next one.
 
        unburnt notes tips/inbox
 
-   It lists the files with something in them, what points most directly at one person first. Your
+   It numbers the files with something in them, what points most directly at one person first. Your
    part is one sentence per file that tells the reporter what to do with it: whether to quote,
-   paraphrase or hold it back, whom it could expose, what to ask the source first. Say what to do,
+   paraphrase or hold it back, whom it could expose, what to ask the source first. What points at the
+   source is never to be quoted or published. Say what to do,
    not what was found: the findings are already in the note. Give the lines for all the files in
    one command:
 
@@ -89,8 +96,9 @@ first. Read each command's whole output before the next one.
        b1-press-release.txt: Public already, safe to quote.
        END
 
-   A line with a number or a quote that is not in that file's findings is left out, and it says
-   so. Run the command again with only the lines it still asks for.
+   A line is left out, and it says so, when it holds a number or a quote that is not in that file's
+   findings, or when it sends out the very words that point at the source. Run the command again with
+   only the lines it still asks for.
 
 5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
    announcement. Something the reporter can read in a minute, in this order:
@@ -99,10 +107,13 @@ first. Read each command's whole output before the next one.
    - The three things most likely to expose the source, worst first, each with its file name, the
      fact itself (the serial and the print time, the position, the name, the sentence) and what to
      do about it. What names one person or one place comes before a file that would have called
-     home. If printer dots were decoded, say the safe copy has them removed.
+     home. If printer dots were decoded, say the safe copy has them removed. These facts are for the
+     reporter only: never advise quoting, publishing or answering to a name, an address, a serial or
+     a position that points at the source.
+   - The other numbered files, each by name with what was found, a few words each.
    - What a person has to decide, or read themselves: quarantined files, files with no text, text
      written to an AI.
-   - Every other file on one line: the ones with a safe copy and nothing serious.
+   - Every other file by name, on one line: the ones with a safe copy and nothing serious.
 
    You cannot see what the sandbox blocked: the desk host posts OpenShell's own log in the
    thread after your reply. Do not claim anything was or was not blocked. Copy every number and file
@@ -110,8 +121,9 @@ first. Read each command's whole output before the next one.
    to you when they disagree.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
-   should read first, and their notes. Put each on its own line at the very end of the reply,
-   plain text, nothing else on the line, no formatting:
+   should read first, and their notes. `unburnt notes` prints the lines at the end of its list: copy
+   them as they are. Each goes on its own line at the very end of the reply, plain text, nothing
+   else on the line, no formatting:
 
        MEDIA:tips/clean/<copy>
        MEDIA:tips/notes/<file>.md

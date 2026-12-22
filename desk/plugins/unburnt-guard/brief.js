@@ -2,8 +2,9 @@
 // what the tools wrote down before the reporter sees it. No OpenClaw in here: tests/test_guard.mjs.
 //
 // It goes back to the agent when a number in it is in none of the notes, when it names a file that does
-// not exist, or when a batch of files was just written up and the answer is not a brief about them. A
-// small local model did all of that to me: it announced "now compiling the summary" and stopped.
+// not exist, or when a batch of files was just written up and the answer is not a brief about them, or
+// says nothing of a file that points at one person. A small local model did that to me: once it
+// announced "now compiling the summary" and stopped, once it left out the photo with its position in it.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +21,34 @@ const text = (dir, f) => {
   return st.isFile() && st.size < 2_000_000 ? fs.readFileSync(path.join(dir, f), "utf8") : "";
 };
 
+const json = (dir, f) => {
+  try {
+    return JSON.parse(text(dir, f));
+  } catch {
+    return null;
+  }
+};
+
+/** Files of the last batch whose scan found something that points at one person or place, most first. */
+function pointers(reports, files) {
+  const batch = json(reports, "batch.json");
+  return files.filter((f) => !Array.isArray(batch) || batch.includes(f)).map((f) => {
+    const got = (json(reports, `${f}.json`)?.findings ?? [])
+      .filter((x) => x.severity === "high" && (x.kind === "printer_dots" || x.kind === "identifies_source"))
+      .map((x) => {
+        const detail = x.detail.split(" (ties the file")[0], found = x.kind === "printer_dots" ? "" : x.excerpt ?? "";
+        const say = [detail, found].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 140);
+        // What to look for in the brief: numbers and names in the finding itself, not the words around it.
+        const marks = (found || detail).split(/[^\w.@-]+/).filter((w) => w.length >= 4 && (found || /\d{4}/.test(w)));
+        return { say, marks };
+      });
+    return { file: f, facts: got };
+  }).filter((x) => x.facts.length).sort((a, b) => b.facts.length - a.facts.length);
+}
+
+/** Is any part of what was found in the text? Five characters are enough: 45.42 for 45.4215. */
+const tells = (said, facts) => facts.some((f) => f.marks.some((m) => said.toLowerCase().includes(m.toLowerCase().slice(0, Math.max(5, m.length - 8)))));
+
 /** What the desk's tools have written about the files in the inbox. */
 export function factsOf(workspace) {
   const at = (d) => path.join(workspace, "tips", d);
@@ -29,6 +58,7 @@ export function factsOf(workspace) {
   return {
     files: names(at("inbox")),
     known: new Set(["inbox", "clean", "notes"].flatMap((d) => names(at(d)))),
+    pointers: pointers(at("reports"), names(at("inbox"))),
     quarantined: notes.filter((f, i) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[i])).map((f) => f.slice(0, -3)),
     // A checksum is not a finding, and it holds many digits.
     all: [...noteText, ...reports].join("\n").replace(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g, ""),
@@ -72,6 +102,12 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
     const named = facts.files.filter((f) => said.includes(f) || said.includes(f.replace(/\.\w+$/, "")));
     const need = Math.min(3, facts.files.length);
     if (named.length < need) out.push({ kind: "missing", what: [], say: `it names ${named.length} of the ${facts.files.length} files, so it is not a brief yet` });
+    if (named.length >= need) {
+      const silent = facts.pointers.filter((x) => !named.includes(x.file));
+      const vague = facts.pointers.slice(0, 3).filter((x) => named.includes(x.file) && !tells(said, x.facts));
+      if (silent.length) out.push({ kind: "silent", what: silent.map((x) => x.file), say: `it says nothing about ${silent.map((x) => `${x.file} (${x.facts[0].say})`).join(", ")}` });
+      if (vague.length) out.push({ kind: "vague", what: vague.map((x) => x.file), say: `it names ${vague.map((x) => `${x.file} but not what is in it (${x.facts[0].say})`).join(", ")}` });
+    }
     const unsaid = facts.quarantined.filter((f) => !named.includes(f));
     if (unsaid.length && named.length >= need) out.push({ kind: "quarantine", what: unsaid, say: `it does not say that ${unsaid.join(", ")} got no safe copy` });
   }

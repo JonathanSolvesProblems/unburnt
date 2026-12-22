@@ -22,8 +22,13 @@ ADDRESS = re.compile(r"h(?:xx|tt)ps?://[^\s\"'<>]+|\\\\[^\s\"'<>]+")
 
 NO_TEXT = "no text to read"
 BATCH = "batch.json"
-READY = ("NEXT: every note is written. Your next message is the brief itself, not an announcement of it: the counts, the three "
-         "things above most likely to expose the source, what a person has to decide, the rest in one line, then the MEDIA lines.")
+READY = """NEXT: every note is written. Your next message is the brief itself, for the reporter, with nothing before it:
+- one line of counts
+- the three that matter most, worst first (the first three above unless you have a reason), each with what was found, as printed above, and what the reporter should do about it
+- keep out of print whatever points at the source: never tell the reporter to quote, publish or answer to a name, address, serial or position
+- the other numbered files, each by name with what was found, a few words each
+- what a person has to decide or read
+- every other file by name, on one line"""
 
 
 def load(p: Path, sha: str) -> dict | None:
@@ -81,14 +86,18 @@ def words_of(read: dict | None) -> tuple[list[str], str]:
     if read is None:
         return ["not read by a model: only what the scan printed (the first 900 characters) has been looked at"], "words not read"
     if read.get("no_text"):
-        return ["no text in the file, so nothing was read: a person has to look at the pages"], NO_TEXT
+        few = read.get("words")
+        return [(f'only these words in the file: "{few}"' if few else "no text in the file, so nothing was read") + ": a person has to look at the pages"], NO_TEXT
     lines = [] if read["complete"] else [f"NOT FULLY READ ({read.get('error') or 'part of it did not come back'}): a person has to read this file"]
     found = sorted(read["passages"], key=lambda q: not q["sure"])
     lines += [("" if q["sure"] else "maybe: ") + f'"{q["quote"]}"' + (f" ({q['gives_away']})" if q["gives_away"] else "") for q in found]
     sure = sum(q["sure"] for q in found)
     first = found[0]["quote"] if sure else ""
     short = f'the words point to the source ({sure}): "{first[:110] + ("..." if len(first) > 110 else "")}"' if sure else ""
-    return lines or ["nothing found"], short if read["complete"] else "WORDS NOT FULLY READ"
+    lines = lines or ["nothing found"]
+    if n := read.get("pictures"):
+        lines.append(f"not read: the words in {n} picture{'s' if n != 1 else ''} in this file, so look at {'them' if n != 1 else 'it'} in the safe copy")
+    return lines, short if read["complete"] else "WORDS NOT FULLY READ"
 
 
 def advice_in(text: str, names: list[str]) -> dict[str, str]:
@@ -130,6 +139,23 @@ def unfounded(said: str, facts: str) -> str | None:
     return None
 
 
+OUT = re.compile(r"\b(?:quote|quoted|quoting|publish|published|print|cite|share|repeat|use)\b", re.I)
+NOT = re.compile(r"\b(?:not|never|don't|avoid|without|before|only after|hold|remove|leave out|unless|instead of|rather than)\b", re.I)
+
+
+def exposes(said: str, pointing: list[str]) -> str | None:
+    """The part of the model's line that sends out the very words that point at the source, if there is one.
+    On 22 December it told the reporter to "quote only the facts about the manager/night shifts": one person's story."""
+    for part in re.split(r"[.;,](?:\s|$)|\bbut\b", said):
+        if not OUT.search(part) or NOT.search(part):
+            continue
+        words = {w for w in re.findall(r"[^\W\d_]{4,}|\d{4,}", part.lower()) if not OUT.fullmatch(w)}
+        for p in pointing:
+            if len(words & set(re.findall(r"[^\W\d_]{4,}|\d{4,}", p.lower()))) >= 2:
+                return part.strip()
+    return None
+
+
 def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list[str], int]:
     """Write every note. `advice` holds the agent's lines; a line given earlier stays until the file changes.
     Returns the digest's lines and how many files still need a line or a copy."""
@@ -141,12 +167,12 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         batch = None
     out.mkdir(parents=True, exist_ok=True)
     listing, quiet, refused, missing, waiting, earlier = [], [], [], [], 0, 0
-    calls, dots, quarantined = [], [], []
+    calls, dots, quarantined, talks_to_ai, codes, unread, copies = [], [], [], [], [], [], {}
     for name in files:
         sha = hashlib.sha256((inbox / name).read_bytes()).hexdigest()
         rep, read, copy = (load(reports / f"{name}{end}.json", sha) for end in ("", ".read", ".clean"))
         if rep is None:
-            listing.append((99, f"{name} | NOT INSPECTED: run `unburnt scan` first"))
+            listing.append((99, name, "NOT INSPECTED: run `unburnt scan` first"))
             (out / f"{name}.md").write_text(f"# {name}\nNOT INSPECTED YET, so do not open it.\n", encoding="utf-8")
             waiting += 1
             continue
@@ -170,29 +196,46 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         if said and (bad := unfounded(said, "\n".join([json.dumps(rep, ensure_ascii=False).replace("\\\\", "\\"), *body]))):
             refused.append(f"! {name}: your line was left out, because {bad} is not in this file's findings")
             said = None
+        points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
+        points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
+        if said and (bad := exposes(said, points)):
+            refused.append(f'! {name}: your line was left out, because "{bad}" sends out the words that point at the source. Say to paraphrase or hold them back')
+            said = None
         note = [f"# {name}", *([f"What to do: {said}"] if said else []), *body, "",
                 f"_Everything but \"What to do\" is copied by the tool from what it found, not written by the model. File: sha256 {sha}_"]
         (out / f"{name}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
         missing += [name] * (said is None)
         waiting += state == "NO COPY YET"
-        serious = [k for k, v in (("CALLS HOME when opened", listed(got, ("call_home",), ("high",))), ("text written to an AI", to_ai), ("QR code", qr)) if v]
-        short = [x.rsplit(" (", 1)[0][:110] for x in listed(got, ("printer_dots", "identifies_source"), ("high",))]
-        calls += [name] * bool(listed(got, ("call_home",), ("high",)))
+        short = [x.rsplit(" (", 1)[0][:140] for x in listed(got, ("printer_dots", "identifies_source"), ("high",))]
+        home_now = bool(listed(got, ("call_home",), ("high",)))
+        calls += [name] * home_now
         dots += [name] * any(f["kind"] == "printer_dots" for f in got)
         quarantined += [name] * (state == "QUARANTINED")
         if batch is not None and name not in batch and said:
             earlier += 1
             continue
-        if not serious and not short and state.startswith("copy ok") and (not words_short or words_short == NO_TEXT):
+        ok = state.startswith("copy ok")
+        if ok:
+            copies[name] = copy["output"]
+        talks_to_ai += [name] * bool(to_ai)
+        codes += [name] * bool(qr)
+        unread += [name] * (words_short == NO_TEXT)
+        # What names one person or place first, then what the words give away. A missing copy goes before both.
+        facts = [] if ok else [state]
+        facts += short + [words_short] * bool(words_short and words_short != NO_TEXT)
+        if facts:
+            listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
+                            "; ".join(facts) + (f" | to do: {said}" if said else "")))
+        elif not (home_now or to_ai or qr):
             quiet.append(name)
-            continue
-        # What names one person or place first, then what the words give away, then what called home.
-        weight = 10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + bool(serious) + 50 * (not state.startswith("copy ok"))
-        listing.append((weight, " | ".join([name, state, "; ".join([*short, *([words_short] if words_short else []), *serious])])))
-    head = [f"NOTES: {len(files)} files, notes in {out}. {len(files) - waiting - len(quarantined)} safe copies ready, {len(quarantined)} quarantined, "
-            f"{len(calls)} would have called home when opened, {len(dots)} with printer dots."]
-    lines = head + [x for _, x in sorted(listing, key=lambda x: -x[0])]
-    lines += [f"Safe copy ready, nothing serious found: {', '.join(quiet)}"] * bool(quiet)
+    order = sorted(listing, key=lambda x: -x[0])
+    lines = [f"NOTES: {len(files)} files, notes in {out}. {len(files) - waiting - len(quarantined)} safe copies ready, {len(quarantined)} quarantined, "
+             f"{len(calls)} would have called home when opened, {len(dots)} with printer dots."]
+    lines += ["Can point at the source, or need a decision, worst first:"] * bool(order) + [f"{i}. {name} | {what}" for i, (_, name, what) in enumerate(order, 1)]
+    done = [n for n in files if batch is None or n in batch]
+    for title, which in (("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
+                         ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing serious found", quiet)):
+        lines += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
     lines += [f"{earlier} more from before, notes unchanged."] * bool(earlier) + refused
     if waiting:
         lines.append(f"NEXT: {waiting} file{'s are' if waiting != 1 else ' is'} not inspected or not copied yet. Do that, then run this again.")
@@ -200,5 +243,9 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         lines += [f"NEXT: say what the reporter should do with each file, in one command, one line per file ({len(missing)} to go):",
                   f"unburnt notes {inbox.as_posix()} --advice - <<'END'", *(f"{n}: ..." for n in missing), "END"]
     else:
+        first = [n for _, n, _ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]
         lines.append(READY)
+        if first:
+            lines += ["Then these lines as they are, or the same for the three files you chose:",
+                      *(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / n).as_posix()}.md" for n in first)]
     return lines, len(missing) + waiting

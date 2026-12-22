@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { factsOf, problems, strangers } from "../desk/plugins/unburnt-guard/brief.js";
-import { allowedAttachment, defang, guardReply, hasAddress, restorePristine, takePristine } from "../desk/plugins/unburnt-guard/guard.js";
+import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "guard-"));
@@ -115,6 +115,12 @@ function writtenUp() {
     fs.writeFileSync(path.join(ws, "tips/notes", `${f}.md`), `# ${f}\n${note}\n_File: sha256 ${"7777".repeat(16)}_\n`);
   }
   fs.rmSync(path.join(ws, "tips/inbox/01.docx"));
+  fs.mkdirSync(path.join(ws, "tips/reports"));
+  const report = (f, findings) => fs.writeFileSync(path.join(ws, "tips/reports", `${f}.json`), JSON.stringify({ file: f, findings }));
+  report("12-photo.jpg", [["identifies_source", "GPS position where the photo was taken", "45.4215 -75.6971944444444"],
+    ["identifies_source", "ExifIFD:OwnerName", "R. Example"]].map(([kind, detail, excerpt]) => ({ kind, detail, excerpt, severity: "high" })));
+  report("11-scan.pdf", [{ kind: "printer_dots", severity: "high", detail: "printer tracking dots decoded: printer serial 29535218, printed 2017-05-09 06:20:00", excerpt: "raw" }]);
+  report("07-hr.docx", [{ kind: "call_home", severity: "high", detail: "remote template", excerpt: "x" }]);
   return ws;
 }
 const kinds = (said, opts) => problems(said, factsOf(writtenUp()), opts).map((p) => p.kind);
@@ -132,6 +138,17 @@ test("an invented number or file goes back", () => {
   assert.deepEqual(kinds("Your invoice 88123 is not in there.", { asked: "is invoice 88123 in there?" }), []);
 });
 test("a file with no safe copy has to be mentioned", () => assert.deepEqual(kinds(BRIEF.replace(/ b1.*/, ""), { owed: true }), ["quarantine"]));
+test("a brief that leaves out the file that points at someone goes back", () => {
+  assert.deepEqual(kinds(BRIEF.replace(/ 12-photo[^:]*:[^:]*\. /, " b9. "), { owed: true }).slice(0, 1), ["silent"]);
+  assert.deepEqual(kinds(BRIEF.replace("serial 29535218, 9 May 2017 at 6:20", "printer serial and date"), { owed: true }), ["vague"]);
+  assert.deepEqual(kinds(BRIEF.replace("45.4215, -75.6972", "the owner is R. Example"), { owed: true }), []);
+});
+test("at most six files, and the notes that go with the copies", () => {
+  const u = "---18ff0927-ae05-43eb-af67-b3648d110b2a";
+  const all = [`x/07-hr.unburnt${u}.pdf`, "x/09-notes.unburnt.pdf", "x/08-audit.unburnt.pdf", ...["01-a.docx", "07-hr.docx", "08-audit.pdf", "09-notes.docx"].map((f) => `x/${f}${u}.md`)];
+  assert.deepEqual(fewest(all).map((f) => f.slice(2, 4)), ["07", "09", "08", "07", "08", "09"]);
+  assert.deepEqual(fewest(all.slice(0, 2)), all.slice(0, 2));
+});
 test("numbers pass rounded, as a time, or as the same date written another way", () => {
   const f = "45.4215 -75.6971944444444 printed 2017-05-09 06:20:00";
   assert.deepEqual(strangers("-75.6972, 05/09/2017, 9.5.2017, 06:20, 2017", f), []);

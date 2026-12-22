@@ -27,5 +27,5 @@ python3 ~/unburnt-bin/inbox_watch.py --mark-seen
 openclaw automations add --name "$NAME" --agent desk --session isolated \
   --description "Checks new tip files as they arrive and posts the brief in the tips channel" \
   --stream-command "[\"python3\",\"$HOME/unburnt-bin/inbox_watch.py\"]" --stream-mode line \
-  --message "New tip files have arrived and nobody is at the desk. Go through the files that have no report yet with the unburnt skill (unburnt scan tips/inbox --new --save tips/reports): a safe copy in tips/clean and a note in tips/notes for each. Then write the brief for whoever comes in first." \
+  --message "New tip files have arrived and nobody is at the desk. Go through the new ones with the unburnt skill, with --new on scan and read, and write the brief for whoever comes in first." \
   --timeout-seconds 1800 --announce --channel mattermost --to "channel:$CHANNEL" | tail -3

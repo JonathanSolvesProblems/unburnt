@@ -9,6 +9,7 @@ import bisect
 import email
 import email.policy
 import hashlib
+import html
 import json
 import re
 import subprocess
@@ -18,7 +19,7 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import dots
+from . import contents, dots
 
 URL_RE = re.compile(r"(?:https?|ftp)://[^\s\"'<>)\]}\\]+", re.I)
 UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*(?:@SSL)?(?:@\d+)?\\[^\s\"'<>]*", re.I)  # \\host@SSL@443\share is WebDAV
@@ -98,6 +99,7 @@ class Report:
     mime: str
     pages: int | None = None
     colour_scan: bool = False
+    pictures: int = 0  # pictures in the file, whose words nothing here can read
     findings: list[Finding] = field(default_factory=list)
     text_chars: int = 0
     text_excerpt: str = ""
@@ -191,7 +193,47 @@ def exif_metadata(r: Report, p: Path) -> dict:
 
 # ---------- OOXML (docx, xlsx, pptx) ----------
 
-def inspect_ooxml(r: Report, p: Path) -> None:
+def paragraphs(x: str) -> str:
+    """The words of a Word or PowerPoint part, one line per paragraph. A word can be cut across runs,
+    so runs are joined with nothing between them."""
+    x = re.sub(r"<(?:w|a):(?:tab|br|cr)\b[^>]*/>", "<w:t> </w:t>", x)
+    lines = ("".join(re.findall(r"<(?:w|a):t(?:\s[^>]*)?>([^<]*)<", part)).strip() for part in re.split(r"</(?:w|a):p>", x))
+    return html.unescape("\n".join(ln for ln in lines if ln))
+
+
+T = r"<(?:\w+:)?t(?:\s[^>]*)?>([^<]*)<"
+
+
+def rows(x: str, shared: list[str]) -> str:
+    """The cells of a worksheet, one line per row. Text can sit in the shared table or in the cell itself."""
+    out = []
+    for row in re.findall(r"<(?:\w+:)?row\b[^>]*>(.*?)</(?:\w+:)?row>", x, re.S):
+        cells = []
+        for attrs, body in re.findall(r"<(?:\w+:)?c\b([^>]*?)(?:/>|>(.*?)</(?:\w+:)?c>)", row, re.S):
+            v = re.search(r"<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)<", body)
+            if 't="s"' in attrs and v and v[1].isdigit() and int(v[1]) < len(shared):
+                cells.append(shared[int(v[1])])
+            elif 't="inlineStr"' in attrs:
+                cells.append("".join(re.findall(T, body)))
+            elif v:
+                try:
+                    cells.append(v[1] if re.search(r't="(?!n")', attrs) else f"{float(v[1]):.12g}")  # 84.1, not 84.09999999999999
+                except ValueError:
+                    cells.append(v[1])
+        if any(c.strip() for c in cells):
+            out.append(", ".join(c.strip() for c in cells if c.strip()))
+    return html.unescape("\n".join(out))
+
+
+PEOPLE = {  # parts that list the people who commented, and how each writes a name
+    r"xl/comments\d*\.xml$|xl/comments/.*\.xml$": r"<(?:\w+:)?author>([^<]+)<",
+    r"xl/persons/.*\.xml$": r'displayName="([^"]+)"',
+    r"word/people\.xml$": r'\w+:author="([^"]+)"',
+    r"ppt/(?:commentAuthors|authors)\.xml$": r'\bname="([^"]+)"',
+}
+
+
+def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
     try:
         z = zipfile.ZipFile(p)
     except zipfile.BadZipFile as e:
@@ -199,6 +241,11 @@ def inspect_ooxml(r: Report, p: Path) -> None:
         return
     names = z.namelist()
     texts: list[tuple[str, str]] = []
+    shared = []
+    if "xl/sharedStrings.xml" in names:
+        shared = ["".join(re.findall(T, re.sub(r"<(?:\w+:)?rPh\b.*?</(?:\w+:)?rPh>", "", si, flags=re.S))) for si in re.findall(
+            r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", z.read("xl/sharedStrings.xml").decode("utf-8", "replace"), re.S)]
+    r.pictures = sum(bool(re.match(r"(?:word|xl|ppt)/media/.+\.(?:png|jpe?g|gif|bmp|tiff?|webp|heic|emf|wmf)$", n, re.I)) for n in names)
     for n in names:
         if n.endswith(".rels"):
             x = z.read(n).decode("utf-8", "replace")
@@ -221,12 +268,17 @@ def inspect_ooxml(r: Report, p: Path) -> None:
             if re.search(r"ddeLink|ddeService", x):
                 r.add("call_home", "high", n, "DDE link (runs a program or fetches data)", "")
             if n.startswith(("word/", "xl/", "ppt/")):
-                plain = " ".join(re.findall(r"<(?:w|a):t(?:\s[^>]*)?>([^<]*)<", x)) or (
-                    " ".join(re.findall(r"<t(?:\s[^>]*)?>([^<]*)<", x)) if "sharedStrings" in n else "")
+                plain = paragraphs(x)
+                if re.match(r"xl/worksheets/[^/]+\.xml$", n):
+                    plain = rows(x, shared)
+                elif re.match(r"xl/(?:threadedC|c)omments", n):
+                    plain = html.unescape("\n".join("".join(re.findall(T, c)) for c in re.split(r"</(?:\w+:)?(?:comment|threadedComment)>", x))).strip()
                 if plain:
                     texts.append((n, plain))
-                for a in set(re.findall(r'w:author="([^"]+)"', x)):
-                    r.add("identifies_source", "high", n, "name of a person who edited or commented", clip(a, 120))
+                who = [re.findall(pat, x) for part, pat in PEOPLE.items() if re.match(part, n)] + [re.findall(r'\bw:author="([^"]+)"', x)]
+                for a in sorted({html.unescape(a) for a in sum(who, [])}):
+                    if a.strip() and not a.startswith("tc="):  # Excel's own marker for a threaded comment
+                        r.add("identifies_source", "high", n, "name of a person who edited or commented", clip(a, 120))
                 # Only parts that hold the text people read; style definitions are not content.
                 if re.match(r"word/(?:document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$", n):
                     if re.search(r"<w:vanish/>|<w:vanish w:val=\"(?:1|true)\"", x):
@@ -260,6 +312,8 @@ def inspect_ooxml(r: Report, p: Path) -> None:
                 r.add("identifies_source", "medium", n, f"custom property {k}", clip(v, 120))
         if n.startswith(("word/embeddings/", "xl/embeddings/", "ppt/embeddings/")):
             r.add("hidden_content", "medium", n, "embedded object or file", "")
+            if not n.endswith(".bin"):
+                inside(r, contents.Piece(Path(n).name, z.read(n)), "inside the document", depth)
         if n.startswith(("word/media/", "ppt/media/", "xl/media/")) and n.lower().endswith((".jpg", ".jpeg", ".tif", ".tiff", ".heic")):
             with tempfile.TemporaryDirectory() as td:
                 q = Path(td) / Path(n).name
@@ -276,7 +330,51 @@ def inspect_ooxml(r: Report, p: Path) -> None:
 
 # ---------- PDF ----------
 
-def inspect_pdf(r: Report, p: Path, workdir: Path) -> None:
+def unwrap(text: str) -> str:
+    """Join the lines a page broke in the middle of a sentence. Rows of a table keep their lines."""
+    out: list[str] = []
+    table = re.compile(r"\S {3,}\S")
+    for block in re.split(r"\n[ \t]*\n|\f", text):
+        lines = [ln.strip() for ln in block.split("\n") if ln.strip()]
+        full = max(map(len, lines), default=0)
+        cur = ""
+        for i, ln in enumerate(lines):
+            before = lines[i - 1] if i else ""
+            if cur and len(before) >= max(40, 0.6 * full) and before[-1] not in ".:;!?" and not table.search(before) and not table.search(ln):
+                cur += " " + ln
+            else:
+                out += [cur] * bool(cur)
+                cur = ln
+        out += [cur] * bool(cur)
+    return "\n".join(out)
+
+
+def pdf_people(r: Report, p: Path, depth: int) -> None:
+    """What pdftotext does not print: comments and who wrote them, form fields, and files packed inside."""
+    import pymupdf  # in the sandbox venv
+    with pymupdf.open(p) as doc:
+        if doc.needs_pass:
+            r.errors.append("the PDF needs a password")
+            return
+        said = []
+        for page in doc:
+            for a in page.annots() or ():
+                who, words = (a.info.get("title") or "").strip(), (a.info.get("content") or "").strip()
+                if who:
+                    r.add("identifies_source", "high", f"page {page.number + 1}", "name of a person who edited or commented", clip(who, 120))
+                said += [words] * bool(words)
+            for w in page.widgets() or ():
+                v = str(w.field_value or "").strip()
+                said += [f"{w.field_label or w.field_name}: {v}"] * (bool(v) and v != "Off")
+        if said:
+            scan_text_for_ai(r, "\n".join(said), "comments and form fields")
+        for i in range(doc.embfile_count()):
+            name = Path(doc.embfile_info(i).get("filename") or f"file-{i + 1}").name
+            r.add("hidden_content", "medium", "pdf attachment", "a file packed inside this PDF; the safe copy leaves it out", clip(name, 120))
+            inside(r, contents.Piece(name, doc.embfile_get(i)), "packed inside the PDF", depth)
+
+
+def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     qdf = workdir / "qdf.pdf"
     res = run(["qpdf", "--qdf", "--object-streams=disable", str(p), str(qdf)], 120)
     raw = (qdf.read_bytes() if qdf.exists() else p.read_bytes()).decode("latin-1")
@@ -294,14 +392,16 @@ def inspect_pdf(r: Report, p: Path, workdir: Path) -> None:
     info = run(["pdfinfo", str(p)], 60).stdout.decode("utf-8", "replace")
     m = re.search(r"Pages:\s+(\d+)", info)
     r.pages = int(m.group(1)) if m else None
-    text = run(["pdftotext", "-layout", str(p), "-"], 120).stdout.decode("utf-8", "replace")
+    text = unwrap(run(["pdftotext", "-layout", str(p), "-"], 120).stdout.decode("utf-8", "replace"))
     scan_text_for_ai(r, text, "page text")
+    pdf_people(r, p, depth)
     # Document ID in the trailer ties copies of the same file together.
     tid = re.search(r"/ID\s*\[\s*<([0-9A-Fa-f]+)>", raw)
     if tid:
         r.add("identifies_source", "low", "pdf trailer", "document ID (matches other copies of this exact file)", tid.group(1)[:32])
     # Raster pages: colour scans, printer dots, QR codes.
     lst = run(["pdfimages", "-list", str(p)], 60).stdout.decode()
+    r.pictures = sum(ln.split()[2] == "image" for ln in lst.splitlines()[2:] if len(ln.split()) > 2)
     colour_imgs = []
     for line in lst.splitlines()[2:]:
         c = line.split()
@@ -366,6 +466,7 @@ def qr_finding(r: Report, img: Path, where: str) -> None:
 
 def inspect_image(r: Report, p: Path, meta: dict) -> None:
     ppi = None
+    r.pictures = 1
     for k in ("IFD0:XResolution", "JFIF:XResolution", "PNG:PixelsPerUnitX"):
         if k in meta:
             try:
@@ -406,35 +507,58 @@ def inspect_markup(r: Report, text: str, where: str) -> None:
     scan_text_for_ai(r, plain, where)
 
 
-def inspect_eml(r: Report, p: Path, workdir: Path) -> None:
+HEADERS = {"From": "who the message says it is from", "Reply-To": "where a reply would go", "Sender": "the account that sent it",
+           "Return-Path": "where a bounce would go", "X-Originating-IP": "the sender's own internet address",
+           "X-Sender-IP": "the sender's own internet address", "User-Agent": "the sender's mail program", "X-Mailer": "the sender's mail program",
+           "Message-ID": "an ID the sender's mail server can look up"}
+
+
+def inspect_eml(r: Report, p: Path, depth: int = 0) -> None:
     msg = email.message_from_bytes(p.read_bytes(), policy=email.policy.default)
-    for h in ("From", "Reply-To", "Sender", "Return-Path", "X-Originating-IP", "X-Sender-IP", "User-Agent", "X-Mailer", "Message-ID"):
+    for h, what in HEADERS.items():
         v = msg.get(h)
         if v:
-            r.add("identifies_source", "high" if h in ("From", "X-Originating-IP", "X-Sender-IP", "Reply-To") else "medium", f"header {h}", "", clip(str(v), 160))
+            r.add("identifies_source", "high" if h in ("From", "X-Originating-IP", "X-Sender-IP", "Reply-To") else "medium", f"header {h}", what, clip(str(v), 160))
     for rec in msg.get_all("Received") or []:
         ips = re.findall(r"\[(\d{1,3}(?:\.\d{1,3}){3})\]", str(rec))
         for ip in ips:
             r.add("identifies_source", "medium", "header Received", "IP address in the delivery path", ip)
-    att = workdir / "attachments"
-    for part in msg.walk():
-        ctype = part.get_content_type()
-        fn = part.get_filename()
-        if fn:
-            att.mkdir(exist_ok=True)
-            safe = re.sub(r"[^A-Za-z0-9._-]", "_", fn)[:100]
-            (att / safe).write_bytes(part.get_payload(decode=True) or b"")
-            r.add("note", "low", "attachment", "attachment saved for separate inspection", safe)
-        elif ctype == "text/html":
-            inspect_markup(r, part.get_content(), "email html")
-        elif ctype == "text/plain":
-            body = part.get_content()
-            # A damaged or hand-made message can carry HTML in a part labelled plain text;
-            # a mail client may still render it.
-            if re.search(r"<(?:html|img|link|body)\b", body, re.I):
-                inspect_markup(r, body, "email body (HTML in a plain-text part)")
-            else:
-                scan_text_for_ai(r, body, "email text")
+    if msg.get("Subject"):
+        scan_text_for_ai(r, str(msg["Subject"]), "email subject")
+    bodies, attached = contents.of_email(msg)
+    for ctype, body in bodies:
+        # A damaged or hand-made message can carry HTML in a part labelled plain text;
+        # a mail client may still render it.
+        if ctype == "text/html":
+            inspect_markup(r, body, "email html")
+        elif re.search(r"<(?:html|img|link|body)\b", body, re.I):
+            inspect_markup(r, body, "email body (HTML in a plain-text part)")
+        else:
+            scan_text_for_ai(r, body, "email text")
+    for piece in attached:
+        inside(r, piece, "attached", depth)
+
+
+# ---------- files inside files ----------
+
+def inside(r: Report, piece: contents.Piece, how: str, depth: int) -> None:
+    """Inspect a file that came inside another one, and put what it holds in the outer file's report."""
+    if depth >= contents.DEEPEST:
+        r.errors.append(f"{piece.name}: files packed more than {contents.DEEPEST} deep are not opened")
+        return
+    with tempfile.TemporaryDirectory() as td:
+        q = Path(td) / contents.safe_name(piece.name)
+        q.write_bytes(piece.data)
+        sub = inspect(q, depth=depth + 1)
+    r.add("note", "low", how, "a file inside this one, inspected with it", clip(piece.name, 120))
+    for f in sub.findings:
+        r.add(f.kind, f.severity, f"{how}, {clip(piece.name, 60)}: {f.where}", f.detail, f.excerpt)
+    r.errors += [f"{clip(piece.name, 60)}: {e}" for e in sub.errors]
+    r.texts += sub.texts
+    r.text_chars += sub.text_chars
+    r.text_excerpt = r.text_excerpt or sub.text_excerpt
+    r.pictures += sub.pictures
+    r.colour_scan = r.colour_scan or sub.colour_scan
 
 
 # ---------- entry ----------
@@ -442,25 +566,27 @@ def inspect_eml(r: Report, p: Path, workdir: Path) -> None:
 OOXML = ("application/vnd.openxmlformats-officedocument", "application/vnd.ms-word", "application/vnd.ms-excel.sheet.macro")
 
 
-def inspect(path: str | Path, keep_dir: Path | None = None) -> Report:
+def inspect(path: str | Path, depth: int = 0) -> Report:
     p = Path(path)
     data = p.read_bytes()
     r = Report(file=p.name, sha256=hashlib.sha256(data).hexdigest(), size=len(data), mime=mime_of(p))
     with tempfile.TemporaryDirectory() as td:
-        work = keep_dir or Path(td)
-        work.mkdir(parents=True, exist_ok=True)
+        work = Path(td)
         meta = exif_metadata(r, p)
         m = r.mime
         suffix = p.suffix.lower()
         try:
             if m == "application/pdf":
-                inspect_pdf(r, p, work)
+                inspect_pdf(r, p, work, depth)
             elif m.startswith(OOXML) or suffix in (".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm", ".dotx"):
-                inspect_ooxml(r, p)
+                inspect_ooxml(r, p, depth)
             elif m.startswith("image/") and m != "image/svg+xml":
                 inspect_image(r, p, meta)
-            elif m in ("message/rfc822",) or suffix == ".eml":
-                inspect_eml(r, p, work)
+            elif contents.kind(p, m) == "email":
+                inspect_eml(r, p, depth)
+            elif contents.kind(p, m) == "archive":
+                for piece in contents.of_zip(p):
+                    inside(r, piece, "in the archive", depth)
             else:
                 text = data.decode("utf-8", "replace")
                 if m in ("text/html", "image/svg+xml", "text/xml", "application/xml") or suffix in (".html", ".htm", ".svg", ".xml", ".md", ".xhtml"):

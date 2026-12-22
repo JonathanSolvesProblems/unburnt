@@ -79,7 +79,7 @@ export default {
         return;
       }
       const why = found.map((p) => p.say).join("; ");
-      open = { found, why, mark: facts.mark, digest: found.some((p) => p.kind === "missing") ? facts.digest : "" };
+      open = { found, why, mark: facts.mark, digest: found.some((p) => p.kind !== "number" && p.kind !== "file") ? facts.digest : "" };
       log({ guard: "brief", sentBack: found.map((p) => p.kind), what: found.flatMap((p) => p.what) });
       const instruction = [
         `${CHECK} your answer was not sent to the reporter, because ${why}.`,

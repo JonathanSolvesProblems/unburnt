@@ -21,9 +21,12 @@ else
   curl -sf http://127.0.0.1:11434/api/version >/dev/null || { echo "no model server on 127.0.0.1:11434; run desk/setup/local_reader.sh first"; exit 1; }
   now=$(openclaw config get agents.entries.desk.model)
   case $now in *ollama/*) ;; *) mkdir -p "$(dirname "$KEEP")"; echo "$now" > "$KEEP";; esac
-  openclaw config set models.providers.ollama "{\"baseUrl\":\"http://127.0.0.1:11434\",\"apiKey\":\"ollama-local\",\"api\":\"ollama\",\"timeoutSeconds\":900,\"models\":[{\"id\":\"$M\",\"name\":\"$M\",\"input\":[\"text\"],\"contextTokens\":$CTX,\"params\":{\"num_ctx\":$CTX,\"keep_alive\":\"60m\"}}]}" >/dev/null
+  openclaw config set models.providers.ollama "{\"baseUrl\":\"http://127.0.0.1:11434\",\"apiKey\":\"ollama-local\",\"api\":\"ollama\",\"timeoutSeconds\":900,\"models\":[{\"id\":\"$M\",\"name\":\"$M\",\"input\":[\"text\"],\"reasoning\":true,\"contextTokens\":$CTX,\"params\":{\"num_ctx\":$CTX,\"keep_alive\":\"60m\"}}]}" >/dev/null
   openclaw config set agents.entries.desk.model "{\"primary\":\"ollama/$M\",\"fallbacks\":[]}" >/dev/null
-  openclaw config set "agents.defaults.models[\"ollama/$M\"]" '{}' >/dev/null
+  # A little thinking before each answer: without it this model left files out of the brief, or named one and not
+  # what was in it. It costs about 15 seconds an answer here. The reader stays without: it was measured that way.
+  openclaw config set "agents.defaults.models[\"ollama/$M\"]" '{"params":{"thinking":"low"}}' >/dev/null
+  openclaw config set update.checkOnStart false >/dev/null
   openclaw config set plugins.entries.anthropic.enabled false >/dev/null
   mkdir -p "$(dirname "$DROP")"
   printf '[Service]\nEnvironment=OPENCLAW_NO_AUTO_UPDATE=1\n' > "$DROP"

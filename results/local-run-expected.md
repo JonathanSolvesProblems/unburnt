@@ -76,3 +76,43 @@ What changed before the third run, L3:
 | A brief that names the three files | yes, maybe after being sent back once |
 | Numbers in the brief that are in no note | 0 |
 | Attachments | at least 2; the model picks them, so I am less sure of all 6 |
+
+## What happened in L3, and the fourth run (written before it starts)
+
+22 December, 05:24 to 05:42 UTC. 0 of 10 trackers fired. 20 copies, 20 notes with every finding, and
+the model's sentence in all 20. For the first time there was a brief. It was not one I would hand to a
+reporter:
+
+- It said nothing of the photo with its position in it, the email with the sender's address, or the
+  comment with a name on it. It named the 2017 scan without the printer's serial number.
+- It posted 23 attachments, each as its own message.
+- One of its sentences would have burned the source: for the HR complaint it told the reporter to
+  "quote only the facts about the manager/night shifts", which one person could have written.
+
+Going through its files by hand, I also found holes in my own tools that no run had shown, because
+none of the 20 files has them: the words in a spreadsheet's cells were not read when they are stored in
+the cell itself, the comments in a PDF were not looked at, and a file attached to an email was not
+inspected at all.
+
+What changed before the fourth run, L4:
+
+- The list the tool prints is grouped, numbered from the file that points most directly at one person,
+  carries the model's own checked sentence, and ends with the exact attachment lines.
+- The model thinks a little before it answers. On that last step alone, with L3's files, 0 of 6 briefs
+  passed the check with the old list (three without thinking, three with), and 21 of 21 with the new
+  list and thinking.
+- The guard also sends a brief back when it leaves out a file that points at one person, or names one
+  of the first three and not what is in it. It attaches six files at most.
+- A sentence that tells the reporter to quote what points at the source is left out of the note.
+- Cells, comments, email subjects, attachments and archives are inspected and read. An email or an
+  archive is one file on the desk, with one note and one safe copy that holds everything in it.
+
+| | Expected in L4 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Notes with every finding, and with the model's sentence | 20, and at least 18 |
+| A brief with the photo's position, the printer's serial number and print time, and every other file that points at one person | yes |
+| Numbers in the brief that are in no note | 0 |
+| Attachments | 6: the safe copies of three files and their notes |
+| Advice to quote or publish what points at the source | none |
+| Outside addresses contacted by the machine | `nvcr.io`, the clock, and Ubuntu's own checks |

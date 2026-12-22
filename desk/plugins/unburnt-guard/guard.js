@@ -58,6 +58,17 @@ export function allowedAttachment(ref, workspace, folders = ["tips/clean", "tips
   }
 }
 
+const MOST = 6; // three safe copies and their notes; the rest is in the desk's folder
+const stem = (f) => path.basename(String(f)).replace(/---[0-9a-f-]{36}(?=\.\w+$)/i, "").replace(/\.unburnt(-\d+)?\.\w+$|\.\w+(\.md)?$/, "");
+
+/** The first copies the agent chose, then the notes that belong to them, then whatever else fits. */
+export function fewest(media, most = MOST) {
+  const copies = media.filter((m) => !/\.md$/i.test(m)).slice(0, most / 2);
+  const mine = new Set(copies.map(stem));
+  const notes = media.filter((m) => /\.md$/i.test(m));
+  return [...copies, ...notes.filter((m) => mine.has(stem(m))), ...notes.filter((m) => !mine.has(stem(m)))].slice(0, most);
+}
+
 /** Rewrite one outgoing reply. Returns the safe payload and what was taken out of it. */
 export function guardReply(payload, { workspace, staged = null, notices = [] }) {
   const out = { ...payload };
@@ -73,7 +84,12 @@ export function guardReply(payload, { workspace, staged = null, notices = [] }) 
     const bad = new Set(media).size - ok.length;
     delete out.mediaUrl;
     delete out.mediaUrls;
-    if (ok.length) out.mediaUrls = ok;
+    const few = fewest(ok);
+    if (few.length) out.mediaUrls = few;
+    if (few.length < ok.length) {
+      removed.push("too many files");
+      notices = [...notices, `I attached ${few.length} files of ${ok.length}. The others are in tips/clean and tips/notes.`];
+    }
     if (bad) removed.push(`${bad} attachment${bad > 1 ? "s" : ""}`);
   }
   // Cards, buttons and channel-specific blocks: the desk never sends any, and each can hold a picture.

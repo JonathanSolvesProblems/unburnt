@@ -85,10 +85,12 @@ def cmd_read(a) -> int:
     for p in files:
         report = inspect_file.inspect(p)
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
-        if len(text.strip()) < 40:
-            print(f"READ {p.name}: no readable text in the file (a picture or a scan needs a person's eyes)\n")
+        if len(text.strip()) < 40:  # nothing, or a few words of a scan: too little to judge, so the words themselves are the answer
+            few = inspect_file.defang(" ".join(text.split()))
+            print(f"READ {p.name}: " + (f'only these words in the file: "{few}"' if few else "no readable text in the file") + " (a picture or a scan needs a person's eyes)\n")
             if save:
-                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "no_text": True, "complete": False, "passages": []}), encoding="utf-8")
+                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "no_text": True, "words": few, "complete": False, "passages": []},
+                                                                     ensure_ascii=False), encoding="utf-8")
             continue
         run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
         try:
@@ -111,7 +113,7 @@ def cmd_read(a) -> int:
         print(inspect_file.defang("\n".join(lines)) + "\n")
         failed += bool(problems)
         if save:
-            res["error"] = "; ".join(problems)
+            res["error"], res["pictures"] = "; ".join(problems), report.pictures
             res = {"file": p.name, "sha256": digest(p), "complete": not problems, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
             (save / f"{p.name}.read.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0

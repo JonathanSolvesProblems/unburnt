@@ -3,13 +3,15 @@
 pixels: render every page to an image and rebuild a PDF from the images only (the method of
         Freedom of the Press Foundation's Dangerzone). Links, scripts, fields, metadata and
         hidden text do not survive. On a page with printer tracking dots the paper is whitened
-        first, which removes the dots and their halos; QR codes are covered.
+        first, which removes the dots and their halos; QR codes are covered. An email or a zip
+        archive becomes one PDF: the message, then every file that came in it.
 strip:  keep the file's own format and layout and remove metadata with MAT2. Only for files
         with nothing active in them: remote references survive this mode.
 """
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import shutil
@@ -20,9 +22,9 @@ import time
 from pathlib import Path
 
 import pymupdf as fitz
-from PIL import Image
+from PIL import Image, ImageOps, ImageSequence
 
-from . import dots
+from . import contents, dots, inspect_file
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}
 
@@ -122,14 +124,60 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
     return out
 
 
+OFFICE = {".docx", ".docm", ".doc", ".dotx", ".rtf", ".odt", ".xlsx", ".xlsm", ".xls", ".ods", ".csv", ".pptx", ".pptm", ".ppt", ".odp"}
+
+
+def _image_pdf(src: Path, out: Path) -> Path:
+    """Every page of a scan, the right way up, one page dot per image dot unless the scan says it is finer."""
+    with Image.open(src) as im:
+        pages = [ImageOps.exif_transpose(f.convert("RGB")) for f in (ImageSequence.Iterator(im) if im.format == "TIFF" else [im])]
+        said = im.info.get("dpi", (0,))[0]
+    pages[0].save(out, save_all=True, append_images=pages[1:], resolution=float(said) if 150 <= said <= 2400 else 150.0)
+    return out
+
+
 def to_pdf(src: Path, work: Path) -> Path:
-    if src.suffix.lower() == ".pdf":
+    mime = inspect_file.mime_of(src)
+    if src.suffix.lower() == ".pdf" or mime == "application/pdf":
         return src
     if src.suffix.lower() in IMAGE_SUFFIXES:
-        out = work / (src.stem + ".pdf")
-        Image.open(src).convert("RGB").save(out)
-        return out
+        return _image_pdf(src, work / (src.stem + ".pdf"))
+    if src.suffix.lower() not in OFFICE and (mime.startswith(("audio/", "video/")) or mime in (
+            "application/octet-stream", "application/x-dosexec", "application/x-executable", "application/x-sharedlib", "application/x-pie-executable")):
+        raise RuntimeError(f"{src.name} is not something that can be shown as pages ({mime})")  # LibreOffice would print its bytes as text
     return _soffice_pdf(src, work)
+
+
+def _label(name: str, how: str, out: Path) -> Path:
+    """A strip that says which file the next pages are."""
+    with fitz.open() as d:
+        page = d.new_page(width=612, height=64)
+        page.insert_htmlbox(page.rect + (24, 14, -24, -8), f'<p style="font-family:sans-serif;font-size:13px;color:#444">{how}: <b>{html.escape(name)}</b></p>')
+        d.save(out)
+    return out
+
+
+def _pdfs(src: Path, work: Path, depth: int = 0) -> list[Path]:
+    """What to turn into pixels, in order. One PDF, or for an email or an archive one per file in it."""
+    pieces = contents.opened(src, inspect_file.mime_of(src))
+    if pieces is None:
+        return [to_pdf(src, work)]
+    if depth >= contents.DEEPEST:
+        raise RuntimeError(f"{src.name}: files packed more than {contents.DEEPEST} deep are not opened")
+    if not pieces:
+        raise RuntimeError(f"{src.name} is empty")
+    out = []
+    mail = contents.kind(src, "") == "email"
+    for i, piece in enumerate(pieces):
+        f = work / f"{depth}-{len(list(work.iterdir())):04d}-{contents.safe_name(piece.name)}"
+        f.write_bytes(piece.data)
+        if i or not mail:
+            out.append(_label(piece.name, "Attached to the message" if mail else "In the archive", f.with_name(f.name + ".label.pdf")))
+        try:
+            out += _pdfs(f, work, depth + 1)
+        except RuntimeError as e:
+            raise RuntimeError(str(e).replace(f.name, piece.name)) from None
+    return out
 
 
 def _qr_boxes(pg: Path) -> list[tuple[int, int, int, int]]:
@@ -201,11 +249,12 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
     with tempfile.TemporaryDirectory() as td:
         work = Path(td)
         try:
-            pdf = to_pdf(src, work)
+            pdfs = _pdfs(src, work)
         finally:
             activity("render_end", src, mode="pixels", pids=sorted(LO_PIDS))
-        subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(work / "pg")],
-                       capture_output=True, timeout=600, check=True)
+        for i, pdf in enumerate(pdfs):
+            subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(work / f"pg-{i:04d}")],
+                           capture_output=True, timeout=600, check=True)
         pages = sorted(work.glob("pg-*.png"))
         if not pages:
             raise RuntimeError("no pages rendered")

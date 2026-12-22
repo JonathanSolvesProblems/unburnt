@@ -88,6 +88,14 @@ with tempfile.TemporaryDirectory() as td:
     check("an invented quote keeps the line out", "\nWhat to do:" not in note("02-bad.pdf"), note("02-bad.pdf"))
     check("files with no line are counted", "(5 to go)" in d and "02-bad.pdf: ..." in d or "not copied yet" in d, d)
 
+    story = "I raised the falsified sampling logs with my manager on 2 December and was moved to night shifts."
+    for line, bad in (("Quote only the facts about the manager/night shifts; hold back the rest.", True),
+                      ("Do not quote the part about the night shifts and the manager.", False),
+                      ("Quote only the audit findings; do not mention the night shifts or the manager.", False),
+                      ("Paraphrase the logs, and ask before you publish the manager or the night shifts.", False),
+                      ("Safe to quote.", False), ("Publish the manager's sampling logs.", True)):
+        check(f"advice that {'burns' if bad else 'protects'} the source: {line[:40]}", bool(notes.exposes(line, [story])) == bad, notes.exposes(line, [story]))
+
     # the next night: two files done before, one new, and one new file under an old name
     put("06-new.txt", copy=ok("06-new.unburnt.txt", "strip"))
     (tips / "reports" / notes.BATCH).write_text(json.dumps(["06-new.txt", "01-minutes.docx"]))
