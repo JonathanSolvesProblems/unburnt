@@ -22,11 +22,9 @@ ADDRESS = re.compile(r"h(?:xx|tt)ps?://[^\s\"'<>]+|\\\\[^\s\"'<>]+")
 
 NO_TEXT = "no text to read"
 BATCH, TOLD = ".batch.json", ".told.json"  # the files the next brief is about, and those the reporter has had one for
-READY = """NEXT: every note is written. Your next message is the brief itself, for the reporter, with nothing before it:
-- one line of counts
-- the three that matter most, worst first (the first three above unless you have a reason), each with what was found, as printed above, and what to do about it
-- keep out of print whatever points at the source: never tell the reporter to quote, publish or answer to a name, address, serial or position
-- the other numbered files, none left out, each on its own line: name, what was found, as printed above, and what to do about it"""
+# What follows it is the brief itself. Told how to write one, the small model pasted the instructions into its brief (22 December).
+READY = "NEXT: every note is written. Your next message is the brief, and here it is, from the next line to the last. Send it as it stands, or say a thing better where you know better: facts, numbers and file names stay as they are."
+IN_FULL = 15  # with a longer list, the advice on the files after these is in their notes
 
 
 def load(p: Path, sha: str) -> dict | None:
@@ -92,7 +90,7 @@ def copy_line(copy: dict | None) -> tuple[str, str]:
     if copy.get("error"):
         return f"NONE, QUARANTINED: the file could not be copied ({copy['error']})", "QUARANTINED"
     if copy["high_left"] != 0:
-        why = "the check on the copy did not finish" if copy["high_left"] is None else f"{copy['high_left']} high findings are still in the copy"
+        why = "the check on the copy did not finish" if copy["high_left"] is None else f"{copy['high_left']} high finding{'s were' if copy['high_left'] != 1 else ' was'} still in the copy, so it was not kept"
         return f"NONE, QUARANTINED: {why}", "QUARANTINED"
     extra = [f"printer dots removed from {n} page{'s' if n != 1 else ''}" for n in [copy.get("dot_pages")] if n]
     extra += [f"{n} QR code{'s' if n != 1 else ''} covered" for n in [copy.get("qr_covered")] if n]
@@ -193,8 +191,8 @@ HUNT = re.compile(r"^(?:(?:please|then|and|also|first|next|now|try to|you should
                   r"(?:who(?!\s+else)\b|whose\b|source\b(?!\s+of\b|['\u2019]s\s+(?:claims?|figures?|account|story|words))|sender|identity|author|employee|leaker|whistle-?blower)", re.I)
 # "Ask the source for a clean copy", "ask them to provide a version without the dots": a question is fine, an errand is not.
 FETCH = re.compile(r"\b(?:ask|tell|have|get|request|urge)(?:ing)?\s+(?:the\s+|your\s+|our\s+)?(?:original\s+)?(?:source|sender|them|him|her)\s+(?:for|to|(?=provide|send|share|make|scan))\b"
-                   r"(?:(?!\b(?:who|whether|if|which|when|why|how|what|where|about|of|on|in|before|permission|consent|context|clarif\w*|expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b)[^.;:])*?"
-                   r"\b(?:cop(?:y|ies)|versions?|originals?|scans?|files?|photos?|pictures?|images?|documents?|documentation|records?|data|figures?|evidence|print-?outs?|e-?mails?|reports?|spreadsheets?|logs?|metadata)\b[^.;]*", re.I)
+                   r"(?:(?!(?<!-)\b(?:who|whether|if|which|when|why|how|what|where|about|of|on|in|before|permission|consent|context|clarif\w*|expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b(?!-))[^.;:])*?"
+                   r"\b(?:cop(?:y|ies)|versions?|originals?|scans?|files?|photos?|pictures?|images?|documents?|documentation|records?|data|figures?|evidence|forms?|paperwork|materials?|print-?outs?|e-?mails?|reports?|spreadsheets?|logs?|metadata)\b[^.;]*", re.I)
 OWN = " (The desk's own line, not the agent's.)"
 # "Hold back, because it would have called home": the original would, and the copy is there so that nobody opens that.
 HOLD, CALLS = re.compile(r"\b(?:hold|held|holding|wait)\b", re.I), re.compile(r"\bcall(?:s|ed|ing)? home\b|\btrack(?:er|ers|ing)\b(?! dots)|\bbeacon", re.I)
@@ -288,7 +286,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         sha = hashlib.sha256(there[name].read_bytes()).hexdigest()
         rep, read, copy = (load(reports / f"{key(name)}{end}.json", sha) for end in ("", ".read", ".clean"))
         if rep is None:
-            listing.append((99, name, "NOT INSPECTED: run `unburnt scan` first"))
+            listing.append((99, name, "NOT INSPECTED: run `unburnt scan` first", ""))
             (out / f"{key(name)}.md").write_text(f"# {name}\nNOT INSPECTED YET, so do not open it.\n", encoding="utf-8")
             waiting.append(name)
             continue
@@ -373,7 +371,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
             listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
-                            "; ".join(facts) + (f" | to do: {said.removesuffix(OWN)}" if said else "")))
+                            "; ".join(facts), (said or "").removesuffix(OWN)))
         elif not (home_now or to_ai or qr):
             quiet.append(name)
     order = sorted(listing, key=lambda x: -x[0])
@@ -383,14 +381,18 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     safe = len(done) - of(waiting) - of(quarantined)
     lines = [f"{len(done)} {'new ' * (len(done) < len(files))}file{'s' * (len(done) != 1)}: {safe} safe cop{'y' if safe == 1 else 'ies'} ready, {of(quarantined)} quarantined, "
              f"{of(calls)} would have called home when opened, {of(dots)} with printer dots. The notes are in {out}."]
-    lines += ["Can point at the source, or need a decision, worst first:"] * bool(order) + [f"{i}. {name} | {what}" for i, (_, name, what) in enumerate(order, 1)]
+    head = "Can point at the source, or need a decision, worst first:"
+    brief = [lines[0]] + ["", f"**{head}**", ""] * bool(order)
+    brief += [f"{i}. **{name}**: {what.rstrip('.')}.{f' {todo}' if todo and i <= IN_FULL else ''}" for i, (_, name, what, todo) in enumerate(order, 1)]
+    lines += [head] * bool(order) + [f"{i}. {name} | {what}{f' | to do: {todo}' if todo else ''}" for i, (_, name, what, todo) in enumerate(order, 1)]
     groups = []
     for title, which in (("No safe copy, so you have to decide", quarantined), ("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
                          ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing serious found", quiet)):
         groups += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
     left_out = skipped(inbox)
     groups += [left_out] * bool(left_out)
-    lines += groups + [f"{earlier} more from before, notes unchanged."] * bool(earlier) + refused
+    groups += [f"{earlier} more from before, notes unchanged."] * bool(earlier)
+    lines += groups + refused
     unheard = [n for n in done if n in unheard]
     few = lambda names: ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")  # noqa: E731
     if waiting:
@@ -401,7 +403,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         lines += [f"NEXT: say what the reporter should do with each of these, in one command, one line per file and no two alike ({len(missing)} to go; the other notes have a line already):",
                   f"unburnt notes {inbox.as_posix()} --advice - <<'END'", *(f"{n}: ..." for n in missing), "END"]
     else:
-        first = [n for _, n, _ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]
+        first = [n for _, n, *_ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]
         media = [*(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / key(n)).as_posix()}.md" for n in first)]
-        lines += [READY] + ["Then these lines, copied as they are, to the end:", *groups, *media] * bool(groups or media)
+        lines += [READY, *brief, *[""] * bool(groups), *groups, *[""] * bool(media), *media]
     return lines, len(missing) + len(waiting) + len(unheard)

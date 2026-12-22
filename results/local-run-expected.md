@@ -349,6 +349,47 @@ What changed because of it:
 | Attachments | 6: three safe copies and their notes |
 | Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
 
+## What happened in L10
+
+22 December, 19:41 to 20:17 UTC. 0 of 10 trackers fired. 20 notes, six attachments, no invented number, no message from OpenClaw. The agent's
+own nine sentences were good ones, about their own file each, and the other eleven files had the desk's line. Two things missed:
+
+- **Three files had no safe copy, and nobody made one.** The agent chose the light copy (metadata removed, text kept)
+  for the PDF and the Word file with text written to an AI in them, and for a Word file that the cleaner cannot handle. The check caught all three
+  and quarantined them, as it should. My skill then tells the agent to make the copy again as pictures. It did not.
+- **The brief had every fact in it and was hard to read.** The tool printed its list with instructions on how to write a brief, and the small model
+  pasted the instructions into the brief: "do not advise quoting or publishing this file content", fourteen times. It also
+  said of two files that they have no text, and they do. The guard took out one line and could not see the rest: nothing in it was a wrong fact about a source.
+
+And one errand got through: "Ask the source to provide the chain-of-custody forms directly."
+
+What changed because of it:
+
+- `unburnt clean` makes the copy again as pictures by itself when the light one fails, and keeps no copy that failed its check.
+- `unburnt notes` lays out the whole brief once every note has its line. The agent can send it as it stands or say it better, and
+  the guard reads it either way. When the agent gets it wrong three times, the reporter gets the laid-out one instead of the
+  wrong one with a warning under it. Laid out from the reports of L5, L6, L8, L9 and L10, it passes the guard's check each time.
+- Forms, paperwork and materials count as errands, and "chain-of-custody" no longer hides one.
+- The sandbox image is smaller: see below.
+
+## Before the eleventh run, L11
+
+22 December, night, with those changes, and with a sandbox image that has lost the coding agents, the compiler, Git, Node and npm's cache of the
+OpenShell base image it is built on.
+
+| | Expected in L11 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Safe copies | 20, or 19 with the reason |
+| Notes with every finding, and with a line on what to do | 20 and 20 |
+| Findings that differ from L10's | 0 |
+| The brief | once, in the laid-out order, with "20 files" and no word of my instructions in it |
+| Numbers in the brief that are in no note | 0 |
+| Sentences that send the source for something | 0 |
+| Attachments | 6 |
+| Time OpenShell takes to make the sandbox, with the model already in memory | about half of L10's 19 minutes, since there is about half as much to copy in |
+| Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
+
 ## And once more with the cloud model, C25
 
 The 25 scored cloud runs are all from before the guard and before code wrote the notes, so nothing shows the finished desk

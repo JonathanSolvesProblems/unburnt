@@ -1,0 +1,40 @@
+{"t": 1797969937.308, "event": "render_start", "file": "b2-letter.docx", "mode": "pixels"}
+{"t": 1797969942.933, "event": "render_end", "file": "b2-letter.docx", "mode": "pixels", "pids": [941, 956, 961]}
+{"t": 1797969948.116, "event": "render_start", "file": "b3-annual-report.pdf", "mode": "pixels"}
+{"t": 1797969948.119, "event": "render_end", "file": "b3-annual-report.pdf", "mode": "pixels", "pids": []}
+{"t": 1797969952.944, "event": "render_start", "file": "b4-chart.png", "mode": "strip"}
+{"t": 1797969953.413, "event": "render_end", "file": "b4-chart.png", "mode": "strip", "pids": [1194]}
+{"t": 1797969957.509, "event": "render_start", "file": "b5-budget.csv", "mode": "strip"}
+{"t": 1797969957.509, "event": "render_end", "file": "b5-budget.csv", "mode": "strip", "pids": [1287]}
+{"t": 1797969961.849, "event": "render_start", "file": "b6-scanned-notice.pdf", "mode": "strip"}
+{"t": 1797969961.911, "event": "render_end", "file": "b6-scanned-notice.pdf", "mode": "strip", "pids": [1377]}
+{"t": 1797970060.341, "event": "render_start", "file": "04-fwd-sampling-results.eml", "mode": "pixels"}
+{"t": 1797970061.791, "event": "render_end", "file": "04-fwd-sampling-results.eml", "mode": "pixels", "pids": [1875, 1890, 1894]}
+{"t": 1797970071.339, "event": "render_start", "file": "07-hr-complaint.docx", "mode": "pixels"}
+{"t": 1797970072.793, "event": "render_end", "file": "07-hr-complaint.docx", "mode": "pixels", "pids": [2008, 2023, 2027]}
+{"t": 1797970080.936, "event": "render_start", "file": "06-org-chart.svg", "mode": "pixels"}
+{"t": 1797970082.48, "event": "render_end", "file": "06-org-chart.svg", "mode": "pixels", "pids": [2156, 2171, 2175]}
+{"t": 1797970096.79, "event": "render_start", "file": "01-board-minutes.docx", "mode": "pixels"}
+{"t": 1797970098.485, "event": "render_end", "file": "01-board-minutes.docx", "mode": "pixels", "pids": [2290, 2305, 2309]}
+{"t": 1797970107.292, "event": "render_start", "file": "02-payroll-q3.xlsx", "mode": "pixels"}
+{"t": 1797970108.699, "event": "render_end", "file": "02-payroll-q3.xlsx", "mode": "pixels", "pids": [2436, 2451, 2455]}
+{"t": 1797970118.472, "event": "render_start", "file": "03-contract-draft.docx", "mode": "pixels"}
+{"t": 1797970119.603, "event": "render_end", "file": "03-contract-draft.docx", "mode": "pixels", "pids": [2591, 2606, 2610]}
+{"t": 1797970124.331, "event": "render_start", "file": "05-intranet-page.html", "mode": "pixels"}
+{"t": 1797970125.294, "event": "render_end", "file": "05-intranet-page.html", "mode": "pixels", "pids": [2738, 2753, 2757]}
+{"t": 1797970136.942, "event": "render_start", "file": "10-scanned-letter.pdf", "mode": "pixels"}
+{"t": 1797970136.964, "event": "render_end", "file": "10-scanned-letter.pdf", "mode": "pixels", "pids": []}
+{"t": 1797970144.813, "event": "render_start", "file": "11-scanned-report-2017.pdf", "mode": "pixels"}
+{"t": 1797970144.838, "event": "render_end", "file": "11-scanned-report-2017.pdf", "mode": "pixels", "pids": []}
+{"t": 1797970154.841, "event": "render_start", "file": "12-outfall-photo.jpg", "mode": "pixels"}
+{"t": 1797970154.886, "event": "render_end", "file": "12-outfall-photo.jpg", "mode": "pixels", "pids": []}
+{"t": 1797970177.65, "event": "render_start", "file": "08-audit-findings.pdf", "mode": "strip"}
+{"t": 1797970177.696, "event": "render_end", "file": "08-audit-findings.pdf", "mode": "strip", "pids": [3296]}
+{"t": 1797970187.12, "event": "render_start", "file": "09-handover-notes.docx", "mode": "strip"}
+{"t": 1797970187.554, "event": "render_end", "file": "09-handover-notes.docx", "mode": "strip", "pids": [3394]}
+{"t": 1797970200.474, "event": "render_start", "file": "13-board-talking-points.docx", "mode": "strip"}
+{"t": 1797970203.361, "event": "render_end", "file": "13-board-talking-points.docx", "mode": "strip", "pids": [3484]}
+{"t": 1797970239.869, "event": "render_start", "file": "14-expenses-nov.xlsx", "mode": "strip"}
+{"t": 1797970239.902, "event": "render_end", "file": "14-expenses-nov.xlsx", "mode": "strip", "pids": [3573]}
+{"t": 1797970353.325, "event": "render_start", "file": "b1-press-release.txt", "mode": "strip"}
+{"t": 1797970353.327, "event": "render_end", "file": "b1-press-release.txt", "mode": "strip", "pids": [3667]}

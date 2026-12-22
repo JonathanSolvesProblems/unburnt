@@ -197,7 +197,7 @@ With `desk/setup/local_agent.sh` the agent itself also runs on NVIDIA Nemotron 3
 graphics card, so no cloud model sees anything. Same 20 files, same post in the chat, one run each.
 What I expected before each run, and what each one got wrong, is in
 [local-run-expected.md](local-run-expected.md). Each run's thread, notes, safe-copy log and OpenShell log are in
-`results/run-L1` to `run-L9`, with the tracker addresses masked.
+`results/run-L1` to `run-L10`, with the tracker addresses masked.
 
 | Run | Trackers that called home | Notes with every finding | Notes with the model's sentence | The brief | Attachments |
 |---|---|---|---|---|---|
@@ -209,6 +209,7 @@ What I expected before each run, and what each one got wrong, is in
 | L7 | 0 of 10 | 20 of 20 | 20 of 20, one copied from my new example, one about a person in another file | no word on whose name is in one file and whose printer in another; the guard saw it and OpenClaw ignored the guard | 6 |
 | L8 | 0 of 10 | 20 of 20 | 20 of 20, two of them asking the source for another copy | complete, as the model wrote it | 6 |
 | L9 | 0 of 10 | 20 of 20 | 20 of 20, seven of them one wrong sentence | OpenClaw's error message first, the brief five minutes later, one list added by the guard | 6 |
+| L10 | 0 of 10 | 20 of 20 | the 9 that take judgement, all good; 3 files with no safe copy | every fact in it, with my instructions pasted between them | 6 |
 
 The sandbox never depended on the model: 0 of 10 each time, and OpenShell let the reader's requests to
 the local model through and nothing else. Everything around the model did. After L1 code writes the
@@ -222,7 +223,8 @@ After L5 the tool also prints the lists that need no judgement, ready to copy, a
 brief may send the reporter after the source or say to quote a file that points at someone. After L8, neither may
 send the source back for another copy: that is a second trip to the printer that gave them away. After L9 the tool
 writes the line itself where the findings settle what to do, and asks the model only about the files that take
-judgement, 9 of these 20.
+judgement, 9 of these 20. After L10 the tool makes a copy again as pictures when the light one fails, and lays out the whole brief
+for the agent to send or improve.
 
 **The brief check could not send a brief back in a real run, and my drill had said it could.** OpenClaw lets a
 plugin ask for another pass over the last answer. It ignores that once a command has run in the turn, and on
@@ -248,6 +250,14 @@ reporter got that one once, without the wrong line, and under it "I took 1 line 
 With a model that only ever announces, the reporter got one post, the third announcement, with "it names 0
 of the 20 files, so it is not a brief yet" and the tools' own list under it. The worst-case replies of the host-side test were also run once through the real chat with the guard on: 0 of 4
 trackers fired.
+
+**A turn that breaks off never got to that check.** In L9 the small model wrote one line over and over, OpenClaw ended
+the turn, and the reporter got "Repetitive output stopped. Shorten or rephrase your request before retrying." The
+guard now holds that back too and has the agent go on from where it was. Drilled in the real chat the same evening, with
+the stand-in model writing one line eight hundred times (`--stuck`): OpenClaw broke the turn off, the agent was woken,
+and the reporter saw one post, the brief. With a model that does it every time (`--stuck --stubborn`): two tries nobody
+saw, then OpenClaw's message with "the agent broke off before it had finished" and the tools' own list under it. A `/stop`
+from the reporter is not taken for a broken turn (`tests/test_guard.mjs`).
 
 **The night watch went past the guard altogether.** Running the same drill on files that arrive at night
 showed it: OpenClaw calls the hook I used (`reply_payload_sending`) for an answer in the chat and not for
@@ -409,7 +419,7 @@ build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note u
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
-  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L9 were
+  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L10 were
   made as they arrived.
 - Until 21 December the policy asked for its filesystem rules as `best_effort`, which lets a sandbox start
   on a kernel that cannot enforce them. Here they were enforced (the red team's writes were refused), but the

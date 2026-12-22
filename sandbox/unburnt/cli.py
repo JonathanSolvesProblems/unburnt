@@ -199,7 +199,18 @@ def copied(src: Path, out_dir: Path, **what) -> None:
 
 
 def cmd_clean(a) -> int:
+    """Make a copy and prove it. What fails its own check is not kept, and a stripped copy that fails is made again as
+    pictures: on 22 December the agent stripped three files that needed that, and left them at the first failure."""
     src = contents.named(a.file)
+    code = copy_of(a, src)
+    if code and a.mode == "strip":
+        print("strip is not enough for this file, so every page is turned into an image instead (--mode pixels):")
+        a.mode = "pixels"
+        code = copy_of(a, src)
+    return code
+
+
+def copy_of(a, src: Path) -> int:
     out_dir = Path(a.out) if a.out else src.parent.parent / "clean"
     try:
         if a.mode == "pixels":
@@ -218,12 +229,14 @@ def cmd_clean(a) -> int:
     name = Path(res["output"]).name
     copied(src, out_dir, mode=a.mode, output=str(res["output"]), high_left=None if v.errors else len(left),
            dot_pages=res.get("pages_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)
+    if v.errors or left:  # so that everything in the folder of safe copies has passed
+        Path(res["output"]).unlink()
     if v.errors:  # a check that did not finish proves nothing: say so and fail
         print(f"verify {name}: could not finish checking the copy ({len(left)} high findings so far):\n"
               + inspect_file.defang("\n".join(f"! {e}" for e in v.errors)))
         return 1
     print(f"verify {name}: {len(left)} high findings remain"
-          + ("" if not left else ":\n" + inspect_file.defang("\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
+          + ("" if not left else ", so it was not kept:\n" + inspect_file.defang("\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
     return 0 if not left else 1
 
 
@@ -253,6 +266,9 @@ def cmd_notes(a) -> int:
     (reports / "digest.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     if a.advice == "-" and not said.strip():
         print("(no lines came with --advice -)")
+    # Once every note is written the brief says all of it, so the list before it is only what was refused.
+    if notes.READY in lines:
+        lines = [n for n in lines[:lines.index(notes.READY)] if n.startswith("! ")] + lines[lines.index(notes.READY):]
     print("\n".join(lines))
     return 0
 

@@ -69,9 +69,9 @@ first. Read each command's whole output before the next one.
    with it, and pixels makes one copy, the message followed by every file in it.
 
    `unburnt clean` inspects its own output and prints `verify <copy>: N high findings remain`.
-   If N is above 0 after strip, run pixels. If it is still above 0, if the check could not
-   finish, or if the file cannot be rendered, the file is quarantined: move nothing, hand over no
-   copy, and ask the reporter how to proceed.
+   When strip leaves something or fails, the tool makes the pixels copy by itself. If that has high
+   findings too, cannot be checked or cannot be made, the file is quarantined: there is no copy to
+   hand over, and the reporter decides how to proceed.
 
 3. Find what the words themselves give away. A safe copy keeps them, so the reporter has to
    know before quoting: a date only a few people knew, a meeting with three attendees, a job
@@ -110,20 +110,13 @@ first. Read each command's whole output before the next one.
    that goes after them, is replaced by the desk's own. Run the command again with only the lines it still asks for.
 
 5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
-   announcement. Something the reporter can read in a minute, in this order:
-
-   - One line of counts, the first line `unburnt notes` printed: files, safe copies ready, quarantined.
-   - The three things most likely to expose the source, worst first, each with its file name, the
-     fact itself (the serial and the print time, the position, the name, the sentence) and what to
-     do about it. What names one person or one place comes before a file that would have called
-     home. If printer dots were decoded, say the safe copy has them removed. These facts are for the
-     reporter only: never advise quoting, publishing or answering to a name, an address, a serial or
-     a position that points at the source.
-   - The other numbered files, each on its own line, none left out: its name, what was found, as printed,
-     and what to do about it.
-   - The lists: which files have no safe copy, would have called home, hold text written to an AI or a
-     QR code, have no text for you to read, or are fine. `unburnt notes` prints them at the end: copy
-     them as they are.
+   announcement. Once every note has its line, `unburnt notes` lays the brief out for you below its last
+   `NEXT:` line: the counts, the numbered files, worst first, each with what was found and what to do about
+   it, then the lists. Send all of it, in that order. It is made by code, so where you know better, say it
+   better: put a file you find worse higher up, join two files that tell one story, answer what the reporter
+   asked. What you may not change is the facts, the numbers and the file names, and no file is left out.
+   These facts are for the reporter only: never advise quoting, publishing or answering to a name, an
+   address, a serial or a position that points at the source.
 
    You cannot see what the sandbox blocked: the desk host posts OpenShell's own log in the
    thread after your reply. Do not claim anything was or was not blocked. Copy every number and file
@@ -131,7 +124,7 @@ first. Read each command's whole output before the next one.
    again when they disagree.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
-   should read first, and their notes. `unburnt notes` prints those lines last: copy them too, or
+   should read first, and their notes. The laid-out brief ends with those lines: keep them, or
    write the same for the three files you chose. Each goes on its own line at the very end of the
    reply, plain text, nothing else on the line, no formatting:
 

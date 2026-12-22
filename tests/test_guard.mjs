@@ -384,6 +384,24 @@ test("a brief with a mistake in it is held back and the agent woken, twice at mo
   turn("The photo is the one that worries me most.");
   assert.equal(send("The photo is the one that worries me most."), "The photo is the one that worries me most.", "and no second brief is owed");
 });
+test("with a brief laid out by the tools, that is what the agent is asked for, and what goes out when it fails", async () => {
+  const ws = writtenUp(), { turn, send, woken } = await plugged(ws), wrong = BRIEF.replace("29535218", "29535219");
+  fs.writeFileSync(path.join(ws, "tips/reports/digest.txt"), `4 files: 3 safe copies ready\n1. 12-photo.jpg | a position\nNEXT: every note is written. Your next message is the brief.\n${LINES}\n`);
+  assert.equal(factsOf(ws).draft, LINES);
+  assert.deepEqual(problems(factsOf(ws).draft, factsOf(ws), { owed: true }), []);
+  for (let i = 0; i < 2; i++) {
+    turn(wrong);
+    assert.equal(send(wrong), null);
+  }
+  assert.match(woken[0].said, /29535219 is in none of the notes\..*laid it out: send it as it stands/s);
+  assert.ok(woken[0].said.endsWith(LINES) && !/What the tools found|step 5/.test(woken[0].said), woken[0].said);
+  turn(wrong);
+  const out = send(wrong);
+  assert.ok(out.startsWith("4 files, 3 safe copies.\n1. 12-photo.jpg: taken at") && !/MEDIA:/.test(out) && !out.replace(/_Desk guard.*/s, "").includes("29535219"), out);
+  assert.match(out, /\n\n_Desk guard: this is the brief as the tools laid it out\. The agent's own .*: 29535219 is in none of the notes\._$/);
+  turn("Good morning.");
+  assert.equal(send("Good morning."), "Good morning.", "and it counts as delivered");
+});
 test("a corrected brief goes out as it is, and new notes start the count again", async () => {
   const ws = writtenUp(), { turn, send, woken } = await plugged(ws), wrong = BRIEF.replace("29535218", "29535219");
   for (const n of [1, 2]) {

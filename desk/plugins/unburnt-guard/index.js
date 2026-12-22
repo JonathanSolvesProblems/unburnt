@@ -132,9 +132,11 @@ export default {
       const why = found.map((p) => p.say).join("; ");
       if (found.length && !fix && hold("brief", found.map((p) => p.kind), [
         `your answer was not sent to the reporter, because ${why}.`,
-        digest && `What the tools found:\n${digest}`,
-        (owed ? "Write the whole brief again as your answer, in the order step 5 of the skill gives, with the MEDIA lines last." : "Answer the reporter again.")
+        digest && !(owed && facts.draft) && `What the tools found:\n${digest}`,
+        (!owed ? "Answer the reporter again." : facts.draft ? "Your answer now is the brief below, as `unburnt notes` laid it out: send it as it stands, or say a thing better where you know better."
+          : "Write the whole brief again as your answer, in the order step 5 of the skill gives, with the MEDIA lines last.")
         + " Copy numbers and file names from the notes or leave them out. No announcement and no word about this check: the reporter reads only what you write next.",
+        owed && facts.draft,
       ].filter(Boolean).join("\n\n"))) return;
       if (!found.length) {
         if (owed) delivered(key, facts);
@@ -180,7 +182,9 @@ export default {
           payload = { ...payload, text: payload.text.split("\n").filter((l) => !gone.has(flat(l))).join("\n") };
           under(`I took ${gone.size} line${gone.size > 1 ? "s" : ""} out of this brief, because ${was.fix.why}.${rows ? " From the tools' notes instead:" : ""}`, rows);
         } else if (was.fix) under("the agent left this out, so I add it from the tools' notes.", rows);
-        else if (was.why) under(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? " What the tools found:" : ""}`, was.digest);
+        else if (was.why && was.facts?.draft) { // a brief that is right, instead of a wrong one with a warning under it
+          payload = { ...payload, text: `${was.digest || was.facts.digest}\n\n_Desk guard: this is the brief as the tools laid it out. The agent's own had something in it that I could not mend: ${was.why}._` };
+        } else if (was.why) under(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? " What the tools found:" : ""}`, was.digest);
         if (was.facts) delivered(key, was.facts);
         else last.delete(key);
       }

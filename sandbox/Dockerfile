@@ -4,6 +4,15 @@ FROM ghcr.io/nvidia/openshell-community/sandboxes/base:latest
 
 USER root
 ENV DEBIAN_FRONTEND=noninteractive
+
+# The base image is made for coding agents: OpenCode, Copilot, Codex and Claude Code, npm's cache, a compiler, Git,
+# Node. None of it opens a document, a box for hostile files is better off without it, and OpenShell copies the
+# whole image in for every new conversation: 1.6 GB without them, 4.6 GB with.
+RUN rm -rf /usr/lib/node_modules /root/.npm /root/.cache /root/.local /root/.claude /root/.claude.json \
+      /usr/local/bin/claude /usr/local/bin/uv /usr/local/bin/python /usr/local/bin/python3 \
+      /sandbox/.uv /sandbox/.venv /sandbox/.claude /sandbox/.agents \
+    && find /usr/bin -xtype l -delete \
+    && apt-get purge -y -qq --auto-remove nodejs gh git build-essential 'gcc*-x86-64-linux-gnu' 'g++*' 'cpp*' binutils
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
       libimage-exiftool-perl mat2 poppler-utils qpdf ghostscript zbar-tools \
@@ -13,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Python tools for the dots decoder and document inspection, in a venv every user can read.
 # Built on the system Python in /usr: the base image's own Python lives under /sandbox, which
 # OpenClaw replaces with the synced workspace, so a venv built on it loses its interpreter.
-RUN /usr/bin/python3 -m venv /opt/unburnt && /opt/unburnt/bin/pip install --no-cache-dir \
+RUN /usr/bin/python3 -m venv /opt/unburnt && /opt/unburnt/bin/pip install --no-cache-dir --timeout 90 --retries 8 \
       deda==2.0b4 opencv-python-headless pymupdf pypdf python-docx openpyxl pillow pillow-heif idna==3.19 \
     && /opt/unburnt/bin/pip uninstall -y opencv-python \
     && /opt/unburnt/bin/pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless \
