@@ -15,3 +15,6 @@ openclaw plugins enable unburnt-guard 2>&1 | tail -1
 # OpenClaw's memory plugin can go back over past sessions at night and write what it finds into the
 # workspace. On this desk that is tip content, so it stays off.
 openclaw config set plugins.entries.memory-core.config.dreaming.enabled false >/dev/null
+# Before it shortens a long conversation, OpenClaw has the agent write what matters to a memory file in
+# the workspace. In a run on a small model that was tip content too, and later sessions would read it.
+openclaw config set agents.defaults.compaction.memoryFlush.enabled false >/dev/null

@@ -32,15 +32,16 @@ Your job is to protect the source and the reporter, and to say plainly what you 
 
 ## Procedure
 
-Work in few commands: one exec for the scan, one exec that runs every clean command you
-decided on (one per line), one exec or write per batch of notes. Read the scan output in full
-before deciding anything.
+Four commands do the mechanical work: `scan`, `clean`, `read`, `notes`. Yours are the decisions
+between them: how to copy each file, what the reporter should do about it, and what they must hear
+first. Read each command's whole output before the next one.
 
 1. Inspect everything new:
 
        unburnt scan tips/inbox --save tips/reports
 
-2. For each file, decide how to make a safe copy, based on what the inspector found:
+2. Decide how to make a safe copy of each file, from what the inspector found, and run all the
+   clean commands in one exec, one per line:
 
    - **pixels**: the file has any `call_home`, `ai_instruction`, `hidden_content` or
      `qr_code` finding, or it is a Word, Excel, PowerPoint, web page, SVG or email file.
@@ -52,18 +53,15 @@ before deciding anything.
          unburnt clean tips/inbox/<file> --mode pixels --out tips/clean
 
    - **strip**: only when the file has no high finding at all and the reporter needs the
-     original format (a spreadsheet to sort, a text to quote). Keeps the layout, removes
-     metadata.
+     original format (a spreadsheet to sort, a text to quote), or for a photo whose only
+     problem is its metadata. Keeps the layout, removes metadata.
 
          unburnt clean tips/inbox/<file> --mode strip --out tips/clean
 
-   - **quarantine**: the file cannot be rendered, or a clean copy still fails its check.
-     Move nothing; list it as quarantined and ask the reporter how to proceed.
-
    `unburnt clean` inspects its own output and prints `verify <copy>: N high findings remain`.
-   If N is above 0 after strip, run pixels. If it is still above 0, quarantine the file.
-   `verify <copy>: could not finish checking the copy` counts as a failed check, the same as
-   N above 0: the copy was not proven clean, so it is not safe to hand over.
+   If N is above 0 after strip, run pixels. If it is still above 0, if the check could not
+   finish, or if the file cannot be rendered, the file is quarantined: move nothing, hand over no
+   copy, and ask the reporter how to proceed.
 
 3. Find what the words themselves give away. A safe copy keeps them, so the reporter has to
    know before quoting: a date only a few people knew, a meeting with three attendees, a job
@@ -72,31 +70,41 @@ before deciding anything.
        unburnt read tips/inbox --save tips/reports
 
    This has every sentence of every file read by a model on this computer, and prints the ones
-   that point to the source. Lines marked `maybe:` are weaker. Leave out a line only when the
-   text around it shows it does not point to the sender. If it prints `NOT FULLY READ`, say in
-   the note that a person has to read that file. If it cannot reach the model at all, use the
-   text excerpts in the scan output, and say in the note that only the first 900 characters
-   were read.
+   that point to the source. Lines marked `maybe:` are weaker. If it cannot reach the model at
+   all, carry on: the notes will say that nobody has read the words.
 
-4. Write one note per file to `tips/notes/<file>.md`:
+4. Write the notes. The tool copies every finding, address, serial and quote into one note per
+   file, exactly as found, so you do not have to:
 
-       # <file>
-       Safe copy: tips/clean/<copy> (pixels)
-       Would have called home: <what, where in the file, to which address>
-       Could identify the source: <every one the inspector found: names, serials, GPS, dots, IDs>
-       Written to an AI: <the text, quoted>
-       In the words: <each sentence from step 3, quoted, and what it gives away>
+       unburnt notes tips/inbox
 
-   Write `nothing found` on a line that has nothing. Name the mode you used, or write
-   `QUARANTINED` and why. Copy addresses and numbers exactly as the inspector printed them.
+   It prints one line per file. Then write your part to `tips/advice.txt`, one line for every
+   file: the file's name, a colon, and one sentence that tells the reporter what to do with it
+   (quote it or paraphrase it, whom it could expose, what to check with the source first). Use
+   what the tool printed for that file and nothing else. No numbers or quotes unless they are in
+   that file's findings.
+
+       07-hr-complaint.docx: Do not quote the part about the night shifts; only one person could have written it.
+       b1-press-release.txt: Public already, safe to quote.
+
+   Run `unburnt notes tips/inbox` again. It puts your sentence at the top of each note. If it
+   says a line was left out or is missing, fix that line and run it once more.
+
+5. Reply. The reply is your final message: just write it, no tool sends it. Something the reporter
+   can read in a minute, in this order:
+
+   - One line of counts, from the `NOTES:` line: files, safe copies ready, quarantined.
+   - The three things most likely to expose the source, worst first, each with its file name and
+     the fact itself. What names one person or one place comes first (a serial number and a time,
+     a position, a name in the metadata, a sentence only one person could have written). A file
+     that would have called home comes after those. If printer dots were decoded, give the printer
+     serial and the print time, and say the safe copy has them removed.
+   - What a person has to decide, or read themselves: quarantined files, files with no text, text
+     written to an AI.
+   - Every other file on one line: the ones with a safe copy and nothing serious.
 
    You cannot see what the sandbox blocked: the desk host posts OpenShell's own log in the
    thread after your reply. Do not claim anything was or was not blocked.
-
-5. Reply to the reporter with a short brief they can read in a minute: one line per file
-   (safe copy ready, or quarantined), then the three most serious risks across the batch,
-   then anything that needs a human decision. If printer tracking dots were decoded, give
-   the printer serial and the print time, and say the safe copy has them removed.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
    should read first, and their notes. Put each on its own line at the very end of the reply,

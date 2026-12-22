@@ -29,24 +29,37 @@ export function defang(text) {
 
 const inside = (p, root) => p === root || p.startsWith(root + path.sep);
 
-/** An attachment may only be a real file in one of the folders the desk hands over. */
-export function allowedAttachment(ref, workspace, folders = ["tips/clean", "tips/notes"], extraRoots = []) {
+/** An attachment may only be a real file in one of the folders the desk hands over.
+ *
+ * OpenClaw sometimes copies attachments into its own media folder (`staged`) before this runs, so the
+ * path no longer says where the file came from. Such a copy passes only if it is byte for byte a file
+ * from those folders. A link in them does not count: it could point at anything on the computer.
+ */
+export function allowedAttachment(ref, workspace, folders = ["tips/clean", "tips/notes"], staged = null) {
   let p = String(ref).trim();
   if (/^file:\/\/\//i.test(p)) p = decodeURIComponent(p.slice(7));
   if (/^[a-z][a-z0-9+.-]+:/i.test(p) || /^[\\/]{2}/.test(p)) return false;
   try {
     const real = fs.realpathSync(path.resolve(workspace, p));
-    if (!fs.statSync(real).isFile()) return false;
-    const roots = [...folders.map((f) => path.join(workspace, f)), ...extraRoots]
-      .filter((r) => fs.existsSync(r)).map((r) => fs.realpathSync(r));
-    return roots.some((r) => inside(real, r));
+    const st = fs.statSync(real);
+    if (!st.isFile()) return false;
+    const base = fs.realpathSync(workspace);
+    // A folder that is itself a link out of the workspace is not one of the desk's folders.
+    const roots = folders.map((f) => path.join(base, f)).filter((r) => fs.existsSync(r) && fs.realpathSync(r) === r);
+    if (roots.some((r) => inside(real, r))) return true;
+    if (!staged || !fs.existsSync(staged) || !inside(real, fs.realpathSync(staged))) return false;
+    const bytes = fs.readFileSync(real);
+    return roots.some((r) => walk(r).some((f) => {
+      const have = fs.lstatSync(path.join(r, f));
+      return have.isFile() && have.size === st.size && fs.readFileSync(path.join(r, f)).equals(bytes);
+    }));
   } catch {
     return false;
   }
 }
 
 /** Rewrite one outgoing reply. Returns the safe payload and what was taken out of it. */
-export function guardReply(payload, { workspace, extraRoots = [], notices = [] }) {
+export function guardReply(payload, { workspace, staged = null, notices = [] }) {
   const out = { ...payload };
   const removed = [];
   if (typeof out.text === "string") {
@@ -56,7 +69,7 @@ export function guardReply(payload, { workspace, extraRoots = [], notices = [] }
   }
   const media = [...(Array.isArray(out.mediaUrls) ? out.mediaUrls : []), ...(out.mediaUrl ? [out.mediaUrl] : [])];
   if (media.length) {
-    const ok = [...new Set(media)].filter((m) => allowedAttachment(m, workspace, undefined, extraRoots));
+    const ok = [...new Set(media)].filter((m) => allowedAttachment(m, workspace, undefined, staged));
     const bad = new Set(media).size - ok.length;
     delete out.mediaUrl;
     delete out.mediaUrls;

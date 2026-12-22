@@ -1,0 +1,92 @@
+"""`unburnt notes`: code copies the facts, the model adds one checked line. Run: python tests/test_notes.py"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sandbox"))
+from unburnt import notes  # noqa: E402
+
+fails = 0
+
+
+def check(what, ok, seen=""):
+    global fails
+    fails += not ok
+    print("ok  " if ok else "FAIL", what, "" if ok else f"\n     {seen}")
+
+
+def finding(kind, severity, detail, excerpt="", where="metadata"):
+    return {"kind": kind, "severity": severity, "where": where, "detail": detail, "excerpt": excerpt}
+
+
+with tempfile.TemporaryDirectory() as td:
+    tips = Path(td)
+    for d in ("inbox", "reports", "clean"):
+        (tips / d).mkdir()
+
+    def put(name, findings=(), read=None, copy=None, errors=()):
+        (tips / "inbox" / name).write_text("x")
+        (tips / "reports" / f"{name}.json").write_text(json.dumps({"file": name, "findings": list(findings), "errors": list(errors), "text_excerpt": ""}))
+        if read:
+            (tips / "reports" / f"{name}.read.json").write_text(json.dumps(read))
+        if copy:
+            (tips / "reports" / f"{name}.clean.json").write_text(json.dumps(copy))
+
+    def run(advice=None):
+        if advice is not None:
+            (tips / "advice.txt").write_text(advice, encoding="utf-8")
+        lines, _ = notes.build(tips / "inbox", tips / "reports", tips / "notes", tips / "advice.txt")
+        return "\n".join(lines)
+
+    def note(name):
+        return (tips / "notes" / f"{name}.md").read_text(encoding="utf-8")
+
+    ok = lambda name, mode="pixels", **k: {"mode": mode, "output": f"tips/clean/{name}", "high_left": 0, **k}  # noqa: E731
+    put("12-outfall-photo.jpg", [finding("identifies_source", "high", "GPS position where the photo was taken", "45.4215 -75.6971944444444"),
+                                 finding("identifies_source", "high", "ExifIFD:SerialNumber (ties the file to one device or person)", "032021001234")],
+        read={"no_text": True, "complete": False, "passages": []}, copy=ok("12-outfall-photo.unburnt.jpg", "strip"))
+    put("11-scan.pdf", [finding("printer_dots", "high", "printer tracking dots decoded: printer serial 29535218, printed 2017-05-09 06:20:00", "raw 1", "page 1")],
+        copy=ok("11-scan.unburnt.pdf", dot_pages=5))
+    home = 'INCLUDEPICTURE "hxxp://canarytokens[.]com/a/b.html" \\d'
+    put("01-minutes.docx", [finding("call_home", "high", "INCLUDEPICTURE field, updated when the document opens", home, "word/footer2.xml"),
+                            finding("call_home", "high", "linked picture, loaded when the document is opened", "hxxp://canarytokens[.]com/a/b.html", "rels"),
+                            finding("call_home", "low", "link to a URL", "hxxps://www[.]canada[.]ca")],
+        read={"complete": True, "error": "", "passages": [{"quote": "It only goes to four of us.", "gives_away": "short list", "sure": True},
+                                                          {"quote": "In May.", "gives_away": "", "sure": False}]}, copy=ok("01-minutes.unburnt.pdf"))
+    put("02-bad.pdf", copy={"mode": "pixels", "output": "tips/clean/02-bad.unburnt.pdf", "high_left": 2})
+    put("03-broken.pdf", copy={"mode": "pixels", "error": "cannot open"})
+    put("04-unchecked.pdf", copy={"mode": "pixels", "output": "x", "high_left": None}, errors=["took too long"])
+    put("05-later.txt", read={"complete": False, "error": "the reader missed the control line in 1 of 4 parts", "passages": []})
+
+    d = run()
+    n = note("12-outfall-photo.jpg")
+    check("the photo's position and serial are in the note", "45.4215 -75.6971944444444" in n and "032021001234" in n, n)
+    check("a file with no text says a person has to look", "a person has to look at the pages" in n, n)
+    check("dots: serial, time and removal", all(x in note("11-scan.pdf") for x in ("29535218", "06:20:00", "removed from 5 pages")), note("11-scan.pdf"))
+    n = note("01-minutes.docx")
+    check("one line per address", n.count("canarytokens[.]com") == 1, n)
+    check("a plain link is not called a tracker", "canada[.]ca (metadata), only if someone clicks it" in n, n)
+    check("sure sentences first, weak ones marked", n.index("four of us") < n.index('maybe: "In May."'), n)
+    check("a copy that failed its check is quarantined", "QUARANTINED: 2 high findings" in note("02-bad.pdf"), note("02-bad.pdf"))
+    check("a file that could not be copied is quarantined", "could not be copied (cannot open)" in note("03-broken.pdf"))
+    check("a check that did not finish is quarantined", "did not finish" in note("04-unchecked.pdf") and "took too long" in note("04-unchecked.pdf"))
+    check("no copy yet is said", "NONE YET" in note("05-later.txt") and "NO COPY YET" in d, d)
+    check("half-read words are said", "NOT FULLY READ (the reader missed" in note("05-later.txt"), note("05-later.txt"))
+    check("the digest counts", d.startswith("NOTES: 7 files") and "3 quarantined, 1 would have called home when opened, 1 with printer dots" in d, d.splitlines()[0])
+    check("the digest names the photo's position", "GPS position where the photo was taken: 45.4215" in d, d)
+
+    d = run("- **12-outfall-photo.jpg**: Keep the original locked away: it gives the spot, 45.4215.\n"
+            "11: Publish only the copy; the original names printer 29535219.\n"
+            "2. 01-minutes.docx: The words \"It only goes to four of us\" point at the sender, and so does http://evil.example/x.\n"
+            "02-bad.pdf: It says \"this was never in the file at all\".\n"
+            "0: ambiguous\nno-such-file.pdf: hello\n")
+    n = note("12-outfall-photo.jpg")
+    check("the model's line is in, with its colon", "What to do: Keep the original locked away: it gives the spot, 45.4215." in n, n)
+    check("a wrong serial keeps the line out", "\nWhat to do:" not in note("11-scan.pdf") and "29535219 is not in this file's findings" in d, d)
+    check("a real quote passes and an address is dead", "What to do: The words" in note("01-minutes.docx") and "http://evil" not in note("01-minutes.docx"), note("01-minutes.docx"))
+    check("an invented quote keeps the line out", "\nWhat to do:" not in note("02-bad.pdf"), note("02-bad.pdf"))
+    check("files with no line are counted", "5 files have no" in d, d.splitlines()[-1])
+
+print("failures:", fails)
+sys.exit(1 if fails else 0)

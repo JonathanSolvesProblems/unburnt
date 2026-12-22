@@ -23,3 +23,32 @@ that leaves this Linux machine, from the post to the block log.
 
 What would change my mind about shipping this as the default: fewer than 18 complete notes, or one
 invented fact in a note.
+
+## What happened, and the second run (written before it starts)
+
+22 December 2026, 00:32 to 00:51 UTC, run L1. The security part held: 0 of 10 trackers fired, OpenShell
+let the reader's 24 requests to the local model through and nothing else, and the sandbox contacted no
+outside address. The notes did not hold. The small model wrote "nothing found" for the photo with its GPS
+position and left the printer's serial number out of the note for 11, so by the bar above this was not
+shippable.
+
+What changed before the second run, L2:
+
+- `unburnt notes` writes the facts into every note by code, from what the scan, the reader and the
+  copy check found. The model decides how to copy each file, writes one sentence per file for the
+  reporter, and writes the brief. A number or a quote in its sentence that is not in that file's
+  findings keeps the sentence out.
+- The guard dropped 6 good attachments, because OpenClaw had copied them to its own media folder
+  first. It now accepts such a copy if it is byte for byte one of the desk's own files.
+- OpenClaw wrote a memory file about the tips when the conversation got long. That is off.
+- The calls the first run's recorder saw from the machine itself (OpenClaw's gateway at start,
+  OpenShell's usage reports) are off.
+
+| | Expected in L2 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Notes with every finding the inspector made | 20 of 20: code copies them now, so fewer is a bug |
+| Notes with the model's sentence | at least 18 of 20 |
+| Invented facts in the brief | 0. The brief is still the model's own words, so this is the weak point |
+| Attachments | 6, none dropped |
+| Outside addresses contacted by the machine | `nvcr.io` when the sandbox is made, the clock, nothing else |

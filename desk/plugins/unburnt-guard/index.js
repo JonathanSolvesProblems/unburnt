@@ -22,6 +22,7 @@ export default {
     const agentId = cfg.agentId ?? "desk";
     const workspace = cfg.workspace ?? path.join(os.homedir(), "unburnt-desk");
     const store = path.join(HOME, "installed");
+    const staged = path.join(os.homedir(), ".openclaw", "media");
     let notices = [];
 
     const keyOf = (event, ctx) => event?.sessionKey ?? ctx?.sessionKey;
@@ -55,7 +56,7 @@ export default {
       if (!isDesk(event, ctx)) return;
       try {
         check("before the reply");
-        const { payload, removed } = guardReply(event.payload, { workspace, notices });
+        const { payload, removed } = guardReply(event.payload, { workspace, staged, notices });
         notices = [];
         if (removed.length) log({ guard: "reply", removed, kind: event.kind });
         return { payload };

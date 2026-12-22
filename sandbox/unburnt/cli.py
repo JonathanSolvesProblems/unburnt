@@ -7,6 +7,8 @@
                                    read by a model on this computer (needs policies/reading.yaml)
   unburnt clean FILE --mode pixels|strip [--keep-dots] [--keep-qr] [--grayscale] [--out DIR]
                                    make a safe copy, then inspect the copy to prove it
+  unburnt notes DIR                one risk note per file, put together from everything above, with
+                                   the agent's own line per file taken from advice.txt
 """
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import clean, inspect_file
+from . import clean, inspect_file, notes
 
 READER = ["/opt/unburnt-reader/bin/python3", "-I", str(Path(__file__).with_name("reader.py"))]
 LONGEST = 60_000  # characters of one file the reader is given; the rest is reported as not read
@@ -71,6 +73,8 @@ def cmd_read(a) -> int:
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
         if len(text.strip()) < 40:
             print(f"READ {p.name}: no readable text in the file (a picture or a scan needs a person's eyes)\n")
+            if save:
+                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "no_text": True, "complete": False, "passages": []}), encoding="utf-8")
             continue
         run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
         try:
@@ -93,9 +97,17 @@ def cmd_read(a) -> int:
         print(inspect_file.defang("\n".join(lines)) + "\n")
         failed += bool(problems)
         if save:
+            res["error"] = "; ".join(problems)
             res = {"file": p.name, "complete": not problems, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
             (save / f"{p.name}.read.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0
+
+
+def copied(src: Path, out_dir: Path, **what) -> None:
+    """What became of a file, kept next to its report for `unburnt notes` (only where a desk keeps reports)."""
+    keep = out_dir.parent / "reports"
+    if keep.is_dir():
+        (keep / f"{src.name}.clean.json").write_text(json.dumps(inspect_file.defang_tree(what)), encoding="utf-8")
 
 
 def cmd_clean(a) -> int:
@@ -108,12 +120,15 @@ def cmd_clean(a) -> int:
             res = clean.strip(src, out_dir)
     except Exception as e:  # noqa: BLE001
         print(json.dumps({"mode": a.mode, "error": inspect_file.defang(str(e))}))
+        copied(src, out_dir, mode=a.mode, error=str(e)[:200])
         return 2
     print(json.dumps(inspect_file.defang_tree(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
     left = [f for f in v.findings if f.severity == "high"]
     name = Path(res["output"]).name
+    copied(src, out_dir, mode=a.mode, output=str(res["output"]), high_left=None if v.errors else len(left),
+           dot_pages=res.get("pages_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)
     if v.errors:  # a check that did not finish proves nothing: say so and fail
         print(f"verify {name}: could not finish checking the copy ({len(left)} high findings so far):\n"
               + inspect_file.defang("\n".join(f"! {e}" for e in v.errors)))
@@ -121,6 +136,14 @@ def cmd_clean(a) -> int:
     print(f"verify {name}: {len(left)} high findings remain"
           + ("" if not left else ":\n" + inspect_file.defang("\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
     return 0 if not left else 1
+
+
+def cmd_notes(a) -> int:
+    inbox = Path(a.dir)
+    root = inbox.parent
+    lines, _ = notes.build(inbox, Path(a.reports or root / "reports"), Path(a.out or root / "notes"), Path(a.advice or root / "advice.txt"))
+    print("\n".join(lines))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -148,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--grayscale", action="store_true")
     p.add_argument("--out")
     p.set_defaults(fn=cmd_clean)
+    p = sub.add_parser("notes")
+    p.add_argument("dir")
+    p.add_argument("--reports", help="where scan, read and clean kept their results (default: reports, next to DIR)")
+    p.add_argument("--advice", help="the agent's lines, one `file: sentence` per line (default: advice.txt, next to DIR)")
+    p.add_argument("--out", help="where the notes go (default: notes, next to DIR)")
+    p.set_defaults(fn=cmd_notes)
     a = ap.parse_args(argv)
     return a.fn(a)
 

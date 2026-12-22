@@ -42,6 +42,28 @@ test("only a real file in tips/clean or tips/notes can be attached", () => {
     assert.ok(!allowedAttachment("tips/clean/link.pdf", ws), "a link out of the folder");
   } catch (e) { if (e.code !== "EPERM") throw e; }
 });
+test("a copy OpenClaw staged passes only if it is byte for byte one of the desk's own files", () => {
+  const ws = desk(), staged = fs.mkdtempSync(path.join(os.tmpdir(), "media-"));
+  const put = (name, bytes) => { fs.writeFileSync(path.join(staged, name), bytes); return path.join(staged, name); };
+  fs.writeFileSync(path.join(ws, "tips/inbox/02.docx"), "an original");
+  const secret = path.join(staged, "..", path.basename(staged) + "-secret");
+  fs.writeFileSync(secret, "a secret");
+  const good = put("01---a.pdf", "x"), original = put("02---b.docx", "an original"), fetched = put("x---c.png", "fetched"), stolen = put("k---d", "a secret");
+  assert.ok(allowedAttachment(good, ws, undefined, staged));
+  assert.ok(!allowedAttachment(good, ws), "no staging folder was named");
+  for (const bad of [original, fetched, stolen, secret]) assert.ok(!allowedAttachment(bad, ws, undefined, staged), bad);
+  try {
+    fs.symlinkSync(secret, path.join(ws, "tips/notes/link.md"));
+    assert.ok(!allowedAttachment(stolen, ws, undefined, staged), "a link in tips/notes does not vouch for what it points to");
+  } catch (e) { if (e.code !== "EPERM") throw e; }
+});
+test("a folder that is a link does not open what it points to", () => {
+  const ws = desk(), out = fs.mkdtempSync(path.join(os.tmpdir(), "out-"));
+  fs.writeFileSync(path.join(out, "k"), "a secret");
+  fs.rmSync(path.join(ws, "tips/notes"), { recursive: true });
+  try { fs.symlinkSync(out, path.join(ws, "tips/notes")); } catch (e) { if (e.code === "EPERM") return; throw e; }
+  assert.ok(!allowedAttachment("tips/notes/k", ws));
+});
 test("a reply keeps its good attachment, loses the bad one and says so", () => {
   const ws = desk();
   const { payload, removed } = guardReply({ text: "Brief", mediaUrls: ["tips/clean/01.pdf", "https://t.example/x"], channelData: { a: 1 } }, { workspace: ws });
