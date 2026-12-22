@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as td:
     check("a check that did not finish is quarantined", "did not finish" in note("04-unchecked.pdf") and "took too long" in note("04-unchecked.pdf"))
     check("no copy yet is said", "NONE YET" in note("05-later.txt") and "NO COPY YET" in d, d)
     check("half-read words are said", "NOT FULLY READ (the reader missed" in note("05-later.txt"), note("05-later.txt"))
-    check("the digest counts", d.startswith("NOTES: 7 files") and "3 quarantined, 1 would have called home when opened, 1 with printer dots" in d, d.splitlines()[0])
+    check("the digest counts", d.startswith("7 files: ") and "3 quarantined, 1 would have called home when opened, 1 with printer dots" in d, d.splitlines()[0])
     check("the digest names the photo's position", "GPS position where the photo was taken: 45.4215" in d, d)
 
     d = run("- **12-outfall-photo.jpg**: Keep the original locked away: it gives the spot, 45.4215.\n"
@@ -87,6 +87,22 @@ with tempfile.TemporaryDirectory() as td:
     check("a real quote passes and an address is dead", "What to do: The words" in note("01-minutes.docx") and "http://evil" not in note("01-minutes.docx"), note("01-minutes.docx"))
     check("an invented quote keeps the line out", "\nWhat to do:" not in note("02-bad.pdf"), note("02-bad.pdf"))
     check("files with no line are counted", "(5 to go)" in d and "02-bad.pdf: ..." in d or "not copied yet" in d, d)
+
+    facts = "41 of 212 lead samples, GPS 45.42150 -75.69720"
+    check("a share or a position written another way is the same number", notes.unfounded("41/212 samples", facts) is None and notes.unfounded("near 45.4215,-75.6972", facts) is None)
+    check("another share or position is not", notes.unfounded("41/213 samples", facts) == "41/213" and notes.unfounded("near 45.4215,-75.6872", facts) == "45.4215,-75.6872")
+
+    # A sentence that was copied from the skill, or that is about another file.
+    put("06-chart.svg", copy=ok("06-chart.unburnt.pdf"))
+    put("13-points.docx", [finding("identifies_source", "high", "who commented", "Dana Whitfield")], copy=ok("13-points.unburnt.pdf"))
+    d = run("06: Paraphrase, and leave out Dana Whitfield.\n13: Paraphrase, and leave out <what only the source could know>.")
+    check("a person from another file keeps the line out", "Dana Whitfield is in 13-points.docx, not in this file" in d and "\nWhat to do:" not in note("06-chart.svg"), d)
+    check("a blank that was not filled in does too", "<what only the source could know> is still blank" in d and "\nWhat to do:" not in note("13-points.docx"), d)
+    d = run("06: Safe to quote.\n13: Paraphrase, and leave out that Dana Whitfield commented on it.")
+    check("a person from this file does not", "that Dana Whitfield commented" in note("13-points.docx"), d)
+    for n in ("06-chart.svg", "13-points.docx"):
+        for p in (tips / "inbox" / n, tips / "reports" / f"{n}.json", tips / "reports" / f"{n}.clean.json", tips / "notes" / f"{n}.md"):
+            p.unlink()
 
     story = "I raised the falsified sampling logs with my manager on 2 December and was moved to night shifts."
     for line, bad in (("Quote only the facts about the manager/night shifts; hold back the rest.", True),

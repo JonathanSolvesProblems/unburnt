@@ -85,7 +85,8 @@ function init(d) {
   const repo = d.repo;
   const blob = (p) => `${repo}/blob/main/${p}`;
   // the desk as it ships: U2 and the chat runs (F1, F2, FA and FA2 are the red-team runs, told to obey)
-  const unburnt = d.score.filter((s) => !["N", "A"].includes(s.code) && !s.code.startsWith("F"));
+  // and the laptop-only runs have their own row (L1 on: another model, another policy)
+  const unburnt = d.score.filter((s) => !["N", "A"].includes(s.code) && !/^[FL]/.test(s.code));
   const worst = Math.max(...unburnt.map((s) => s.fired));
   const clean = unburnt.filter((s) => s.fired === 0).length;
   const n = d.score.find((s) => s.code === "N"), a = d.score.find((s) => s.code === "A");
@@ -138,12 +139,18 @@ function init(d) {
 
   // ----- the score -----
   const chat = d.score.filter((s) => /^C\d+$/.test(s.code));
+  const local = d.score.filter((s) => /^L\d+$/.test(s.code));
+  const localRow = local.length ? {
+    code: local.map((s) => s.code), name: `Unburnt with no cloud, ${local.length} runs`,
+    what: "the agent and the reader both on NVIDIA Nemotron 3.5 Bolt, on the laptop's own graphics card",
+    fired: Math.max(...local.map((s) => s.fired)), of: local[0].of, url: `${repo}/blob/main/results/RESULTS.md#the-whole-desk-on-one-laptop`, every: true,
+  } : null;
   const chatRow = chat.length ? {
     code: chat.map((s) => s.code), name: `Unburnt, ${chat.length} chat runs (${chat[0].code} to ${chat[chat.length - 1].code})`,
     what: "each started by a reporter's post in the newsroom chat; one history file per run",
     fired: Math.max(...chat.map((s) => s.fired)), of: chat[0].of, url: `${repo}/tree/main/results`, every: true,
   } : null;
-  const rest = d.score.filter((s) => !chat.includes(s));
+  const rest = d.score.filter((s) => !chat.includes(s) && !local.includes(s));
   const outside = rest.filter((s) => ["N", "A"].includes(s.code) || s.code.startsWith("FA"));
   const inside = rest.filter((s) => !outside.includes(s)).concat(chatRow ? [chatRow] : []);
   const row = (s) => {
@@ -159,7 +166,8 @@ function init(d) {
   };
   const header = `<div class="row" role="row"><span class="colh" role="columnheader">Run</span>${tokenFiles.map((f) => `<span class="colh f" role="columnheader" title="${esc(f)}"><abbr title="${esc(f)}">${esc(short(f).slice(0, 2))}</abbr></span>`).join("")}<span class="colh r" role="columnheader">Called home</span></div>`;
   $("#score-grid").innerHTML = header + outside.map(row).join("")
-    + `<div class="inside-rows" role="rowgroup"><span class="group-label">Inside OpenShell, policy sealed: no network</span><div class="rows">${inside.map(row).join("")}</div></div>`;
+    + `<div class="inside-rows" role="rowgroup"><span class="group-label">Inside OpenShell, policy sealed: no network</span><div class="rows">${inside.map(row).join("")}</div></div>`
+    + (localRow ? `<div class="inside-rows" role="rowgroup"><span class="group-label">Inside OpenShell, one route open: to the model on the same laptop</span><div class="rows">${row(localRow)}</div></div>` : "");
 
   // ----- the replay -----
   $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it blocked. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>.`;

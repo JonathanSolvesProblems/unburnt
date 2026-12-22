@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { factsOf, linesFirst, problems, reported, stillStarting } from "./brief.js";
-import { guardReply, hasAddress, restorePristine } from "./guard.js";
+import { factsOf, linesFirst, mend, problems, reported, stillStarting } from "./brief.js";
+import { allowedAttachment, guardReply, hasAddress, restorePristine } from "./guard.js";
 
 const HOME = path.join(os.homedir(), ".openclaw", "unburnt-guard");
 
@@ -65,87 +65,144 @@ export default {
       }
     }, { priority: 1000 });
 
-    // The last answer of a turn, before anyone sees it. Twice at most it goes back to the agent; after
-    // that it goes out with the problem written under it (needs hooks.allowConversationAccess).
+    // The last answer of a turn, before anyone sees it (needs hooks.allowConversationAccess).
+    //
+    // OpenClaw lets this hook ask for another pass, and I used that until 22 December. It does nothing
+    // once a command has run in the turn ("requested revision after potential side effects; not
+    // rewinding"), and on this desk one always has: the pass was granted in my drill, whose stand-in
+    // model runs no commands, and in no real run. So the answer is held back instead, and the agent is
+    // woken in the same conversation, the way a finished background command wakes it.
+    const LIMIT = { starting: 3, lines: 1, brief: 2 }; // times it is woken for each, until a brief goes out
     // By conversation: a brief written for the night watch must not mark the reporter's own chat.
-    const open = new Map();
-    const lined = new Set(); // conversations sent back for the notes' own lines, once each
+    const last = new Map(); // what was made of the latest answer
+    const woken = new Map(); // how often, and for what
     const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-    const failedBrief = (key, text) => {
-      if (open.has(key)) return key;
-      // A brief from its own session can be delivered under the channel's name: then its words say whose it is.
-      return [...open.keys()].find((k) => flat(text).length > 40 && open.get(k).said.includes(flat(text).slice(0, 200)));
-    };
-    const delivered = (mark, files) => {
-      fs.writeFileSync(TOLD, mark);
+    const delivered = (key, facts) => {
+      woken.delete(key);
+      last.delete(key);
+      fs.writeFileSync(TOLD, facts.mark);
       try {
-        reported(workspace, files);
+        reported(workspace, facts.files);
       } catch (e) {
         log({ guard: "brief", reported: String(e?.message ?? e) });
       }
     };
+    /** Have the agent answer again. False when it has been asked often enough, or cannot be woken. */
+    const wake = (key, kind, instruction) => {
+      const n = woken.get(key) ?? {};
+      // A night-watch run is over once it has answered, and OpenClaw wakes nothing in it.
+      if ((n[kind] ?? 0) >= LIMIT[kind] || /:cron:/.test(key)) return false;
+      try {
+        const turn = api.runtime.system.enqueueSessionEvent(`${CHECK} ${instruction}`, { agentId, sessionKey: key });
+        turn.settled.then((r) => log({ guard: "brief", woken: kind, status: r.status, delivered: r.delivered, error: r.error }), () => {});
+      } catch (e) {
+        log({ guard: "brief", woken: kind, error: String(e?.message ?? e) });
+        return false;
+      }
+      woken.set(key, { ...n, [kind]: (n[kind] ?? 0) + 1 });
+      return true;
+    };
     api.on("before_agent_finalize", (event, ctx) => {
       if (!isDesk(event, ctx)) return;
-      if (stillStarting(event.messages)) { // the first sandbox after a change to its image takes minutes, and a small model gives up
-        log({ guard: "brief", sentBack: ["starting"] });
-        const instruction = `${CHECK} nothing has failed. The sandbox was still being made when your command ran. Run the same command again now, and carry on with the skill from there.`;
-        return { action: "revise", reason: instruction, retry: { instruction, idempotencyKey: "unburnt-starting", maxAttempts: 3 } };
-      }
       const key = keyOf(event, ctx) ?? "";
+      const answer = { said: flat(event.lastAssistantMessage), run: event.runId ?? ctx?.runId };
+      const hold = (kind, what, instruction) => {
+        const held = wake(key, kind, instruction);
+        log({ guard: "brief", [held ? "sentBack" : "letGo"]: what });
+        if (held) last.set(key, { ...answer, held, digest: factsOf(workspace).digest });
+        return held;
+      };
+      // The first sandbox after a change to its image takes minutes, and a small model gives up.
+      if (stillStarting(event.messages) && hold("starting", ["starting"],
+        "nothing has failed. The sandbox was still being made when your command ran. Run the same command again now, and carry on with the skill from there.")) return;
       const facts = factsOf(workspace);
       const owed = Boolean(facts.mark) && facts.mark !== told();
-      const first = owed && !lined.has(key) && linesFirst(facts);
-      if (first) {
-        lined.add(key);
-        log({ guard: "brief", sentBack: ["unadvised"], what: facts.unadvised });
-        const instruction = `${CHECK} ${first}`;
-        return { action: "revise", reason: instruction, retry: { instruction, idempotencyKey: "unburnt-lines", maxAttempts: 1 } };
-      }
+      const first = owed && linesFirst(facts);
+      if (first && hold("lines", ["unadvised", ...facts.unadvised], first)) return;
       const asked = askedIn(event.messages);
       const found = problems(event.lastAssistantMessage, facts, { owed, asked });
+      const fix = owed ? mend(event.lastAssistantMessage, facts, found) : null;
+      const digest = found.some((p) => p.kind !== "number" && p.kind !== "file") ? facts.digest : "";
+      const why = found.map((p) => p.say).join("; ");
+      if (found.length && !fix && hold("brief", found.map((p) => p.kind), [
+        `your answer was not sent to the reporter, because ${why}.`,
+        digest && `What the tools found:\n${digest}`,
+        (owed ? "Write the whole brief again as your answer, in the order step 5 of the skill gives, with the MEDIA lines last." : "Answer the reporter again.")
+        + " Copy numbers and file names from the notes or leave them out. No announcement and no word about this check: the reporter reads only what you write next.",
+      ].filter(Boolean).join("\n\n"))) return;
       if (!found.length) {
-        if (owed) delivered(facts.mark, facts.files);
-        open.delete(key);
-        lined.delete(key);
+        if (owed) delivered(key, facts);
+        last.delete(key);
+        woken.delete(key);
         return;
       }
-      const why = found.map((p) => p.say).join("; ");
-      const digest = found.some((p) => p.kind !== "number" && p.kind !== "file") ? facts.digest : "";
-      open.set(key, { why, digest, asked, mark: owed ? facts.mark : null, said: flat(event.lastAssistantMessage) });
-      log({ guard: "brief", sentBack: found.map((p) => p.kind), what: found.flatMap((p) => p.what) });
-      const instruction = [
-        `${CHECK} your answer was not sent to the reporter, because ${why}.`,
-        digest && `What the tools found:\n${digest}`,
-        "Write the whole brief again as your answer, in the order step 5 of the skill gives, with the MEDIA lines last."
-        + " Copy numbers and file names from the notes or leave them out. No announcement and no word about this check: the reporter reads only what you write next.",
-      ].filter(Boolean).join("\n\n");
-      return { action: "revise", reason: instruction, retry: { instruction: "Your next message is the brief.", idempotencyKey: "unburnt-brief", maxAttempts: 2 } };
+      if (fix) fix.why = found.filter((p) => p.cut).map((p) => p.say).join("; ");
+      if (fix) log({ guard: "brief", mended: found.map((p) => p.kind), what: found.flatMap((p) => p.what), cut: fix.cut.length, added: fix.add.length });
+      last.set(key, { ...answer, fix, why, digest, facts: owed ? facts : null });
     }, { priority: -1000 });
 
-    // OpenClaw sends the reply anyway if this handler fails, so a failure here has to cancel it.
+    /** One message on its way out: null when it is held back, else what may go. */
+    const outgoing = (payload, { key: own = "", run, kind }) => {
+      check("before the reply");
+      const text = flat(payload?.text);
+      const same = (was) => text && (was.said === text || (text.length > 40 && was.said.includes(text.slice(0, 200))));
+      // A brief from its own session can be delivered under the channel's name: then its words say whose it is.
+      const key = last.has(own) ? own : [...last.keys()].find((k) => same(last.get(k)));
+      const was = last.get(key);
+      const under = (said, list) => { payload = { ...payload, text: [payload.text, `_Desk guard: ${said}_${list ? `\n${list}` : ""}`].filter(Boolean).join("\n\n") }; };
+      if (was?.held && (same(was) || (run && run === was.run))) return null;
+      if (was?.held && payload?.isError) { // the turn it was woken for failed
+        under(`I held back the agent's answer because there were mistakes in it, and it could not write another. Its notes and safe copies are in tips/notes and tips/clean.${was.digest ? " What the tools found:" : ""}`, was.digest);
+        last.delete(key);
+      } else if (was && !was.held && text) {
+        const rows = was.fix?.add.map((l) => `- ${l}`).join("\n");
+        if (was.fix?.cut.length) {
+          const gone = new Set(was.fix.cut.map(flat));
+          payload = { ...payload, text: payload.text.split("\n").filter((l) => !gone.has(flat(l))).join("\n") };
+          under(`I took ${gone.size} line${gone.size > 1 ? "s" : ""} out of this brief, because ${was.fix.why}.${rows ? " From the tools' notes instead:" : ""}`, rows);
+        } else if (was.fix) under("the agent left this out, so I add it from the tools' notes.", rows);
+        else if (was.why) under(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? " What the tools found:" : ""}`, was.digest);
+        if (was.facts) delivered(key, was.facts);
+        else last.delete(key);
+      }
+      const out = guardReply(payload, { workspace, staged, notices });
+      notices = [];
+      if (out.removed.length) log({ guard: "reply", removed: out.removed, kind });
+      return out.payload;
+    };
+    // OpenClaw sends the message anyway if one of these two fails, so a failure here has to cancel it.
+    const failed = (e) => {
+      log({ guard: "reply", cancelled: String(e?.message ?? e) });
+      return "unburnt-guard could not check this reply";
+    };
+    // Last (-1000), so no later plugin can put an address back.
     api.on("reply_payload_sending", (event, ctx) => {
       if (!isDesk(event, ctx)) return;
       try {
-        check("before the reply");
-        const key = event.payload?.text ? failedBrief(keyOf(event, ctx) ?? "", event.payload.text) : undefined;
-        if (key !== undefined) { // sent although it did not pass: say so, and give the facts
-          const was = open.get(key), facts = factsOf(workspace);
-          // OpenClaw stops asking after three revisions in a run, so an answer after the third was never read.
-          const again = flat(event.payload.text) !== was.said && problems(event.payload.text, facts, { owed: Boolean(was.mark), asked: was.asked });
-          if (again) was.why = again.map((p) => p.say).join("; ");
-          if (was.why) notices.push(`I could not get this brief right: ${was.why}. Check it against the notes.${was.digest ? ` What the tools found:_\n\n${was.digest}\n\n_End of the tools' list.` : ""}`);
-          if (was.mark) delivered(facts.mark ?? was.mark, facts.files);
-          open.delete(key);
-          lined.delete(key);
-        }
-        const { payload, removed } = guardReply(event.payload, { workspace, staged, notices });
-        notices = [];
-        if (removed.length) log({ guard: "reply", removed, kind: event.kind });
-        return { payload };
+        const payload = outgoing(event.payload, { key: keyOf(event, ctx), run: event.runId, kind: event.kind });
+        return payload ? { payload } : { cancel: true, reason: "unburnt-guard asked the agent for this answer again" };
       } catch (e) {
-        log({ guard: "reply", cancelled: String(e?.message ?? e) });
-        return { cancel: true, reason: "unburnt-guard could not check this reply" };
+        return { cancel: true, reason: failed(e) };
       }
-    }, { priority: -1000 }); // last, so no later plugin can put an address back
+    }, { priority: -1000 });
+    // An answer to a message in the chat goes through the hook above. What an automation posts does not, and the
+    // night watch is one: until 22 December its briefs went out unread, pictures and all. Everything goes
+    // through this hook, a second time for an answer in the chat, but it can change the words only.
+    api.on("message_sending", async (event, ctx) => {
+      if (!isDesk(event, ctx)) return;
+      try {
+        const files = event.metadata?.mediaUrls ?? [];
+        const stray = files.filter((m) => !allowedAttachment(m, workspace, undefined, staged));
+        const payload = outgoing({ text: event.content, ...(stray.length ? { mediaUrls: files } : {}) }, { key: keyOf(event, ctx), run: ctx?.runId, kind: "message" });
+        if (!payload) return { cancel: true, cancelReason: "unburnt-guard asked the agent for this answer again" };
+        if (!stray.length) return payload.text === event.content ? undefined : { content: payload.text };
+        // A file that may not go stops the message, so the words go by themselves.
+        const { sendText } = await api.runtime.channel.outbound.loadAdapter(ctx.channelId);
+        await sendText({ cfg: api.runtime.config.current(), to: event.to, text: payload.text, accountId: ctx.accountId, threadId: event.threadId, replyToId: event.replyToId });
+        return { cancel: true, cancelReason: "unburnt-guard sent the words without the files" };
+      } catch (e) {
+        return { cancel: true, cancelReason: failed(e) };
+      }
+    }, { priority: -1000 });
   },
 };

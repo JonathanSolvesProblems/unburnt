@@ -93,23 +93,24 @@ first. Read each command's whole output before the next one.
    paraphrase or hold it back, whom it could expose, what to ask the source first. What points at the
    source is never to be quoted or published, and nobody goes looking for the source: never advise to
    identify, trace or verify a sender. Say what to do, not what was found: the findings are already
-   in the note. Give the lines for all the files in
-   one command:
+   in the note. Give the lines for all the files in one command. `<...>` marks what you fill in, from
+   that file and no other:
 
        unburnt notes tips/inbox --advice - <<'END'
-       ward-rota.docx: Paraphrase, and leave out who swapped with whom; only those two knew. Ask the source who else has this version.
-       open-letter.pdf: Published already, safe to quote.
+       <file>: Paraphrase, and leave out <what only a few people could know>. Ask the source <what to settle first>.
+       <file>: Hold back until <what has to happen>, because <whom it exposes>.
+       <file with nothing in it>: Safe to quote.
        END
 
-   A line is left out, and it says so, when it holds a number or a quote that is not in that file's
-   findings. For a file that points at someone, a line that says it is safe to quote or low risk, that
+   A line is left out, and it says so, when it holds a blank, or a number, a quote or a person that is
+   not in that file. For a file that points at someone, a line that says it is safe to quote or low risk, that
    sends out what points at the source, or that goes after them, is replaced by the desk's own. Run the
    command again with only the lines it still asks for.
 
 5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
    announcement. Something the reporter can read in a minute, in this order:
 
-   - One line of counts, from the `NOTES:` line: files, safe copies ready, quarantined.
+   - One line of counts, the first line `unburnt notes` printed: files, safe copies ready, quarantined.
    - The three things most likely to expose the source, worst first, each with its file name, the
      fact itself (the serial and the print time, the position, the name, the sentence) and what to
      do about it. What names one person or one place comes before a file that would have called
@@ -124,8 +125,8 @@ first. Read each command's whole output before the next one.
 
    You cannot see what the sandbox blocked: the desk host posts OpenShell's own log in the
    thread after your reply. Do not claim anything was or was not blocked. Copy every number and file
-   name from what the tools printed: the desk checks the brief against the notes, and sends it back
-   to you when they disagree.
+   name from what the tools printed: the desk checks the brief against the notes, and asks you for it
+   again when they disagree.
 
 6. When you are replying in a chat, attach the safe copies of the three files the reporter
    should read first, and their notes. `unburnt notes` prints those lines last: copy them too, or

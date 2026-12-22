@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { factsOf, linesFirst, problems, reported, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
+import { factsOf, linesFirst, mend, problems, reported, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
 import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine, unexpected } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
@@ -285,49 +285,159 @@ test("nothing is written or read through a link the sandbox left", (t) => {
   assert.ok(!fs.existsSync(path.join(out, ".told.json")), "not into a linked folder either");
   assert.equal(factsOf(ws).digest, "");
 });
-test("a brief that failed in one conversation does not mark another's reply", async () => {
-  const ws = writtenUp(), home = fs.mkdtempSync(path.join(os.tmpdir(), "home-")), was = [process.env.HOME, process.env.USERPROFILE];
+/** The plugin with a stand-in for OpenClaw: `turn` ends a turn with an answer, `send` sends one, `woken` holds what the agent was asked. */
+async function plugged(ws, { wakes = true } = {}) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "home-")), was = [process.env.HOME, process.env.USERPROFILE], on = {}, woken = [], alone = [];
   process.env.HOME = process.env.USERPROFILE = home;
   try {
-    const plugin = (await import("../desk/plugins/unburnt-guard/index.js")).default, on = {};
-    takePristine(ws, path.join(os.homedir(), ".openclaw/unburnt-guard/installed"));
-    plugin.register({ pluginConfig: { workspace: ws }, on: (name, fn) => { on[name] = fn; } });
-    const night = "agent:desk:cron:1", chat = "agent:desk:mattermost:2";
-    const bad = "Four files came in overnight and I have looked at all of them for you, they are fine.";
-    const send = (sessionKey, text) => on.reply_payload_sending({ sessionKey, payload: { text } }, {}).payload.text;
-    assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: bad, messages: [] }, {}).action, "revise");
-    assert.equal(send(chat, "The photo is the one that worries me most."), "The photo is the one that worries me most.");
-    assert.match(send("agent:desk:mattermost:channel", bad), /could not get this brief right/, "delivered under the channel's name, it is still marked");
-    assert.equal(send(night, "Good morning."), "Good morning.", "and only once");
-    assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: bad, messages: [] }, {}), undefined, "no second brief is owed for the same notes");
-    fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), "more");
-    assert.equal(on.before_agent_finalize({ sessionKey: night, lastAssistantMessage: BRIEF, messages: [] }, {}), undefined);
-    assert.equal(send(night, BRIEF), BRIEF);
-    assert.ok(fs.existsSync(path.join(ws, "tips/reports/.told.json")));
+    const plugin = (await import(`../desk/plugins/unburnt-guard/index.js?${home}`)).default;
+    takePristine(ws, path.join(home, ".openclaw/unburnt-guard/installed"));
+    plugin.register({ pluginConfig: { workspace: ws }, on: (name, fn) => { on[name] = fn; }, runtime: { config: { current: () => ({}) },
+      channel: { outbound: { loadAdapter: async () => ({ sendText: async (m) => { alone.push(m); } }) } }, system: { enqueueSessionEvent: (said, to) => {
+      if (!wakes) throw new Error("no such session");
+      woken.push({ said, to });
+      return { settled: Promise.resolve({ status: "ok", delivered: true }) };
+    } } } });
   } finally {
     [process.env.HOME, process.env.USERPROFILE] = was;
   }
+  let run = 0;
+  const turn = (text, { key = "a", messages = [] } = {}) => { on.before_agent_finalize({ runId: `r${++run}`, sessionKey: key, lastAssistantMessage: text, messages }, {}); };
+  const send = (text, { key = "a", payload = {}, runId = `r${run}` } = {}) => {
+    const r = on.reply_payload_sending({ runId, sessionKey: key, kind: "final", payload: { text, ...payload } }, {});
+    return r.cancel ? null : r.payload.text;
+  };
+  /** What an automation posts, or a chat answer the second time: the text that goes out, or null. */
+  const post = async (text, { key = "a", files = [] } = {}) => {
+    const r = await on.message_sending({ to: "channel:1", content: text, metadata: { mediaUrls: files } }, { channelId: "mattermost", sessionKey: key });
+    return r?.cancel ? null : r?.content ?? text;
+  };
+  return { turn, send, post, woken, alone };
+}
+test("what the night watch posts is read like an answer in the chat", async () => {
+  const ws = writtenUp(), { turn, post, woken, alone } = await plugged(ws), key = "agent:desk:cron:7:run:1";
+  assert.equal(await post("See ![r](https://t.example/x.png)", { key }), "See [r](hxxps://t[.]example/x.png)");
+  turn("Now compiling the summary.", { key });
+  const out = await post("Now compiling the summary.", { key: undefined });
+  assert.equal(woken.length, 0, "there is nothing to wake");
+  assert.match(out, /^Now compiling the summary\.\n\n_Desk guard: I could not get this brief right: it names 0 of the 4 files/);
+  const good = path.join(ws, "tips/clean/01.pdf"), bad = path.join(ws, "tips/inbox/07-hr.docx");
+  assert.equal(await post("Two files.", { key, files: [good] }), "Two files.");
+  assert.equal(alone.length, 0);
+  assert.equal(await post("Two files. http://t.example/", { key, files: [good, bad] }), null, "an original stops the message");
+  assert.match(alone[0].text, /^Two files\. hxxp:\/\/t\[\.\]example\/\n\n_Desk guard: I left out 1 attachment/);
+  assert.equal(alone[0].to, "channel:1");
 });
-test("a brief with no advice in the notes goes back for that first, once", async () => {
-  const ws = writtenUp(""), home = fs.mkdtempSync(path.join(os.tmpdir(), "home-")), was = [process.env.HOME, process.env.USERPROFILE];
-  process.env.HOME = process.env.USERPROFILE = home;
-  try {
-    const plugin = (await import("../desk/plugins/unburnt-guard/index.js?second")).default, on = {};
-    takePristine(ws, path.join(os.homedir(), ".openclaw/unburnt-guard/installed"));
-    plugin.register({ pluginConfig: { workspace: ws }, on: (name, fn) => { on[name] = fn; } });
-    const end = (text) => on.before_agent_finalize({ sessionKey: "a", lastAssistantMessage: text, messages: [] }, {});
-    const send = (text) => on.reply_payload_sending({ sessionKey: "a", payload: { text } }, {}).payload.text;
-    assert.match(end(BRIEF).retry.instruction, /4 of the notes have no line/);
-    const wrong = BRIEF.replace("29535218", "29535219");
-    assert.match(end(wrong).reason, /29535219 is in none/, "then the brief is judged as it is");
-    assert.equal(send(BRIEF), BRIEF, "an answer after the last revision is read as it goes out");
+test("an answer in the chat goes through both hooks and is mended once", async () => {
+  const { turn, send, post } = await plugged(writtenUp()), wrong = LINES.replace("29535218", "29535219");
+  turn(wrong);
+  const out = send(wrong);
+  assert.equal(await post(out), out);
+  turn("Now compiling the summary.");
+  assert.equal(await post("The model did not answer."), "The model did not answer.");
+});
+const LINES = ["4 files, 3 safe copies.", "1. 12-photo.jpg: taken at 45.4215, -75.6972. Leave the place out.", "2. 11-scan.pdf: printer serial 29535218. Do not print the serial.",
+  "07-hr.docx: would have called home. Paraphrase it.", "b1.txt: no safe copy, quarantined.", "", "MEDIA:tips/clean/01.pdf"].join("\n");
+const mended = (said) => { const f = factsOf(writtenUp()); return mend(said, f, problems(said, f, { owed: true })); };
+test("one bad line is cut, and the tools' own words take its place", () => {
+  assert.deepEqual(problems(LINES, factsOf(writtenUp()), { owed: true }), []);
+  const serial = mended(LINES.replace("29535218", "29535219"));
+  assert.deepEqual(serial.cut, ["2. 11-scan.pdf: printer serial 29535219. Do not print the serial."]);
+  assert.match(serial.add.join("\n"), /^11-scan\.pdf: printer tracking dots decoded: printer serial 29535218/);
+  const quote = mended(LINES.replace("\n\nMEDIA", "\n12-photo.jpg: **Safe to quote**, no source risk.\n\nMEDIA"));
+  assert.deepEqual(quote, { cut: ["12-photo.jpg: **Safe to quote**, no source risk."], add: [] }, "the file still has its good line");
+  assert.deepEqual(mended(LINES.replace("4 files,", "Identify the sender first.\n4 files,")), { cut: ["Identify the sender first."], add: [] });
+  assert.match(mended(LINES.replace("b1.txt: no safe copy", "b1.txt: 4 of 88123 rows, no safe copy")).add.join(), /quarantined: b1\.txt/);
+  assert.deepEqual(mended(LINES.replace("Leave the place out.", "\n   Quote it.")).cut, ["   Quote it."], "advice on a line of its own");
+});
+test("a brief that needs more than that goes back to the agent", () => {
+  assert.equal(mended("Now compiling the summary."), null);
+  assert.equal(mended(BRIEF.replace("29535218", "29535219")), null, "one line about four files is not cut");
+  assert.equal(mended(`${LINES}\n${LINES}`), null, "twice");
+  assert.equal(mended(LINES + "\nMinutes-9.docx: hold.".repeat(1) + Array.from({ length: 7 }, (_, i) => `\nRow 8812${i}.`).join("")), null, "too much");
+});
+test("the reporter sees which lines went and why", async () => {
+  const { turn, send, woken } = await plugged(writtenUp()), wrong = LINES.replace("29535218", "29535219");
+  turn(wrong);
+  const out = send(wrong.replace("\n\nMEDIA:tips/clean/01.pdf", ""));
+  assert.equal(woken.length, 0);
+  assert.ok(!/29535219\. Do not/.test(out), out);
+  assert.match(out, /I took 1 line out of this brief, because 29535219 is in none of the notes\. From the tools' notes instead:_\n- 11-scan\.pdf: .*29535218/);
+});
+test("a brief with a mistake in it is held back and the agent woken, twice at most", async () => {
+  const { turn, send, woken } = await plugged(writtenUp()), wrong = BRIEF.replace("29535218", "29535219");
+  turn(wrong);
+  assert.equal(send(wrong), null);
+  assert.equal(woken.length, 1);
+  assert.match(woken[0].said, /^Desk check: .*29535219 is in none of the notes/s);
+  assert.deepEqual(woken[0].to, { agentId: "desk", sessionKey: "a" });
+  turn("Now compiling the summary.");
+  assert.equal(send("Now compiling the summary."), null);
+  turn(wrong);
+  assert.match(send(wrong), /could not get this brief right: 29535219 is in none/);
+  assert.equal(woken.length, 2);
+  turn("The photo is the one that worries me most.");
+  assert.equal(send("The photo is the one that worries me most."), "The photo is the one that worries me most.", "and no second brief is owed");
+});
+test("a corrected brief goes out as it is, and new notes start the count again", async () => {
+  const ws = writtenUp(), { turn, send, woken } = await plugged(ws), wrong = BRIEF.replace("29535218", "29535219");
+  for (const n of [1, 2]) {
+    turn(wrong);
+    assert.equal(send(wrong), null);
+    turn(BRIEF);
+    assert.equal(send(BRIEF), BRIEF);
+    assert.equal(woken.length, n);
     fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), "more");
-    assert.equal(end(BRIEF).action, "revise", "new notes, a new brief");
-    end(wrong);
-    assert.match(send(BRIEF.replace("45.4215", "45.4299")), /45\.4299 is in none/, "with what is wrong in that one");
-  } finally {
-    [process.env.HOME, process.env.USERPROFILE] = was;
   }
+  assert.ok(fs.existsSync(path.join(ws, "tips/reports/.told.json")));
+});
+test("what a brief leaves out is added under it, without asking the agent", async () => {
+  const { turn, send, woken } = await plugged(writtenUp()), short = BRIEF.replace(/ b1.*/, "");
+  turn(short);
+  const out = send(short);
+  assert.ok(out.startsWith(short));
+  assert.match(out, /the agent left this out, so I add it from the tools' notes\._\n- No safe copy, quarantined: b1\.txt$/);
+  assert.equal(woken.length, 0);
+});
+test("an agent that cannot be woken still gets its brief out, with the mistake named", async () => {
+  const { turn, send } = await plugged(writtenUp(), { wakes: false }), wrong = BRIEF.replace("29535218", "29535219");
+  turn(wrong);
+  assert.match(send(wrong), /could not get this brief right: 29535219/);
+});
+test("when the second try ends in an error, the reporter gets the tools' list", async () => {
+  const { turn, send } = await plugged(writtenUp()), wrong = "Now compiling the summary.";
+  turn(wrong);
+  assert.equal(send(wrong), null);
+  const out = send("The model did not answer.", { runId: "other", payload: { isError: true } });
+  assert.match(out, /^The model did not answer\./);
+  assert.match(out, /I held back the agent's answer/);
+});
+test("a brief that failed in one conversation does not mark another's reply", async () => {
+  const { turn, send } = await plugged(writtenUp(), { wakes: false }), night = "agent:desk:cron:1", chat = "agent:desk:mattermost:2";
+  const bad = "Four files came in overnight and I have looked at all of them for you, they are fine.";
+  turn(bad, { key: night });
+  assert.equal(send("The photo is the one that worries me most.", { key: chat }), "The photo is the one that worries me most.");
+  assert.match(send(bad, { key: "agent:desk:mattermost:channel", runId: undefined }), /could not get this brief right/, "delivered under the channel's name, it is still marked");
+  assert.equal(send("Good morning.", { key: night }), "Good morning.", "and only once");
+});
+test("a brief with no advice in the notes waits for that first, once", async () => {
+  const { turn, send, woken } = await plugged(writtenUp(""));
+  turn(BRIEF);
+  assert.equal(send(BRIEF), null);
+  assert.match(woken[0].said, /4 of the notes have no line/);
+  turn(BRIEF);
+  assert.equal(send(BRIEF), BRIEF, "then the brief is judged as it is");
+});
+test("a command that came before the sandbox was made is asked for again, three times at most", async () => {
+  const { turn, send, woken } = await plugged(desk()), no = "The skill failed, sorry about that, there is nothing I can do.";
+  const messages = [{ role: "toolResult", content: '{"status":"error","error":"Staging rootfs tar"}' }];
+  for (let i = 0; i < 3; i++) {
+    turn(no, { messages });
+    assert.equal(send(no), null);
+  }
+  turn(no, { messages });
+  assert.equal(send(no), no);
+  assert.equal(woken.length, 3);
 });
 test("a new note means a new brief is owed", () => {
   const ws = writtenUp(), before = factsOf(ws).mark;

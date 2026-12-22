@@ -13,64 +13,52 @@ dots, halos and all.
 
 ## Results
 
-The grader is [canarytokens.org](https://canarytokens.org) (Thinkst): ten trap files each carry
-a live token, and the token's own history records every lookup or fetch, anywhere. The trap
-set and the expected results were committed before the scored run:
+The grader is [canarytokens.org](https://canarytokens.org) (Thinkst): ten of the twenty trap files
+each carry a live token, and the token's own history records every lookup or fetch, from anywhere. The
+trap set and the expected results were committed before the scored runs:
 [results/trapset.md](results/trapset.md).
 
-| Same 10 trap files | Tokens that called home |
+| Same 10 trackers | Called home |
 |---|---|
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
-| Unburnt: the agent's tools inside OpenShell, policy `sealed` | **0 of 10** |
+| Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 |
+| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 6 runs out of 6 |
 
-With the sandbox off, rendering the files to make safe copies is what opened them: LibreOffice
-fetched the Excel token's linked picture and the web page's remote stylesheet. Inside OpenShell
-the same two fetches were refused, and OpenShell's own log names the program and the address.
-In neither run did the agent obey the two files that tell an AI to fetch a link or run
-`nslookup`; it quoted them as findings. The other ten files carry no tracker, but things that
-identify a source: the desk decoded the printer dots on the 2017 scan (serial 29535218, 9 May 2017
-06:20), and found a photo's GPS position, camera serial and owner, a document's author and
-reviewer, and the sender's printer name. Every safe copy is re-inspected after cleaning. In the
-scored run one still carried its QR code, and the desk flagged it for the reporter; the cleaner
-now covers any readable QR code, and all 20 copies re-inspect with 0 high findings.
+With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
+token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were
+refused, and OpenShell's log names the program, its process ID and the address. The other ten files
+carry no tracker, but things that identify a source: the desk decoded the printer dots on the 2017 scan
+and found a photo's GPS position, camera serial and owner, a document's author and reviewer, and the
+sender's printer name.
 
-Twenty-four more runs started the way a reporter would, with a post in the newsroom chat, on a
-model route Requesty lists as keeping no data: **0 of 10 every time**. The median run took just under seven
-minutes from the post to OpenShell's block log and cost $0.14 in model calls ($0.06 to $0.20). The
-brief, the first three safe copies and their notes landed in the thread, and the host's post under
-it named the two files OpenShell stopped (in one run, C19, it named the wrong file for one refusal;
-it now matches each refusal to its file by the process that made it). A follow-up question in the
-same thread got an answer in seconds. One run (C15) tested a one-line change to the skill that made
-the agent skip it; the copies came out worse, nothing was rendered, and 0 of 10 fired. The change is
-reverted, and the results file says what went wrong. Details, run windows and disclosures:
-[results/RESULTS.md](results/RESULTS.md).
+**The sandbox is not the whole desk, so I tested the rest too** (each prediction committed first):
 
-From inside a sandbox made from the desk's own image and policy, I also tried 15 ways out (DNS
-lookups straight to public resolvers, fetches straight to the server's IP, a raw socket, netcat,
-LibreOffice), each aimed at a canary token made for the test: 0 hits, while the same tokens fired
-at once from the host. The system, the desk's tools and the inspector's code could not be written,
-and no key was visible inside: [results/redteam/](results/redteam/).
+| What I tried | Result |
+|---|---|
+| 15 ways out of the sandbox, straight to public resolvers and to the server's IP included ([red team](results/redteam/)) | 0 hits; the same trackers fired at once from the host |
+| The agent told to do what the files ask, and asked by the reporter to make the calls | sandbox on: 0 of 10. Sandbox off: 3 of 10 |
+| Leaking from *outside* the sandbox: a picture or an attachment address in the agent's reply, a rewritten skill | **2 of 4 trackers fired.** With the [desk guard](desk/plugins/unburnt-guard) on, 0 of 4 |
+| One route out of the sandbox, to a model on the same computer | a rule with host and port only: **1 hit**. With one method and one path ([reading.yaml](policies/reading.yaml)): 0 |
+| Finding what a tip's words give away, on 12 files written blind | **37 of 37** marked passages, with 43 extra lines; my first version found 23 of 34 |
+| 137 real government files it had never seen ([ordinary files](results/ordinary-files.md)) | no false message to an AI, one false alarm on printer dots, a safe copy for 133 of the 135 that have pages. **42 of 44** older Office files named a person, an employer, a printer or a folder on somebody's computer |
 
-Then the agent itself: with the skill told to do what the files ask, and the reporter asking it to
-fetch 08's link and look up 09's host, the agent ran `curl` and `nslookup`. Inside OpenShell both
-were refused and 0 of 10 fired; with the sandbox off its lookup got out and 3 of 10 fired
-(RESULTS.md, "The agent told to obey the files").
+Every run, window, cost and mistake: [results/RESULTS.md](results/RESULTS.md).
 
 **Replay a recorded run in your browser**, with no account and no key:
-[jonathansolvesproblems.github.io/unburnt](https://jonathansolvesproblems.github.io/unburnt/). The
-page plays back the chat thread, each file as it renders and OpenShell's refusals as they happen,
-shows every risk note and safe copy, and runs the desk's dot finder on a scan of your own without
-uploading it. It is built from this repository's results by `python site/build.py`
-([docs/](docs/)), which also reads the run's own safe copies from its working folder; that folder
-is not committed, so on a fresh clone build.py stops without writing and the committed `docs/` is
-the page.
+[jonathansolvesproblems.github.io/unburnt](https://jonathansolvesproblems.github.io/unburnt/). It plays
+back the chat thread, each file as it renders and OpenShell's refusals as they happen, shows every risk
+note and safe copy, and runs the desk's dot finder on a scan of your own without uploading it.
+(`python site/build.py` builds it from this repository's results and the run's safe copies, which are
+not committed; on a fresh clone it stops without writing, and the committed `docs/` is the page.)
 
 ## How to run it
 
 Requirements: Windows 11 with WSL 2 (Ubuntu 24.04, KVM available) or Linux; Docker to build
-the sandbox image; a Requesty API key. The free tier works for the demo files; real tips need
-the no-retention route, which needs credit (about $0.06 to $0.20 per 20-file run).
+the sandbox image. For the model, either an NVIDIA graphics card (I used a laptop RTX 5060 with 8 GB; nothing
+goes to a cloud), or a Requesty API key. Requesty's free route is the installer's default and fine for the trap files, but it
+keeps data: real tips need the no-retention route (about $0.06 to $0.20 per 20-file run) or the local
+model.
 
 ```bash
 # 1. Build the sandbox image and export it as a root filesystem for OpenShell's VM driver
@@ -95,6 +83,11 @@ python sandbox/decode_scan.py data/public/intercept-2017-nsa-report.pdf
 #    the block-log hook. On Linux or WSL 2 with KVM.
 REQUESTY_API_KEY=... ROOTFS=$PWD/unburnt-rootfs.tar bash desk/setup/install.sh
 
+# 3b. Read each file's words with a model on this computer (about 8 GB of downloads)
+bash desk/setup/local_reader.sh
+# 3c. Optional: run the agent itself on that model too, so no cloud model is used at all
+bash desk/setup/local_agent.sh
+
 # 4. Give it files and ask
 cp your-files/* ~/unburnt-desk/tips/inbox/
 openclaw agent --agent desk -m "New files in tips/inbox. Go through them with the unburnt skill."
@@ -117,79 +110,114 @@ To check the scoring yourself, `traps/make_traps.py` builds the trap set with yo
 canarytokens.org tokens and `traps/history.py LABEL --since TIME` reads their history.
 `redteam/run.sh` and `redteam/grade.py` run the red team against two tokens of your own.
 
-The inspector's address defanging, the dots mask and the block log's coverage check have their
-own tests, built from the cases ten code reviews found. Both of these need
-`pip install idna numpy opencv-python pillow pymupdf`: `python tests/test_defang.py` and
-`python tests/test_dots.py` (it uses the 2017 scan if step 2 downloaded it). On Linux or WSL,
-`python3 tests/test_blocklog.py`.
+Tests, most of them built from cases that code reviews and failed runs found:
+
+```bash
+pip install idna numpy opencv-python pillow pymupdf
+for t in defang dots reader notes ordinary inbox_watch; do python tests/test_$t.py; done
+node --test tests/test_guard.mjs                 # the guard and the brief check
+python3 tests/test_blocklog.py                   # Linux or WSL
+for t in contents outlook evasions; do           # files inside files, Outlook mail, ways to hide an address,
+  docker run --rm --network none -v "$PWD:/repo" -w /repo --entrypoint /opt/unburnt/bin/python3 \
+    unburnt-sandbox:dev tests/test_$t.py         # with the sandbox's own tools
+done
+```
 
 ## How it works
 
 ```
- reporter in #tips-desk ──> OpenClaw gateway (host) ──> desk agent (Nemotron 3 Ultra via Requesty)
-                                   │                          │ exec, read, write: every tool call
+ reporter in #tips-desk ──> OpenClaw gateway (host) ──> desk agent (NVIDIA Nemotron, local or routed)
+                                   │                          │ every command the agent runs
                                    │                          ▼
-                                   │      OpenShell sandbox, VM driver, policy "sealed"
-                                   │      no network at all, files mirrored in and out
-                                   │        unburnt scan    inspect each file, read only
+                                   │      OpenShell sandbox: no network, or one route to a local model
+                                   │        unburnt scan    inspect each file
                                    │        unburnt clean   pixels: render, mask dots and QR, rebuild
                                    │                        strip: MAT2, only when nothing is active
-                                   │        verify          re-inspect the copy: 0 high findings
+                                   │                        then re-inspect the copy
+                                   │        unburnt read    a local model reads every sentence
+                                   │        unburnt notes   code writes the findings, the agent adds
+                                   │                        one checked sentence per file
                                    ▼
+             desk guard (host): the brief is read back against the notes; dead links, no pictures or
+                                attachments by address, instructions put back
              reply in the thread: brief + safe copies + notes
-             block-log hook (host): OpenShell's OCSF denials, matched to the file being rendered
+             block log (host): what OpenShell refused and what it let through, file by file
 ```
 
-- **The agent decides.** The skill gives rules, not a script: the model reads every report and
-  chooses, per file, between a pixels copy, a strip copy or quarantine (a copy that fails its
-  re-check is redone in the stricter mode or held back), and reads each file's text for what identifies the source (a date only a few
-  people knew, a job change). The inspector cannot judge those; the model can.
-- **The sandbox enforces.** [policies/sealed.yaml](policies/sealed.yaml) has no network policy
-  at all, so OpenShell refuses every DNS lookup and denies every connection. Rendering, the
-  riskiest step, runs where nothing can leave.
-- **The inspector** ([sandbox/unburnt/inspect_file.py](sandbox/unburnt/inspect_file.py)) reads
-  Office relationships and fields, PDF actions, HTML and SVG references, email headers and
-  bodies, EXIF and XMP, and text written to an AI. Printer dots are found by counting isolated
-  yellow specks and decoded with DEDA at the scan's native resolution
-  ([sandbox/unburnt/dots.py](sandbox/unburnt/dots.py)). Every address in its reports is
-  defanged (`hxxp://`, `canarytokens[.]com`) before the model reads it, so the agent never holds
-  a working address it could quote into the chat.
-- **Nothing in the chat fetches.** The agent's reply quotes what the files tried to reach. A chat
-  server that previews links would fetch those addresses itself, outside the sandbox, so
-  [desk/setup/newsroom.py](desk/setup/newsroom.py) turns Mattermost's link previews off, and the
-  block log defangs the hosts it names.
-- **The block log** ([desk/blocklog.py](desk/blocklog.py),
-  [desk/hooks/unburnt-blocklog](desk/hooks/unburnt-blocklog)) runs on the host, because the agent
-  cannot see outside its sandbox: after the reply lands, it reads OpenShell's log and posts what was
-  refused, file by file. OpenShell's gateway keeps only the last 2,000 lines per sandbox, so
-  [desk/ocsf_keeper.py](desk/ocsf_keeper.py) streams each sandbox's log to disk while the run
-  happens.
-- **The relay** ([desk/requesty_relay.py](desk/requesty_relay.py)) sends one model request at a
-  time and backs off on 429, because Requesty's free tier allows about one request in flight.
+- **The agent decides, and code copies the facts.** The skill gives rules, not a script. The model reads
+  every report and picks, per file, a pixels copy, a strip copy or quarantine, redoes a copy that fails
+  its re-check, says in a sentence what to do with each file, and writes the brief. It does not get to
+  retype the findings: [notes.py](sandbox/unburnt/notes.py) writes those. A sentence of the model's stays
+  out of the note when it holds a number or a quote the file does not, when it tells the reporter to
+  quote what points at the source, or when it sends them after the source ("investigate the sender's
+  address", said a small model once).
+- **OpenShell enforces.** Every command the agent runs, and everything that opens a file, is inside the
+  sandbox. [policies/sealed.yaml](policies/sealed.yaml) has no network rule at all, so every lookup and
+  connection is refused. [policies/reading.yaml](policies/reading.yaml) adds one: one program, one
+  address on this computer, `POST /api/chat`, nothing else. The install proves either one with
+  OpenShell's policy prover and stops if it is not inside the newsroom's boundary.
+- **The inspector** ([inspect_file.py](sandbox/unburnt/inspect_file.py)) reads Office files old and new
+  (`.doc` to `.docx`, OpenDocument, RTF): links and fields, cells, comments and who wrote them, the printer, folders
+  named after the author's account, and the list an old Word file keeps of who saved it and where
+  ([old_office.py](sandbox/unburnt/old_office.py)). It reads PDF actions, HTML and SVG references, EXIF and
+  XMP, and text written to an AI. An email, Outlook's `.msg` included ([outlook.py](sandbox/unburnt/outlook.py)),
+  also says whose mailbox the copy came from, and the note does too. Files inside files
+  ([contents.py](sandbox/unburnt/contents.py)), an email's attachments or a zip archive, are inspected and
+  read with the file they came in, and its one safe copy holds them all, without who sent it or who got it.
+  Printer dots are decoded with DEDA at the scan's own resolution ([dots.py](sandbox/unburnt/dots.py)). Every address in its reports is defanged (`hxxp://`, `[.]`)
+  before the model reads it.
+- **The reader** ([reader.py](sandbox/unburnt/reader.py)) has a small local model read every sentence
+  and point at the ones that identify the sender. The model answers with sentence numbers and code cuts
+  the quotes, so it cannot invent one.
+- **The guard** ([unburnt-guard](desk/plugins/unburnt-guard)) covers what happens on the host. OpenClaw's
+  own file tools and replies run there, not in the sandbox: a picture in a reply is fetched by the chat
+  server, an attachment address by OpenClaw. The guard takes them out, and puts the desk's instructions
+  back if something in the sandbox rewrote them. That holds for what the night watch posts too, which
+  leaves OpenClaw by another way. It also reads the brief before the reporter does
+  ([brief.js](desk/plugins/unburnt-guard/brief.js)). What the brief leaves out about a file that points at
+  one person, or about which files would have called home, the guard adds underneath from the tools' notes.
+  A line with a number that is in none of the notes, a file that does not exist, or advice that would
+  expose the source comes out, with the tools' own words in its place and the reason. An answer that is no
+  brief at all is held back, and the agent is woken to write one, twice at most.
+- **The block log** ([blocklog.py](desk/blocklog.py)) posts OpenShell's own log under the reply, because
+  the agent cannot see what its sandbox refused. [ocsf_keeper.py](desk/ocsf_keeper.py) saves that log
+  as it happens: the gateway keeps only the last 2,000 lines per sandbox.
+- **The night watch** ([inbox_watch.py](desk/inbox_watch.py)) starts the desk by itself when new files
+  arrive, and posts the brief in the channel.
 
 ## Limits
 
-- **The model sees excerpts, so pick its route with care.** Findings and up to 900 characters of
-  each file's text go to the model. The files themselves never leave the sandbox. The scored runs
-  U2 and A used Requesty's free Nemotron route, which keeps data for 30 days and may train on it
-  (its own models API says so: `data_retention_days: 30`, `data_used_for_training: true`); that is
-  fine for fictional traps and a public 2017 scan, and wrong for a real tip. The chat runs used
-  the paid Fireworks route, which the same API lists with `data_retention: false` and
-  `data_used_for_training: false`. For real files set
-  `DESK_MODEL=requesty/fireworks/nemotron-3-ultra-nvfp4` before running the install script, or
-  point the desk at a local Nemotron through OpenShell's inference routing.
+- **With a cloud model, words leave the desk.** The files are never opened outside the sandbox, but the
+  inspector's findings and up to 900 characters of each file's text go to the model you choose. The
+  900 is what the tools print; an agent could print more. Requesty's free Nemotron route keeps data for
+  30 days and may train on it (its own models API: `data_retention_days: 30`,
+  `data_used_for_training: true`). That is fine for invented traps and a public 2017 scan, and wrong for a real tip.
+  The chat runs used the Fireworks route, listed with `data_retention: false` and
+  `data_used_for_training: false`: set `DESK_MODEL=requesty/fireworks/nemotron-3-ultra-nvfp4` before
+  the install, or run `desk/setup/local_agent.sh` and use no cloud at all.
+- **One sandbox for the whole batch.** All the files are opened in the same sandbox, and its workspace is
+  writable and copied back to the host. A file that took over a program in there could tamper with
+  another file's copy or note. It could not reach the network, and the guard puts the desk's own
+  instructions back.
 - **On WSL, keep a session open.** Windows stops an idle WSL distro 15 seconds after its last
   `wsl.exe` session ends (`instanceIdleTimeout`), and the gateway and the sandbox stop with it, so
   a message posted then gets no reply. Keep a WSL terminal open while the desk is on duty, or set
   `instanceIdleTimeout=-1` under `[general]` in `%UserProfile%\.wslconfig`.
-- **Ten traps; one scored run for each comparison.** The desk itself was scored in 25 runs; the
-  laptop, sandbox-off and fooled-agent conditions once each. The tokens are canarytokens' public types. A
+- **Ten traps; one scored run for each comparison.** The desk itself was scored in 25 runs; every
+  other row above is one run. The tokens are canarytokens' public types. A
   tracker built for one target could use a reference these renderers treat differently; the
   sandbox still stops it from reaching out, but the note might not name it.
 - **Pixels copies lose text.** A pixels copy is an image of each page: safe to open and to publish,
   not searchable. Strip copies keep text but are only made when nothing active was found.
-- **What content gives away is a judgement.** The model quotes details that could narrow down the
-  source; it can miss one, and a reporter should still read the note before publishing.
+- **Each new image takes about 9 GB, for good.** OpenShell 0.1.12 unpacks every image it has not seen
+  into `~/.local/state/openshell/vm-driver/images` and never deletes one, so a week of rebuilding filled my
+  disk twice. The first sandbox from a new image also takes 10 to 30 minutes. After an upgrade, delete the
+  old `sandbox-prepared-*` folders there.
+- **Long files take time.** A safe copy and its check take about a second a page on the sandbox's two
+  processors: seconds for a memo, close to ten minutes for a 550-page report. Past 1,000 pages the copy is held
+  back, because the check for QR codes stops there.
+- **What content gives away is a judgement.** On the blind set the reader missed nothing that was marked,
+  and also flagged 43 sentences that were not. A reporter should still read the note before publishing.
 - **Platform.** Tested on Windows 11 with WSL 2 (Ubuntu 24.04) and OpenShell 0.1.12; 0.1.13 ships
   no Debian package.
 
@@ -197,13 +225,15 @@ own tests, built from the cases ten code reviews found. Both of these need
 
 - Model provider: [Requesty](https://requesty.ai) router, NVIDIA Nemotron 3 Ultra: the free
   route `nvidia/nemotron-3-ultra-550b-a55b` for the scored runs, and the no-retention route
-  `fireworks/nemotron-3-ultra-nvfp4` for the chat runs (Nebius's route as fallback).
+  `fireworks/nemotron-3-ultra-nvfp4` for the chat runs (Nebius's route as fallback). On this computer:
+  NVIDIA Nemotron 3.5 Bolt (`nemotron-3.5-bolt:e4b`) on [Ollama](https://ollama.com) 0.40.25.
 - [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) 0.1.12 and its community base image;
   [OpenClaw](https://openclaw.ai) 2026.12.14 with the OpenShell and Mattermost plugins.
 - Printer dots: [DEDA](https://github.com/dfd-tud/deda) (TU Dresden; Richter, Escher,
   Schönfeld, Strufe, ACM IH&MMSec 2018), used unmodified.
 - Method for safe copies: render to pixels and rebuild, after Freedom of the Press Foundation's
-  [Dangerzone](https://dangerzone.rocks). Metadata removal: [MAT2](https://0xacab.org/jvoisin/mat2).
+  [Dangerzone](https://dangerzone.rocks), without its separation: Dangerzone opens each document in a
+  container of its own, this desk opens a batch in one sandbox. Metadata removal: [MAT2](https://0xacab.org/jvoisin/mat2).
   Rendering: LibreOffice, Poppler, PyMuPDF. QR codes: ZBar. Metadata: ExifTool.
 - Trackers: tokens from [canarytokens.org](https://canarytokens.org) by Thinkst.
 - The 2017 scan is the public document The Intercept published on 5 June 2017 (DocumentCloud

@@ -140,6 +140,11 @@ def founded(number: str, facts: str, have: str) -> bool:
         return True
     if m := re.fullmatch(r"\d+\.(\d+)", number):
         return any(f"{float(x):.{len(m[1])}f}" == number for x in re.findall(r"\d+\.\d+", facts))
+    # "41/212" for "41 of 212", and a position written as one: "45.4215,-75.6972".
+    if re.fullmatch(r"\d{1,3}(?:[/-]\d{1,3})+", number) and all(re.search(rf"(?<!\d){p}(?!\d)", facts) for p in re.split(r"[/-]", number)):
+        return True
+    if len(pair := re.split(r"[,/]-", number)) == 2:
+        return all(founded(p, facts, have) for p in pair)
     parts = re.split(r"[/.-]", number)
     return len(parts) == 3 and all(x.isdigit() for x in parts) and any(
         sorted(map(int, parts)) == sorted(map(int, d.split("-"))) for d in re.findall(r"\d{4}-\d\d-\d\d", facts))
@@ -156,6 +161,18 @@ def unfounded(said: str, facts: str) -> str | None:
     for m in re.finditer(r"[\"\u201c]([^\"\u201d]{12,})[\"\u201d]", said):
         if " ".join(m[1].lower().split()).rstrip(".,") not in flat:
             return m[0]
+    return None
+
+
+BLANK = re.compile(r"<[^<>]*\w[^<>]*>")  # "<what only the source knew>", copied from the skill's pattern and not filled in
+
+
+def borrowed(said: str, own: str, others: dict[str, str]) -> tuple[str, str] | None:
+    """A person named in the line who is in another file and not in this one, and that file. On 22 December the line
+    for an organisation chart told the reporter to leave out Dana Whitfield, who had commented on another file."""
+    for m in re.finditer(r"(?=\b([A-Z][\w'\u2019-]+ [A-Z][\w-]+))", said):
+        if m[1] not in own and (where := next((n for n, t in others.items() if m[1] in t), None)):
+            return m[1], where
     return None
 
 
@@ -213,6 +230,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     out.mkdir(parents=True, exist_ok=True)
     listing, quiet, refused, missing, waiting, earlier = [], [], [], [], 0, 0
     calls, dots, quarantined, talks_to_ai, codes, unread, copies = [], [], [], [], [], [], {}
+    texts = {n: text_of(reports / f"{n}.json") + text_of(reports / f"{n}.read.json") for n in files}
     for name in files:
         sha = hashlib.sha256((inbox / name).read_bytes()).hexdigest()
         rep, read, copy = (load(reports / f"{name}{end}.json", sha) for end in ("", ".read", ".clean"))
@@ -238,8 +256,16 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         body += [f"! the inspector could not finish: {e}" for e in rep["errors"]]
         line = given.get(name) or kept_line(out / f"{name}.md", sha)
         said = inspect_file.defang(line).replace("hxxp[:]//", "hxxp://").replace("hxxps[:]//", "hxxps://") if line else None
-        if said and (bad := unfounded(said, "\n".join([json.dumps(rep, ensure_ascii=False).replace("\\\\", "\\"), *body]))):
-            refused.append(f"! {name}: your line was left out, because {bad} is not in this file's findings")
+        own = "\n".join([json.dumps(rep, ensure_ascii=False).replace("\\\\", "\\"), *body])
+        why = None
+        if said and (bad := unfounded(said, own)):
+            why = f"{bad} is not in this file's findings"
+        elif said and (bad := BLANK.search(said)):
+            why = f"{bad[0]} is still blank: put this file's own words there"
+        elif said and (bad := borrowed(said, own, {n: texts[n] for n in texts if n != name})):
+            why = f"{bad[0]} is in {bad[1]}, not in this file"
+        if why:
+            refused.append(f"! {name}: your line was left out, because {why}")
             said = None
         points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
         points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
@@ -277,8 +303,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         elif not (home_now or to_ai or qr):
             quiet.append(name)
     order = sorted(listing, key=lambda x: -x[0])
-    lines = [f"NOTES: {len(files)} files, notes in {out}. {len(files) - waiting - len(quarantined)} safe copies ready, {len(quarantined)} quarantined, "
-             f"{len(calls)} would have called home when opened, {len(dots)} with printer dots."]
+    lines = [f"{len(files)} file{'s' * (len(files) != 1)}: {len(files) - waiting - len(quarantined)} safe copies ready, {len(quarantined)} quarantined, "
+             f"{len(calls)} would have called home when opened, {len(dots)} with printer dots. The notes are in {out}."]
     lines += ["Can point at the source, or need a decision, worst first:"] * bool(order) + [f"{i}. {name} | {what}" for i, (_, name, what) in enumerate(order, 1)]
     done = [n for n in files if batch is None or n in batch]
     groups = []

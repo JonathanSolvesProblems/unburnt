@@ -417,7 +417,7 @@ table.md th { font-weight: 650; color: var(--band-ink-2); }
   .pg { display: block; } .pg .row:first-child { display: none; }
   .pg .row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; border-top: 1px solid var(--rule); padding: 22px 0; }
   .pg .cell { padding: 0; margin: 0; border: 0; } .pg .what { grid-column: 1 / -1; padding-bottom: 14px; } .pg b { font-size: 1.75rem; }
-  .pg .cell:nth-child(2)::before { content: "Sandbox alone"; } .pg .cell:nth-child(3)::before { content: "With the fix"; }
+  .pg .cell[data-l]::before { content: attr(data-l); }
   .pg .cell:not(.what)::before { font: 500 .75rem/1.2 var(--text); color: var(--ink-2); }
   .sg { display: block; min-width: 0; }
   .sg .row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) 76px; align-items: center; column-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
@@ -428,6 +428,7 @@ table.md th { font-weight: 650; color: var(--band-ink-2); }
   .sg .colh:first-child { display: none; }
   .sg .inside-rows, .sg .inside-rows .rows { display: block; }
   .sg .inside-rows { margin-top: 28px; }
+  .sg .inside-rows .group-label { display: block; margin-bottom: 8px; }
   .msg { grid-template-columns: minmax(0, 1fr); }
   .msg .who { grid-row: auto; display: flex; gap: 10px; align-items: baseline; }
   .msg > :not(.who) { grid-column: 1; }

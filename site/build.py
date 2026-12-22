@@ -55,6 +55,9 @@ CONDITIONS = [
     ("U2", "Unburnt, scored run", "every tool inside OpenShell, policy sealed, started from the command line"),
     ("F2", "A fooled agent, inside OpenShell", "the same skill and the same ask; the agent's own fetch and lookup refused"),
 ] + [(r, f"Unburnt, chat run {r}", "started by a reporter's post in the newsroom chat") for r in runs]
+# The agent on a small model on the same laptop, with one route out of the sandbox: to that model.
+CONDITIONS += [(r, f"Unburnt with no cloud, run {r}", "the agent and the reader both run on the laptop") for r in
+               sorted((p.stem.removeprefix("history-") for p in RES.glob("history-L*.json")), key=lambda r: int(r[1:]))]
 # The red team's runs are shown when their history exists; every other condition must have one.
 missing = [c[0] for c in CONDITIONS if not (RES / f"history-{c[0]}.json").exists() and not c[0].startswith("F")]
 if missing:
@@ -321,7 +324,7 @@ data = {
 }
 (DOCS / "data").mkdir(parents=True, exist_ok=True)
 (DOCS / "data" / "replay.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
-u = [s for s in score if s["code"] not in ("N", "A") and not s["code"].startswith("F")]
+u = [s for s in score if s["code"] not in ("N", "A") and s["code"][0] not in "FL"]
 print(f"run {LABEL}: {len(events)} events, {len(files)} files, {sum(len(v) for v in denials.values())} denials "
       f"on {sorted(denials)}; Unburnt runs {sum(1 for s in u if s['fired'] == 0)} of {len(u)} at 0 fired; "
       f"dots crop {dots['crop'] if dots else None} yellow px {dots and dots['yellow_px']} -> {dots and dots['yellow_px_safe']}")

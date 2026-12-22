@@ -1,12 +1,13 @@
 // The brief is the one thing on the desk the model writes in its own words, so it is read back against
 // what the tools wrote down before the reporter sees it. No OpenClaw in here: tests/test_guard.mjs.
 //
-// It goes back to the agent when a number in it is in none of the notes, when it names a file that does
-// not exist, or when a batch of files was just written up and the answer is not a brief about them, or
-// says nothing of a file that points at one person. A small local model did that to me: once it
-// announced "now compiling the summary" and stopped, once it left out the photo with its position in it.
-// It also goes back when it holds the brief twice, when it does not say which files would have called
-// home, and when it tells the reporter to look for the source or to quote what points at them.
+// Something can be left out: a file that points at one person, what was found in it, which files would
+// have called home. Something can be wrong: a number that is in none of the notes, a file that does not
+// exist, advice to look for the source or to quote what points at them. The tools know the facts, so the
+// desk puts both right itself (`mend`): it adds the first under the brief and cuts the lines with the
+// second, and says so. It used to ask the model instead. In a replay on 22 December the small one was asked
+// three times about one bad line, and kept it three times. When the answer is no brief at all, or has the
+// brief in it twice, or has too much wrong with it, the agent is asked again (index.js).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -35,7 +36,10 @@ const json = (dir, f) => {
 function pointers(reports, files) {
   return files.map((f) => {
     const by = new Map(); // one fact for each kind of thing: eleven commenters are one fact with eleven names
-    for (const x of json(reports, `${f}.json`)?.findings ?? []) {
+    const all = json(reports, `${f}.json`)?.findings ?? [];
+    const read = all.some((x) => x.kind === "printer_dots" && /serial/.test(x.detail)); // then the pages where the dots were not read add nothing
+    for (const x of all) {
+      if (read && x.kind === "printer_dots" && !/serial/.test(x.detail)) continue;
       if (x.severity !== "high" || (x.kind !== "printer_dots" && x.kind !== "identifies_source")) continue;
       const detail = x.detail.split(" (ties the file")[0], found = x.kind === "printer_dots" ? "" : x.excerpt ?? "";
       const fact = by.get(detail) ?? { detail, found: [], marks: [] };
@@ -98,6 +102,7 @@ export function factsOf(workspace) {
     callers: callers(at("reports"), files),
     // Files whose note has no word from the agent on what to do with them.
     unadvised: files.filter((f) => notes.includes(`${f}.md`) && !/\nWhat to do: \S/.test(noteText[notes.indexOf(`${f}.md`)])),
+    advice: new Map(notes.map((f, i) => [f.slice(0, -3), /\nWhat to do: (\S.*)/.exec(noteText[i])?.[1]])),
     quarantined: notes.filter((f, i) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[i])).map((f) => f.slice(0, -3)).filter((f) => files.includes(f)),
     // A checksum is not a finding, and it holds many digits.
     all: [...noteText, ...reports].join("\n").replace(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g, ""),
@@ -196,17 +201,20 @@ const mentions = (line, f) => {
 
 const FILE = /(?<![\w./\\-])[\w][\w.-]*\.(?:docx?|xlsx?|pptx?|pdf|jpe?g|png|svg|html?|eml|msg|csv|txt|md)\b/gi;
 
-/** What is wrong with an answer. `owed` says a batch was written up and nobody has been told yet. */
+/** What was found in a file, for the desk to add under a brief that left it out. */
+const found = (x, advice) => `${x.file}: ${x.facts.slice(0, 3).map((f) => f.say).join("; ")}${advice ? `. ${advice}` : ""}`;
+
+/** What is wrong with an answer. `add` holds what was left out, `cut` the words that have to go. `owed` says a batch was written up and nobody has been told yet. */
 export function problems(answer, facts, { owed = false, asked = "" } = {}) {
   const said = String(answer ?? "");
   const out = [];
   const odd = strangers(said, `${facts.all}\n${asked}`);
-  if (odd.length) out.push({ kind: "number", what: odd, say: `${odd.join(", ")} ${odd.length > 1 ? "are" : "is"} in none of the notes` });
+  if (odd.length) out.push({ kind: "number", what: odd, say: `${odd.join(", ")} ${odd.length > 1 ? "are" : "is"} in none of the notes`, cut: odd });
   const stems = [...facts.known].map((f) => f.toLowerCase());
   const written = facts.all.toLowerCase(); // a file inside an email or an archive is named in the notes only
   const ghosts = [...new Set((said.match(FILE) ?? []).filter((f) => !stems.some((k) => k === f.toLowerCase() || k.endsWith(f.toLowerCase()))
     && !written.includes(f.toLowerCase()) && !asked.includes(f)))];
-  if (ghosts.length) out.push({ kind: "file", what: ghosts, say: `there is no file called ${ghosts.join(", ")}` });
+  if (ghosts.length) out.push({ kind: "file", what: ghosts, say: `there is no file called ${ghosts.join(", ")}`, cut: ghosts });
   if (owed) {
     const named = facts.files.filter((f) => said.includes(f) || said.includes(f.replace(/\.\w+$/, "")));
     const need = Math.min(3, facts.files.length);
@@ -218,22 +226,55 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
       const points = [...facts.pointers, ...facts.telling.filter((x) => !facts.pointers.some((p) => p.file === x.file))];
       const silent = points.filter((x) => (about.get(x.file) ?? "").replace(/[^\p{L}\d]/gu, "").length < 4);
       const vague = facts.pointers.filter((x) => !silent.includes(x) && !tells(about.get(x.file), x.facts));
-      if (silent.length) out.push({ kind: "silent", what: silent.map((x) => x.file), say: `it says nothing about ${silent.map((x) => `${x.file} (${x.facts[0].say})`).join(", ")}` });
-      if (vague.length) out.push({ kind: "vague", what: vague.map((x) => x.file), say: `it names ${vague.map((x) => `${x.file} but not what is in it (${x.facts[0].say})`).join(", ")}` });
+      if (silent.length) out.push({ kind: "silent", what: silent.map((x) => x.file), say: `it says nothing about ${silent.map((x) => `${x.file} (${x.facts[0].say})`).join(", ")}`,
+        add: silent.map((x) => found(x, facts.advice?.get(x.file))) });
+      if (vague.length) out.push({ kind: "vague", what: vague.map((x) => x.file), say: `it names ${vague.map((x) => `${x.file} but not what is in it (${x.facts[0].say})`).join(", ")}`,
+        add: vague.map((x) => found(x)) });
       const lines = said.split("\n");
       // On its own line, or on the line that lists them all. A count alone does not say which.
       const mute = (facts.callers ?? []).filter((f) => !lines.some((l) => mentions(l, f) && /call\w* home|calls? out|track|beacon|remote|phone[sd]? home/i.test(l)));
-      if (mute.length) out.push({ kind: "callers", what: mute, say: `it does not say that ${mute.join(", ")} would have called home when opened` });
+      if (mute.length) out.push({ kind: "callers", what: mute, say: `it does not say that ${mute.join(", ")} would have called home when opened`,
+        add: [`Would have called home when opened: ${facts.callers.join(", ")}`] });
       if (twice(said)) out.push({ kind: "twice", what: [], say: "it holds the brief twice" });
-      const hunt = lines.flatMap(clauses).find((c) => HUNT.test(c));
-      if (hunt) out.push({ kind: "hunts", what: [hunt], say: `"${hunt.slice(0, 120)}" sends the reporter after the source` });
-      const loose = points.map((x) => x.file).filter((f) => clauses(about.get(f)).some((c) => QUOTE.test(c) || promises(c)));
-      if (loose.length) out.push({ kind: "quotes", what: loose, say: `it says to quote ${loose.join(", ")}, or calls it low risk, and what is in there points at the source: say what to leave out, or to paraphrase` });
+      const hunt = lines.flatMap(clauses).filter((c) => HUNT.test(c));
+      if (hunt.length) out.push({ kind: "hunts", what: hunt, say: `"${hunt[0].slice(0, 120)}" sends the reporter after the source`, cut: hunt });
+      const offers = (f) => clauses(about.get(f)).filter((c) => QUOTE.test(c) || promises(c));
+      const loose = points.map((x) => x.file).filter((f) => offers(f).length);
+      if (loose.length) out.push({ kind: "quotes", what: loose, say: `it says to quote ${loose.join(", ")}, or calls it low risk, and what is in there points at the source: say what to leave out, or to paraphrase`,
+        cut: loose.flatMap((f) => offers(f).map((c) => ({ file: f, clause: c }))) });
     }
     const unsaid = facts.quarantined.filter((f) => !named.includes(f));
-    if (unsaid.length && named.length >= need) out.push({ kind: "quarantine", what: unsaid, say: `it does not say that ${unsaid.join(", ")} got no safe copy` });
+    if (unsaid.length && named.length >= need) out.push({ kind: "quarantine", what: unsaid, say: `it does not say that ${unsaid.join(", ")} got no safe copy`,
+      add: [`No safe copy, quarantined: ${unsaid.join(", ")}`] });
   }
   return out;
+}
+
+const MOST = 6; // a brief with more than this wrong with it is not one to mend
+
+/** How to put a brief right without the model: the lines to take out and the lines to add under it, or null. */
+export function mend(answer, facts, wrong) {
+  if (!wrong.length || wrong.some((p) => !p.add && !p.cut)) return null;
+  const lines = String(answer).split("\n"), named = (l) => facts.files.filter((f) => l.includes(short(f)));
+  const cut = new Set();
+  for (const bad of wrong.flatMap((p) => p.cut ?? [])) {
+    // The advice on a file can stand on the line with its name or on one below it.
+    let now = null, hit = false;
+    for (const l of lines.filter((l) => !l.startsWith("MEDIA:"))) {
+      const here = named(l);
+      now = here.length ? here.at(-1) : now;
+      if (!l.replace(/[*_`]/g, "").includes(bad.clause ?? bad) || (bad.file && bad.file !== now && !here.includes(bad.file))) continue;
+      if (here.length > 2) return null; // a line about many files says more than the one thing that is wrong
+      cut.add(l);
+      hit = true;
+    }
+    if (!hit) return null;
+  }
+  const rest = lines.filter((l) => !cut.has(l)).join("\n");
+  const left = problems(rest, facts, { owed: true });
+  const gone = [...new Set([...cut].flatMap(named))].filter((f) => !named(rest).includes(f) && !left.some((p) => p.what.includes(f)));
+  const add = [...left.flatMap((p) => p.add ?? []), ...gone.map((f) => `${f}: ${facts.advice?.get(f) ?? "see its note"}`)];
+  return left.every((p) => p.add) && add.length + cut.size <= MOST ? { cut: [...cut], add } : null;
 }
 
 /** What to tell an agent that wrote its brief before the notes had its advice, or null. The small model skipped
