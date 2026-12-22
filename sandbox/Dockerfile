@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Built on the system Python in /usr: the base image's own Python lives under /sandbox, which
 # OpenClaw replaces with the synced workspace, so a venv built on it loses its interpreter.
 RUN /usr/bin/python3 -m venv /opt/unburnt && /opt/unburnt/bin/pip install --no-cache-dir \
-      deda==2.0b4 opencv-python-headless pymupdf pypdf python-docx openpyxl pillow idna==3.19 \
+      deda==2.0b4 opencv-python-headless pymupdf pypdf python-docx openpyxl pillow pillow-heif idna==3.19 \
     && /opt/unburnt/bin/pip uninstall -y opencv-python \
     && /opt/unburnt/bin/pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless \
     && /opt/unburnt/bin/deda_parse_print --help >/dev/null

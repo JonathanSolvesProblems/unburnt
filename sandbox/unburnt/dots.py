@@ -134,9 +134,10 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
     paper_y = float(np.median(gy)) if gy.size else 0.0
     del gy
     local, s, sd = _local_paper(rgb, ys, ground)
-    del ys, bright
+    del ys
     need = np.maximum(local[cy // s, cx // s].astype(np.float32) + round(max(12.0, 5 * sd)), paper_y + 12)
     small = tiny[1:] & (around[cy, cx] >= 0.6 * (81 - areas)) & (peak[1:] >= need)
+    small &= ~_fringe(small, cx, cy, bright, level)
     big = np.nonzero(areas > 30)[0] + 1
     big_on_paper = 0
     if big.size:  # each big area's ring: the 2 pixels around it, labelled by the area they touch
@@ -149,6 +150,17 @@ def specks(mask: np.ndarray, rgb: np.ndarray) -> tuple[int, float]:
         big_on_paper = int(areas[big - 1][on[1:]].sum())
     dots_area = int(areas[small].sum())
     return int(small.sum()), float(dots_area / max(1, dots_area + big_on_paper))
+
+
+def _fringe(small: np.ndarray, cx: np.ndarray, cy: np.ndarray, bright: np.ndarray, level: int) -> np.ndarray:
+    """The specks that are the coloured edge of letters, when most of them are. Windows smooths screen text with
+    colour, so a screenshot has a yellow speck beside many strokes. A printer puts its grid over the whole page:
+    most of its dots have no ink within 3 pixels."""
+    if not small.any():
+        return np.zeros_like(small)
+    near = cv2.dilate((bright < level - 60).astype(np.uint8), np.ones((7, 7), np.uint8))
+    beside = small & near[cy, cx].astype(bool)
+    return beside if beside.sum() > 0.6 * small.sum() else np.zeros_like(small)
 
 
 def _local_paper(rgb: np.ndarray, ys: np.ndarray, ground: np.ndarray) -> tuple[np.ndarray, int, float]:

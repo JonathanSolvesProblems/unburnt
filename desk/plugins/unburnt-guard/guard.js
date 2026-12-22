@@ -58,6 +58,9 @@ export function allowedAttachment(ref, workspace, folders = ["tips/clean", "tips
   }
 }
 
+// A small model sometimes leaks the marks it uses between its own messages: "NO_REPLY<channel|>".
+const MARKS = /(?:NO_REPLY\s*)?(?:<\|[a-z_]+\|?>|<[a-z_]+\|>)/gi;
+
 const MOST = 6; // three safe copies and their notes; the rest is in the desk's folder
 const stem = (f) => path.basename(String(f)).replace(/---[0-9a-f-]{36}(?=\.\w+$)/i, "").replace(/\.unburnt(-\d+)?\.\w+$|\.\w+(\.md)?$/, "");
 
@@ -74,6 +77,7 @@ export function guardReply(payload, { workspace, staged = null, notices = [] }) 
   const out = { ...payload };
   const removed = [];
   if (typeof out.text === "string") {
+    out.text = out.text.replace(MARKS, "");
     const t = defang(out.text);
     if (t !== out.text) removed.push("live address");
     out.text = t;

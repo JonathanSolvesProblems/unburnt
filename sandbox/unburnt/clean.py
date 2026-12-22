@@ -14,19 +14,28 @@ import hashlib
 import html
 import json
 import os
+import re
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
+import cv2
 import pymupdf as fitz
 from PIL import Image, ImageOps, ImageSequence
 
 from . import contents, dots, inspect_file
 
-IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}
+try:  # iPhone photos
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp", ".heic", ".heif"}
 
 
 def activity(event: str, src: Path, **kw) -> None:
@@ -57,8 +66,8 @@ def _pids_with(marker: bytes) -> set[int]:
     return found
 
 
-def _soffice_pdf(src: Path, work: Path) -> Path:
-    """Render with LibreOffice, noting its process IDs as it runs: OpenShell's log names the
+def soffice(src: Path, work: Path, to: str = "pdf") -> Path:
+    """Convert with LibreOffice, noting its process IDs as it runs: OpenShell's log names the
     process it refused by ID, and its time stamps can trail the attempt by a second or more under
     load (C19), long enough to fall inside the next file's render.
     When the render ends, however it ends (done, 240-second timeout, an error, or this process
@@ -90,7 +99,7 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
                 pass
         proc = subprocess.Popen(
             ["soffice", f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
-             "--convert-to", "pdf", "--outdir", str(work), str(src)],
+             "--convert-to", to, "--outdir", str(work), str(src)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         end = time.time() + 240
         while proc.poll() is None and time.time() < end:
@@ -118,12 +127,15 @@ def _soffice_pdf(src: Path, work: Path) -> Path:
             signal.signal(sig, h)
         if held:
             signal.raise_signal(held[0])
-    out = work / (src.stem + ".pdf")
+    out = work / f"{src.stem}.{to}"
     if not out.exists():
-        raise RuntimeError(f"could not render {src.name} to PDF")
+        raise RuntimeError(f"LibreOffice could not open {src.name}")
     return out
 
 
+NO_PAGES = {"application/octet-stream", "application/x-dosexec", "application/x-executable", "application/x-sharedlib",
+            "application/x-pie-executable", "application/x-shockwave-flash", "application/vnd.adobe.flash.movie", "application/java-archive",
+            "application/x-java-applet", "application/vnd.ms-opentype", "application/x-sqlite3", "application/vnd.sqlite3"}
 OFFICE = {".docx", ".docm", ".doc", ".dotx", ".rtf", ".odt", ".xlsx", ".xlsm", ".xls", ".ods", ".csv", ".pptx", ".pptm", ".ppt", ".odp"}
 
 
@@ -142,10 +154,9 @@ def to_pdf(src: Path, work: Path) -> Path:
         return src
     if src.suffix.lower() in IMAGE_SUFFIXES:
         return _image_pdf(src, work / (src.stem + ".pdf"))
-    if src.suffix.lower() not in OFFICE and (mime.startswith(("audio/", "video/")) or mime in (
-            "application/octet-stream", "application/x-dosexec", "application/x-executable", "application/x-sharedlib", "application/x-pie-executable")):
-        raise RuntimeError(f"{src.name} is not something that can be shown as pages ({mime})")  # LibreOffice would print its bytes as text
-    return _soffice_pdf(src, work)
+    if src.suffix.lower() not in OFFICE and (mime.startswith(("audio/", "video/", "font/")) or mime in NO_PAGES):
+        raise RuntimeError(f"{src.name} is not something that can be shown as pages ({mime})")  # LibreOffice would print its bytes as text, or hang
+    return soffice(src, work)
 
 
 def _label(name: str, how: str, out: Path) -> Path:
@@ -183,8 +194,6 @@ def _pdfs(src: Path, work: Path, depth: int = 0) -> list[Path]:
 def _qr_boxes(pg: Path) -> list[tuple[int, int, int, int]]:
     """Every QR code on a rendered page that a phone could read, as boxes. Only codes a decoder
     actually reads are kept: OpenCV's bare detector also fires on blocks of text."""
-    import cv2  # in the sandbox venv
-    import re
     boxes: list[tuple[int, int, int, int]] = []
     im = cv2.imread(str(pg))
     det = cv2.QRCodeDetector()
@@ -241,6 +250,37 @@ def mask_qr(pg: Path) -> int:
     return len(boxes)
 
 
+def _page_count(pdf: Path) -> int:
+    """As Poppler counts them, since Poppler draws them: a page it skips must stop the copy, not go missing."""
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, timeout=60, check=False)
+    m = re.search(r"^Pages:\s+(\d+)", info.stdout.decode("utf-8", "replace"), re.M)
+    if not m:
+        raise RuntimeError("the pages could not be counted: " + info.stderr.decode("utf-8", "replace").strip()[:200])
+    return int(m[1])
+
+
+def _add_page(doc: fitz.Document, png: Path, dpi: int) -> None:
+    """A page that is one picture. The PNG's packed rows go into the PDF as they are (a PDF reads the same
+    packing); insert_image would hold every page unpacked until the end, 6 MB each."""
+    data, idat, at = png.read_bytes(), [], 8
+    w, h, depth, colour = struct.unpack(">IIBB", data[16:26])
+    while at < len(data):
+        n, name = struct.unpack(">I4s", data[at:at + 8])
+        idat += [data[at + 8:at + 8 + n]] * (name == b"IDAT")
+        at += n + 12
+    space, colors = {0: ("DeviceGray", 1), 2: ("DeviceRGB", 3)}[colour]
+    page = doc.new_page(width=w * 72 / dpi, height=h * 72 / dpi)
+    img, draw = doc.get_new_xref(), doc.get_new_xref()
+    doc.update_object(img, f"<</Type/XObject/Subtype/Image/Width {w}/Height {h}/ColorSpace/{space}/BitsPerComponent {depth}>>")
+    doc.update_stream(img, b"".join(idat), new=True, compress=False)
+    doc.xref_set_key(img, "Filter", "/FlateDecode")
+    doc.xref_set_key(img, "DecodeParms", f"<</Predictor 15/Colors {colors}/BitsPerComponent {depth}/Columns {w}>>")
+    doc.update_object(draw, "<<>>")
+    doc.update_stream(draw, f"q {w * 72 / dpi} 0 0 {h * 72 / dpi} 0 0 cm /Page Do Q".encode(), new=True, compress=False)
+    doc.xref_set_key(page.xref, "Resources", f"<</XObject<</Page {img} 0 R>>>>")
+    doc.xref_set_key(page.xref, "Contents", f"{draw} 0 R")
+
+
 def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = False, dpi: int = 150,
            keep_qr: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -252,43 +292,46 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
             pdfs = _pdfs(src, work)
         finally:
             activity("render_end", src, mode="pixels", pids=sorted(LO_PIDS))
-        for i, pdf in enumerate(pdfs):
-            subprocess.run(["pdftoppm", "-r", str(dpi), "-png", str(pdf), str(work / f"pg-{i:04d}")],
-                           capture_output=True, timeout=600, check=True)
-        pages = sorted(work.glob("pg-*.png"))
-        if not pages:
-            raise RuntimeError("no pages rendered")
-        whitened, dot_pages = 0, 0
-        qr = 0
-        doc = fitz.open()
-        for pg in pages:
-            if mask_dots:
-                n = dots.mask(pg, pg)
-                whitened += n
-                dot_pages += n > 0
-            if not keep_qr:
-                qr += mask_qr(pg)
-            im = Image.open(pg)
-            if grayscale:
-                im.convert("L").save(pg)
-            w, h = im.size
-            page = doc.new_page(width=w * 72 / dpi, height=h * 72 / dpi)
+        done: list[tuple[int, int]] = []
+
+        def page(pg: Path) -> tuple[Path, int, int]:
+            """One page: take the dots and the codes out, and pack it."""
+            white = dots.mask(pg, pg) if mask_dots else 0
+            codes = 0 if keep_qr else mask_qr(pg)
+            im = cv2.imread(str(pg), cv2.IMREAD_GRAYSCALE if grayscale else cv2.IMREAD_COLOR)
             # PNG goes in losslessly (Flate); JPEG would bring yellow specks back as noise.
-            page.insert_image(page.rect, filename=str(pg))
+            cv2.imwrite(str(pg.with_suffix(".png")), im, [cv2.IMWRITE_PNG_COMPRESSION, 6])
+            return pg.with_suffix(".png"), white, codes
+
+        doc = fitz.open()
+        for pdf in pdfs:
+            want = _page_count(pdf)
+            for first, last in inspect_file.batches(want):  # raw pages are large: a few on the disk at a time
+                with tempfile.TemporaryDirectory(dir=work) as bd:
+                    subprocess.run(["pdftoppm", "-r", str(dpi), "-f", str(first), "-l", str(last), str(pdf), f"{bd}/pg"],
+                                   capture_output=True, timeout=600, check=True)
+                    raw = sorted(Path(bd).glob("pg-*.ppm"))
+                    if len(raw) != last - first + 1:
+                        raise RuntimeError(f"only {len(raw)} of pages {first} to {last} could be rendered")
+                    for png, white, codes in inspect_file.together(page, raw, raw):
+                        done.append((white, codes))
+                        _add_page(doc, png, dpi)
+        if not done:
+            raise RuntimeError("no pages rendered")
         doc.set_metadata({})
         doc.del_xml_metadata()
         out = out_dir / f"{src.stem}.unburnt.pdf"
         doc.save(out, garbage=4, deflate=True)
         doc.close()
-    return {"mode": "pixels", "output": str(out), "pages": len(pages), "dpi": dpi,
-            "pages_with_printer_dots_removed": dot_pages, "pixels_whitened_on_those_pages": whitened,
-            "qr_codes_masked": qr, "grayscale": grayscale,
+    return {"mode": "pixels", "output": str(out), "pages": len(done), "dpi": dpi,
+            "pages_with_printer_dots_removed": sum(w > 0 for w, _ in done), "pixels_whitened_on_those_pages": sum(w for w, _ in done),
+            "qr_codes_masked": sum(q for _, q in done), "grayscale": grayscale,
             "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
 
 
 def strip(src: Path, out_dir: Path) -> dict:
     """MAT2's library, in this process. The mat2 command starts a process pool, which needs
-    POSIX semaphores, and OpenShell's sandbox refuses them (PermissionError on SemLock)."""
+    POSIX semaphores, and those live in /dev/shm, which the desk's policy does not make writable."""
     from libmat2 import parser_factory
 
     out_dir.mkdir(parents=True, exist_ok=True)

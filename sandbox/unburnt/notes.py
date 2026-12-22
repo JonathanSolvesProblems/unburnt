@@ -67,6 +67,19 @@ def listed(findings: list[dict], kinds: tuple[str, ...], severities: tuple[str, 
     return out
 
 
+def pointing(findings: list[dict]) -> list[str]:
+    """What points at one person or place, for the list the agent reads: one line for each kind of thing,
+    so that eleven commenters are eleven names and not the same sentence eleven times."""
+    by: dict[str, list[str]] = {}
+    for f in sorted((f for f in findings if f["severity"] == "high" and f["kind"] in ("printer_dots", "identifies_source")), key=lambda f: f["kind"] != "printer_dots"):
+        detail = f["detail"].split(" (ties the file", 1)[0]
+        said = " ".join(f["excerpt"].split())[:100] if f["kind"] == "identifies_source" else ""
+        got = by.setdefault(PLAIN.get(detail, detail), [])
+        if said and said not in got:
+            got.append(said)
+    return [label + (": " + "; ".join(x[:3]) + (f"; and {len(x) - 3} more" if len(x) > 3 else "") if x else "") for label, x in by.items()]
+
+
 def copy_line(copy: dict | None) -> tuple[str, str]:
     """(the note's line, a short state for the digest)"""
     if not copy:
@@ -206,7 +219,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         (out / f"{name}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
         missing += [name] * (said is None)
         waiting += state == "NO COPY YET"
-        short = [x.rsplit(" (", 1)[0][:140] for x in listed(got, ("printer_dots", "identifies_source"), ("high",))]
+        short = pointing(got)
         home_now = bool(listed(got, ("call_home",), ("high",)))
         calls += [name] * home_now
         dots += [name] * any(f["kind"] == "printer_dots" for f in got)

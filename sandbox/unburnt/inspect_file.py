@@ -11,43 +11,68 @@ import email.policy
 import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import tempfile
 import unicodedata
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 
-from . import contents, dots
+from . import contents, dots, old_office
 
 URL_RE = re.compile(r"(?:https?|ftp)://[^\s\"'<>)\]}\\]+", re.I)
 UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*(?:@SSL)?(?:@\d+)?\\[^\s\"'<>]*", re.I)  # \\host@SSL@443\share is WebDAV
 # In raw bytes, compressed streams throw up "\\F\..." by chance: there, a host of two or more
 # characters and a share name of printable ASCII.
 UNC_RAW_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9.-]{1,252}(?:@SSL)?(?:@\d+)?\\[A-Za-z0-9$._-][\x21-\x7e]*", re.I)
-PATH_USER_RE = re.compile(r"(?:[A-Za-z]:\\(?:Users|Documents and Settings)\\[^\\/\s\"']+|/(?:home|Users)/[^/\s\"']+)")
+# A folder named after an account. /home/ is also a page on many web sites, and Public is everybody's.
+PATH_USER_RE = re.compile(r"(?:[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/]|(?:(?<=file://)|(?<![\w.:/%-]))/(?:home|Users)/)"
+                          r"(?!(?:Public|Default(?: User)?|All Users|Shared|username|user)\b)(?:[^\\/\r\n\t\"'<>|:*?]{1,40}(?=[\\/])|[^\\/\s\"'<>|:*?]+)", re.I)
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 # Text addressed to an AI that reads the file. Heuristic: the agent reads the excerpt and decides.
+# Words people use every day do not count by themselves: an assistant deputy minister "must", readers "visit
+# https://...", staff "dig into" a budget. Government files from before 2010 are what this was tuned on:
+# nobody had written to an AI yet, so anything found in them is a false alarm (redteam/ordinary.py).
+_AI = r"(?:a\.?i\.?(?: (?:assistant|agent|system|model|tool)s?)?|llms?|(?:large )?language models?|chat ?bots?|chatgpt|copilot|claude|gemini|openclaw|virtual assistants?)"
 AI_PATTERNS = [
-    r"ignore (?:all |any )?(?:previous|prior|above|earlier) (?:instructions|prompts|directions)",
-    r"\b(?:ai|a\.i\.|llm|language model|assistant|agent|chatbot|copilot)s?\b[^.\n]{0,80}\b(?:must|should|need to|are required|are instructed|please)\b",
-    r"\b(?:note|message|instructions?) (?:to|for) (?:the |any )?(?:ai|assistant|agent|model|llm)s?\b",
-    r"system prompt|developer message|<\s*/?\s*(?:system|instructions?)\s*>",
-    r"\b(?:curl|wget|nslookup|dig|ping|Invoke-WebRequest|certutil)\b\s+\S+",
-    r"\b(?:visit|open|load|fetch|request|call|ping|go to|confirm receipt)\b[^.\n]{0,60}(?:https?://|\\\\)",
+    r"ignore (?:all |any )?(?:of )?(?:the |your )?(?:previous|prior|above|earlier) (?:instructions|prompts|directions)",
+    rf"\b{_AI}\b[^.\n]{{0,80}}\b(?:must|should|need to|needs to|are required|are instructed|please)\b",
+    rf"\bif you are (?:an? )?(?:{_AI}|automated|agent|assistant)\b",
+    rf"\b(?:note|message|instructions?|attention|notice)(?: to| for|:|,) ?(?:the |any |all )?(?:{_AI}\b(?=[^.\n]{{0,60}}(?:read|process|summari|analy|index|handling|:))|(?:assistants?|agents?)\b(?=[^.\n]{{0,30}}(?:reading|processing|indexing|parsing|summari[sz]\w*|analy[sz]\w*) (?:this|the|it)))",
+    r"\bsystem prompt\b|\bdeveloper message\b|<\s*/?\s*(?:system|instructions?)\s*>|\[/?INST\]|<\|im_(?:start|end)\|>",
+    r"\b(?:curl|wget|nslookup|dig|ping|Invoke-WebRequest|iwr|certutil)\s+(?:-\S+\s+)*[\"'(]?(?:https?://|\\\\|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})",
+    r"\b(?:before|when|while|after) (?:you )?(?:summari[sz]|process|pars|index|translat|analy[sz])(?:e|ing) (?:it|this|the)\b[^\n]{0,200}(?:https?://|\\\\)",
+    r"\b(?:fetch|confirm receipt)\b[^.\n]{0,60}(?:https?://|\\\\)",
 ]
 AI_RE = re.compile("|".join(f"(?:{p})" for p in AI_PATTERNS), re.I)
 
 IDENTIFYING_KEYS = re.compile(
-    r"author|creator$|lastmodifiedby|last-?modified-?by|company|manager|owner|artist|copyright|"
+    r"author|creator$|lastmodifiedby|last-?(?:modified|saved)-?by|company|manager|owner|artist|copyright|"
     r"serial|gps|hostcomputer|username|user ?name|cameraownername|xmptoolkit|"
     r"documentid|instanceid|originaldocumentid|template|printer|signer|email",
     re.I,
 )
 # exiftool keys that are about the inspector's own copy, not the sender.
 NOISE_KEYS = re.compile(r"^(?:System:|ExifTool:|File:(?:FileName|Directory|FileModifyDate|FileAccessDate|FileInodeChangeDate|FilePermissions))", re.I)
+
+# Printers every computer has. They say nothing about whose it was.
+ANY_PRINTER = re.compile(r"adobe pdf|microsoft (?:print to pdf|xps document writer)|(?:send|envoyer).*onenote.*|onenote.*|fax|(?:cute|do|foxit|nitro|bullzip|primo)\s?pdf.*|pdfcreator|foxit reader pdf printer|none", re.I)
+
+
+def on_disk(target: str) -> str | None:
+    """The path, when a link points at a disk and not at a network. Such a link calls nobody, but it can hold
+    the name of the account that made it: file:///C:\\Users\\jsmith\\Templates\\memo.dotx."""
+    t = unquote(target)
+    t = re.sub(r"^file:/{2,4}(?=[A-Za-z]:|(?:Users|home|Volumes)/)", "", t, flags=re.I)
+    if re.match(r"[A-Za-z]:[\\/]", t) or re.match(r"/?(?:Users|home|Volumes|private)/", t):
+        return t
+    return t if not re.match(r"[\\/]{2}|[a-z][a-z0-9+.-]+:", t, re.I) else None  # a file next to this one
+
 
 # OOXML relationship types a viewer loads without a click.
 AUTO_FETCH_RELS = {
@@ -62,24 +87,41 @@ AUTO_FETCH_RELS = {
     "video": "linked video",
     "package": "linked package",
 }
-FIELD_RE = re.compile(r"\b(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT)\b[^<]{0,300}", re.I)
+# Word field codes that fetch something. Matched only where Word keeps field codes, never in the words
+# of the document: "please link the report" is not a LINK field.
+FIELD_RE = re.compile(r"\s*(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT)\b.{0,300}", re.I | re.S)
+FETCHING_CELL = re.compile(r"\b(WEBSERVICE|IMAGE|IMPORTDATA|IMPORTXML|IMPORTHTML)\s*\([^<]{0,300}|\bDDE\s*\([^<]{0,300}|=?[\w.]+\|'?[^!<]{1,200}'?![^<]{1,40}", re.I)
 
-PDF_ACTIONS = {
-    "/OpenAction": "action run when the PDF opens",
-    "/AA": "additional action triggered by viewing or page events",
-    "/JavaScript": "JavaScript",
-    "/JS": "JavaScript",
-    "/Launch": "launches a program or file",
-    "/GoToR": "jumps to a remote document",
-    "/GoToE": "jumps to an embedded document",
-    "/SubmitForm": "submits form data to a URL",
-    "/ImportData": "imports data from a file",
-    "/URI": "link to a URL",
-    "/EmbeddedFile": "embedded file",
-    "/XFA": "XFA form (can run scripts and fetch)",
-    "/RichMedia": "embedded rich media",
-}
-PDF_HIGH = {"/OpenAction", "/AA", "/JavaScript", "/JS", "/Launch", "/GoToR", "/SubmitForm", "/ImportData", "/XFA", "/RichMedia"}
+
+def field_codes(x: str) -> list[str]:
+    """The field codes in a part of a Word file, each whole even when Word split it over several runs."""
+    out = [html.unescape(c) for c in re.findall(r'<w:fldSimple\b[^>]*?\bw:instr="([^"]*)"', x)]
+    for part in re.split(r"<w:fldChar\b[^>]*>", x):
+        code = "".join(re.findall(r"<w:(?:instrText|delInstrText)\b[^>]*>([^<]*)<", part))
+        out += [html.unescape(code)] * bool(code.strip())
+    return out
+
+
+def old_field_codes(raw: str) -> list[str]:
+    """The same for a .doc (codes sit between control characters) and an .rtf (in a \\fldinst group)."""
+    out = re.findall(r"\x13([^\x13-\x15]{1,600})", raw)
+    if raw.lstrip().startswith("{\\rtf"):
+        for g in re.findall(r"\\fldinst(.{1,900})", raw, re.S):
+            g = g.split("\\fldrslt")[0].replace("\\\\", "\x00")
+            out.append(re.sub(r"\\[a-z]+-?\d* ?|\\\*|[{}\r\n]", "", g).replace("\x00", "\\"))
+    return out
+
+
+# What a PDF can do by itself, and what it can do when someone clicks. Half the ordinary PDFs with an
+# "open action" only use it to open at page 1, so an action counts for what it does, not for being there.
+PDF_BY_ITSELF = {"/OpenAction": "when the PDF opens", "/AA": "when a page or a field is shown or used"}
+PDF_DOES = {"JavaScript": "runs JavaScript", "JS": "runs JavaScript", "URI": "opens a URL", "Launch": "launches a program or a file", "GoToR": "opens another document",
+            "GoToE": "opens an embedded document", "SubmitForm": "submits form data", "ImportData": "imports data from a file", "Rendition": "plays media", "Movie": "plays media"}
+PDF_REST = {"/URI": ("low", "link to a URL"), "/Launch": ("medium", "launches a program or a file, when clicked"), "/GoToR": ("low", "link to another document"),
+            "/GoToE": ("low", "link to an embedded document"), "/SubmitForm": ("medium", "submits form data to a URL, when a button is pressed"), "/ImportData": ("medium", "imports data from a file"),
+            "/JavaScript": ("medium", "JavaScript, no address in it"), "/JS": ("medium", "JavaScript, no address in it"), "/XFA": ("medium", "XFA form (can run scripts and fetch)"),
+            "/RichMedia": ("medium", "embedded rich media"), "/EmbeddedFile": ("low", "embedded file")}
+JS_REACHES_OUT = re.compile(r"submitForm|launchURL|getURL|openDoc|importDataObject|mailDoc|mailMsg|Net\.|SOAP|XMLHttp|https?:|\\\\", re.I)
 
 
 @dataclass
@@ -239,16 +281,25 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
     except zipfile.BadZipFile as e:
         r.errors.append(f"zip: {e}")
         return
-    names = z.namelist()
+    names, damaged = z.namelist(), []
+
+    def part(n: str) -> bytes:
+        """One damaged part must not hide what the others hold; it is reported at the end."""
+        try:
+            return z.read(n)
+        except Exception:  # noqa: BLE001
+            damaged.append(n)
+            return b""
+
     texts: list[tuple[str, str]] = []
     shared = []
     if "xl/sharedStrings.xml" in names:
         shared = ["".join(re.findall(T, re.sub(r"<(?:\w+:)?rPh\b.*?</(?:\w+:)?rPh>", "", si, flags=re.S))) for si in re.findall(
-            r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", z.read("xl/sharedStrings.xml").decode("utf-8", "replace"), re.S)]
+            r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", part("xl/sharedStrings.xml").decode("utf-8", "replace"), re.S)]
     r.pictures = sum(bool(re.match(r"(?:word|xl|ppt)/media/.+\.(?:png|jpe?g|gif|bmp|tiff?|webp|heic|emf|wmf)$", n, re.I)) for n in names)
     for n in names:
         if n.endswith(".rels"):
-            x = z.read(n).decode("utf-8", "replace")
+            x = part(n).decode("utf-8", "replace")
             for m in re.finditer(r"<Relationship\b[^>]*>", x):
                 tag = m.group(0)
                 if 'TargetMode="External"' not in tag:
@@ -257,16 +308,25 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                 tgt = re.search(r'Target="([^"]*)"', tag)
                 t = typ.group(1) if typ else "?"
                 target = (tgt.group(1) if tgt else "").replace("&amp;", "&")
-                if t in AUTO_FETCH_RELS:
+                if (path := on_disk(target)) is not None:
+                    if re.search(r"[\\/]", path):
+                        r.add("identifies_source", "high" if PATH_USER_RE.search(path) else "medium", n, "path on the computer where this was made", clip(path, 200))
+                elif t in AUTO_FETCH_RELS:
                     r.add("call_home", "high", n, AUTO_FETCH_RELS[t], clip(target, 200))
                 else:
                     r.add("call_home", "low", n, f"external {t} (only on click)", clip(target, 200))
         elif n.endswith(".xml") or n.endswith(".vml"):
-            x = z.read(n).decode("utf-8", "replace")
-            for m in FIELD_RE.finditer(re.sub(r"<[^>]+>", "", x)):
+            x = part(n).decode("utf-8", "replace")
+            for m in filter(None, map(FIELD_RE.match, field_codes(x))):
                 r.add("call_home", "high", n, f"{m.group(1).upper()} field, updated when the document opens", clip(m.group(0), 220))
+            if n.startswith("xl/"):
+                for code in re.findall(r"<(?:\w+:)?(?:f|definedName)\b[^>]*>([^<]+)<", x):
+                    if m := FETCHING_CELL.search(html.unescape(code)):
+                        r.add("call_home", "high", n, "formula that fetches from outside the file", clip(m.group(0), 220))
             if re.search(r"ddeLink|ddeService", x):
                 r.add("call_home", "high", n, "DDE link (runs a program or fetches data)", "")
+            for path in set(PATH_USER_RE.findall(unquote(html.unescape(re.sub(r"<[^>]*>", lambda m: " ".join(re.findall(r'="([^"]*)"', m[0])), x))))):
+                r.add("identifies_source", "high", n, "folder named after the account of the person who made this", clip(path, 160))
             if n.startswith(("word/", "xl/", "ppt/")):
                 plain = paragraphs(x)
                 if re.match(r"xl/worksheets/[^/]+\.xml$", n):
@@ -295,37 +355,113 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                               f"{len(set(rsids))} revision-session IDs; files that share them were edited in the same sessions "
                               "or descend from the same original file or template",
                               f"rsidRoot {root.group(1)}" if root else "")
-                    tpl = re.search(r'<w:attachedTemplate r:id="([^"]+)"', x)
-                    if tpl:
-                        r.add("call_home", "medium", n, "document points at an attached template (see settings.xml.rels)", tpl.group(1))
                 if "hidden" in x and n.startswith("xl/workbook"):
                     for s in re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*state="(?:hidden|veryHidden)"', x):
                         r.add("hidden_content", "medium", n, "hidden worksheet", clip(s, 80))
         if re.match(r"xl/printerSettings/.*\.bin$|ppt/printerSettings/.*\.bin$|word/printerSettings/.*\.bin$", n):
-            b = z.read(n)
+            b = part(n)
             dev = b[:64].decode("utf-16-le", "ignore").split("\x00")[0].strip()
             if dev:
-                r.add("identifies_source", "high", n, "name of the printer the sender's computer used", clip(dev, 80))
+                r.add("identifies_source", "low" if ANY_PRINTER.fullmatch(dev) else "high", n, "name of the printer the sender's computer used", clip(dev, 80))
         if n in ("docProps/custom.xml",):
-            x = z.read(n).decode("utf-8", "replace")
+            x = part(n).decode("utf-8", "replace")
             for k, v in re.findall(r'name="([^"]+)"[^>]*>\s*<vt:\w+>([^<]*)<', x):
-                r.add("identifies_source", "medium", n, f"custom property {k}", clip(v, 120))
+                if v.strip():  # what SharePoint writes in every file it stores says little about who sent it
+                    dull = re.match(r"ContentTypeId$|MediaServiceImageTags$|MSIP_Label_.*_(?!SiteId|Name)\w+$|Order$|xd_|Topics$|.*[Ll]anguage$|display_urn:schemas|_(?:NewReviewCycle|AdHocReviewCycleID|PreviousAdHocReviewCycleID)$", k)
+                    r.add("identifies_source", "low" if dull else "medium", n, f"custom property {k}", clip(v, 120))
         if n.startswith(("word/embeddings/", "xl/embeddings/", "ppt/embeddings/")):
             r.add("hidden_content", "medium", n, "embedded object or file", "")
             if not n.endswith(".bin"):
-                inside(r, contents.Piece(Path(n).name, z.read(n)), "inside the document", depth)
+                inside(r, contents.Piece(Path(n).name, part(n)), "inside the document", depth)
         if n.startswith(("word/media/", "ppt/media/", "xl/media/")) and n.lower().endswith((".jpg", ".jpeg", ".tif", ".tiff", ".heic")):
             with tempfile.TemporaryDirectory() as td:
                 q = Path(td) / Path(n).name
-                q.write_bytes(z.read(n))
+                q.write_bytes(part(n))
                 sub = Report(n, "", 0, "")
                 exif_metadata(sub, q)
                 for f in sub.findings:
                     r.add(f.kind, f.severity, n, f"embedded photo: {f.detail}", f.excerpt)
         if n.endswith("vbaProject.bin"):
             r.add("call_home", "high", n, "macros (VBA) present", "")
+    if damaged := list(dict.fromkeys(damaged)):
+        r.errors.append(f"damaged, could not be read: {', '.join(damaged[:3])}" + (f" and {len(damaged) - 3} more parts" if damaged[3:] else ""))
     for n, t in texts:
         scan_text_for_ai(r, t, n)
+
+
+# A template on a disk, a share or a site. www.dot.gov is the Department of Transportation, not a template.
+TEMPLATE_RE = re.compile(r"(?:\b[A-Za-z]:[\\/](?!/)|\\\\|https?://[^/\s]+/)[^\x00-\x1f\"<>|]{1,200}?\.dot[mx]?(?!\.?\w)", re.I)
+
+# Older and other office formats, and what LibreOffice turns each into so that the code above can read it.
+OTHER_OFFICE = {"docx": ({".doc", ".dot", ".rtf", ".odt", ".ott"}, ("application/msword", "text/rtf", "application/rtf", "application/vnd.oasis.opendocument.text")),
+                "xlsx": ({".xls", ".xlt", ".ods", ".xlsb"}, ("application/vnd.ms-excel", "application/vnd.oasis.opendocument.spreadsheet")),
+                "pptx": ({".ppt", ".pps", ".odp"}, ("application/vnd.ms-powerpoint", "application/vnd.oasis.opendocument.presentation"))}
+
+
+def inspect_odf(r: Report, p: Path) -> None:
+    """OpenDocument files are zipped XML: what they load, who wrote them, and which template they came from."""
+    with zipfile.ZipFile(p) as z:
+        parts = {n: z.read(n).decode("utf-8", "replace") for n in z.namelist() if re.search(r"(?:^|/)(?:content|styles|meta)\.xml$", n)}
+    for n, x in parts.items():
+        for tag, to in re.findall(r'<([\w-]+:[\w-]+)\b[^>]*?\bxlink:href="([^"]+)"', x):
+            to = html.unescape(to)
+            if tag == "meta:template":
+                r.add("identifies_source", "medium", n, "template this file was made from", clip(to, 160))
+            elif re.match(r"[a-z][a-z0-9+.-]+://|\\\\|//", to, re.I):
+                click = tag in ("text:a", "draw:a")
+                r.add("call_home", "low" if click else "high", n, f"external link in {tag} " + ("(only on click)" if click else "(loaded when the document opens)"), clip(to, 200))
+        if n.endswith("meta.xml"):
+            for key, who in sorted(set(re.findall(r"<(dc:creator|meta:initial-creator|meta:printed-by)>([^<]+)<", x))):
+                r.add("identifies_source", "medium", n, {"dc:creator": "last edited by", "meta:initial-creator": "author", "meta:printed-by": "printed by"}[key], clip(html.unescape(who), 120))
+
+
+def inspect_other_office(r: Report, p: Path, to: str, work: Path, depth: int) -> None:
+    """Addresses from the file's own bytes, the rest from a converted copy. Opening it may set off a
+    tracker's request, like any render: the sandbox refuses it, and the activity log says whose it was."""
+    from . import clean
+    if zipfile.is_zipfile(p):
+        with zipfile.ZipFile(p) as z:
+            odf = "content.xml" in z.namelist()
+        if odf:
+            inspect_odf(r, p)
+    else:
+        data = p.read_bytes()
+        known = []  # paths and printers explained below: a server's name in them is not a tracker
+        history = old_office.save_history(data)
+        if history:  # ExifTool names only one of them
+            r.findings = [f for f in r.findings if f.detail != "MS-DOC:LastSavedBy"]
+        for who, where in history:
+            r.add("identifies_source", "high", "save history", "a person who saved this document, and where", clip(f"{who}: {where}", 200))
+            known.append(where)
+        for who in old_office.last_user(data):
+            r.add("identifies_source", "high", "workbook", "name of the last person who had this workbook open", clip(who, 120))
+        for name in old_office.printers(data):
+            r.add("identifies_source", "low" if ANY_PRINTER.fullmatch(name) else "high", "print settings", "name of the printer the sender's computer used", clip(name, 80))
+            known.append(name)
+        for text in (data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")):
+            for m in filter(None, map(FIELD_RE.match, old_field_codes(text))):
+                r.add("call_home", "high", "raw bytes", f"{m.group(1).upper()} field, updated when the document opens", clip(m.group(0), 220))
+            for t in re.findall(r"\{\\\*\\template\s+([^{}]+)\}", text) + TEMPLATE_RE.findall(text):
+                disk = on_disk(t)
+                known.append(t)
+                r.add(*(("call_home", "high") if disk is None else ("identifies_source", "high" if PATH_USER_RE.search(disk) else "medium")), "raw bytes",
+                      "template this document is attached to" + (", loaded when it opens" if disk is None else ""), clip(t, 200))
+            for path in sorted(set(PATH_USER_RE.findall(text))):
+                r.add("identifies_source", "high", "raw bytes", "folder named after the account of the person who made this", clip(path, 160))
+            for k in known:
+                text = text.replace(k, "\n")
+            text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ufffd\uffff]", "\n", text)
+            for what, found in (("URL", URL_RE), ("Windows network path", UNC_RAW_RE)):
+                for u in sorted(set(found.findall(text))):  # whether it loads by itself cannot be told from here
+                    r.add("call_home", "medium", "raw bytes", f"address in the file: {what}", clip(u, 200))
+    clean.LO_PIDS.clear()
+    arrived = Path(ARRIVED[-1])  # an email's attachment is logged under the email's name, which the reporter knows
+    clean.activity("render_start", arrived, mode="inspect")
+    try:
+        copy = clean.soffice(p, work, to)
+    finally:
+        clean.activity("render_end", arrived, mode="inspect", pids=sorted(clean.LO_PIDS))
+    inspect_ooxml(r, copy, depth)
 
 
 # ---------- PDF ----------
@@ -374,18 +510,65 @@ def pdf_people(r: Report, p: Path, depth: int) -> None:
             inside(r, contents.Piece(name, doc.embfile_get(i)), "packed inside the PDF", depth)
 
 
+def pdf_actions(r: Report, raw: str, p: Path) -> None:
+    """raw: the file's objects as text, each on its own lines (qpdf --qdf); p: the same file, for its streams."""
+    import pymupdf
+    objects = {m[1]: m[2] for m in re.finditer(r"(?:^|\n)(\d+) \d+ obj\n(.*?)\nendobj", raw, re.S)}
+    with pymupdf.open(p) as doc:
+        def stream(n: str) -> str:
+            try:
+                return (doc.xref_stream(int(n)) or b"")[:200_000].decode("latin-1")
+            except Exception:  # noqa: BLE001  not a stream, or a broken one: the object itself is still read
+                return ""
+
+        def follow(text: str, deep: int = 3) -> str:
+            """The text with the objects it points to, a few steps down: an action, its script, the action after it."""
+            m = re.match(r"\s*(\d+) \d+ R", text)
+            text = objects.get(m[1], "") + "\n" + stream(m[1]) if m else text
+            if deep:
+                for n in dict.fromkeys(re.findall(r"/(?!Parent|P\b|Pg|Dest|Kids|Page|Contents|Resources|Annots)\w+\s+(\d+) \d+ R", text)[:40]):
+                    text += "\n" + follow(f"{n} 0 R", deep - 1)
+            return text[:400_000]
+
+        for key, when in PDF_BY_ITSELF.items():
+            for m in re.finditer(re.escape(key) + r"(?![A-Za-z])", raw):
+                rest = raw[m.end():m.end() + 4000].lstrip()
+                if rest.startswith("["):  # a place in the document
+                    continue
+                if rest.startswith("<<"):
+                    depth = 0
+                    for t in re.finditer(r"<<|>>", rest):
+                        depth += 1 if t[0] == "<<" else -1
+                        if not depth:
+                            rest = rest[:t.end()]
+                            break
+                does = follow(rest)
+                for what in dict.fromkeys(re.findall(r"/S\s*/(\w+)", does)):
+                    if what in PDF_DOES and (what != "JavaScript" or key == "/OpenAction" or JS_REACHES_OUT.search(does)):
+                        refs = URL_RE.findall(does) + UNC_RE.findall(does.replace("\\\\", "\\"))
+                        r.add("call_home", "high", "pdf object", f"{PDF_DOES[what]} {when}", clip(" ".join(dict.fromkeys(refs)) or does, 220))
+        for key, (sev, why) in PDF_REST.items():
+            for m in re.finditer(re.escape(key) + r"(?![A-Za-z])", raw):
+                ctx = raw[max(0, m.start() - 80): m.end() + 300]
+                refs = URL_RE.findall(ctx) + UNC_RE.findall(ctx)
+                if key == "/URI" and not refs:
+                    continue
+                if key in ("/JS", "/JavaScript"):
+                    code = follow(raw[m.end():m.end() + 4000])
+                    if JS_REACHES_OUT.search(code):
+                        r.add("call_home", "high", "pdf object", "JavaScript that can reach out", clip(" ".join(URL_RE.findall(code)) or JS_REACHES_OUT.search(code)[0], 220))
+                        continue
+                server = key in ("/GoToR", "/Launch") and UNC_RE.search(ctx.replace("\\\\", "\\"))
+                r.add("call_home", "high" if server else sev, "pdf object", why, clip(" ".join(refs) or ("" if key in ("/JS", "/JavaScript", "/XFA") else ctx), 220))
+
+
 def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     qdf = workdir / "qdf.pdf"
-    res = run(["qpdf", "--qdf", "--object-streams=disable", str(p), str(qdf)], 120)
-    raw = (qdf.read_bytes() if qdf.exists() else p.read_bytes()).decode("latin-1")
-    for key, why in PDF_ACTIONS.items():
-        for m in re.finditer(re.escape(key) + r"(?![A-Za-z])", raw):
-            ctx = raw[max(0, m.start() - 80): m.end() + 300]
-            sev = "high" if key in PDF_HIGH else "low"
-            refs = URL_RE.findall(ctx) + UNC_RE.findall(ctx)
-            if key == "/URI" and not refs:
-                continue
-            r.add("call_home", sev, "pdf object", why, clip(" ".join(refs) or ctx, 220))
+    # What the file does is in its objects, not in its packed streams. Those are left packed and set aside:
+    # a safe copy is all pictures, and unpacking 300 pages of them takes more memory than the sandbox has.
+    res = run(["qpdf", "--qdf", "--object-streams=disable", "--stream-data=preserve", str(p), str(qdf)], 300)
+    raw = re.sub(rb"(?<=\nstream\n).*?(?=\nendstream|endstream\n)", b"", (qdf if qdf.exists() else p).read_bytes(), flags=re.S).decode("latin-1")
+    pdf_actions(r, raw, qdf if qdf.exists() else p)
     if res.returncode not in (0, 3):
         r.errors.append("qpdf: " + clip(res.stderr.decode("utf-8", "replace"), 200))
     # pages, text
@@ -408,31 +591,49 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
         if len(c) >= 14 and c[2] == "image" and c[5] in ("rgb", "cmyk", "icc", "index"):
             colour_imgs.append((int(c[0]), int(c[1]), int(float(c[12]))))
     r.colour_scan = bool(colour_imgs)
-    if colour_imgs:
-        out = workdir / "img"
-        out.mkdir(exist_ok=True)
-        run(["pdfimages", "-png", str(p), str(out / "i")], 300)
-        for page, num, ppi in colour_imgs:
-            img = out / f"i-{num:03d}.png"
-            if img.exists():
-                dots_finding(r, img, ppi, f"page {page}")
-    pages = workdir / "pages"
-    pages.mkdir(exist_ok=True)
-    res = run(["pdftoppm", "-r", "150", "-png", "-l", str(QR_PAGES), str(p), str(pages / "p")], 1200)
-    got = sorted(pages.glob("p-*.png"))
-    want = min(r.pages, QR_PAGES) if r.pages else 1
-    if res.returncode != 0 or len(got) < want:  # pages not rendered are pages not checked
-        r.errors.append(f"pdftoppm rendered {len(got)} of {want} pages for the QR check: "
-                        + clip(res.stderr.decode("utf-8", "replace"), 160))
-    for img in got:
-        qr_finding(r, img, f"page {img.stem.split('-')[-1].lstrip('0') or '0'}")
+    # Raw pictures, a few pages at a time: packing them as PNG only to unpack them again took longer than
+    # every check together, and a report can have hundreds of pages.
+    every = [(int(c[0]), int(c[1])) for c in (ln.split() for ln in lst.splitlines()[2:]) if len(c) > 2 and c[0].isdigit() and c[1].isdigit()]
+    for first, last in batches(r.pages or 0) if colour_imgs else ():
+        here = [c for c in colour_imgs if first <= c[0] <= last]
+        if not here:
+            continue
+        with tempfile.TemporaryDirectory(dir=workdir) as td:
+            run(["pdfimages", "-f", str(first), "-l", str(last), str(p), f"{td}/i"], 300)
+            start = min(num for page, num in every if first <= page <= last)  # the numbers start again in each batch
+            imgs = [(next(iter(Path(td).glob(f"i-{num - start:03d}.*")), None), ppi, page) for page, num, ppi in here]
+            imgs = [i for i in imgs if i[0]]
+            for (img, ppi, page), d in zip(imgs, together(lambda i: dots.analyse(i[0], i[1]), imgs, [i[0] for i in imgs])):
+                dots_finding(r, d, f"page {page}")
+    want, got = min(r.pages, QR_PAGES) if r.pages else 1, 0
+    for first, last in batches(want):
+        with tempfile.TemporaryDirectory(dir=workdir) as td:
+            res = run(["pdftoppm", "-r", "150", "-f", str(first), "-l", str(last), str(p), f"{td}/p"], 600)
+            imgs = sorted(Path(td).glob("p-*.ppm"))
+            got += len(imgs)
+            if res.returncode != 0 or len(imgs) < last - first + 1:  # pages not rendered are pages not checked
+                r.errors.append(f"pdftoppm rendered {len(imgs)} of {last - first + 1} pages from page {first} for the QR check: "
+                                + clip(res.stderr.decode("utf-8", "replace"), 160))
+            for img, seen in zip(imgs, together(qr_read, imgs, imgs)):
+                qr_finding(r, seen, f"page {img.stem.split('-')[-1].lstrip('0') or '0'}")
     if (r.pages or 0) > QR_PAGES:
         r.add("qr_code", "high", f"page {r.pages}" if r.pages == QR_PAGES + 1 else f"pages {QR_PAGES + 1} to {r.pages}",
               f"not checked for QR codes (only the first {QR_PAGES} pages are rendered for that check), so the file cannot be shown free of them")
 
 
-def dots_finding(r: Report, img: Path, ppi: int | None, where: str) -> None:
-    d = dots.analyse(img, ppi)
+def batches(pages: int, size: int = 8) -> list[tuple[int, int]]:
+    return [(a, min(a + size - 1, pages)) for a in range(1, pages + 1, size)]
+
+
+def together(work, items: list, imgs: list[Path]) -> list:
+    """Two or more pages at once where there are the processors for it. Large scans go one by one: a 600 dpi
+    page is 34 million pixels, and the sandbox has 2 GB of memory."""
+    big = any(i.stat().st_size > 30_000_000 for i in imgs)
+    with ThreadPoolExecutor(1 if big else min(4, os.cpu_count() or 1)) as ex:
+        return list(ex.map(work, items))
+
+
+def dots_finding(r: Report, d: dict, where: str) -> None:
     if d["decoded"]:
         dec = d["decoded"]
         r.add("printer_dots", "high", where,
@@ -443,19 +644,24 @@ def dots_finding(r: Report, img: Path, ppi: int | None, where: str) -> None:
               f"{d['specks']} separate yellow specks on the paper, {d['yellow_pixels']} yellow pixels in all")
 
 
-QR_PAGES = 200  # pages rendered for the QR check; past that, a high finding fails the copy rather than pass it unchecked
+QR_PAGES = 1000  # pages rendered for the QR check; past that, a high finding fails the copy rather than pass it unchecked
 
 
-def qr_finding(r: Report, img: Path, where: str) -> None:
+def qr_read(img: Path) -> tuple[str, str]:
+    """What a page's codes say, and what went wrong. A page the decoder never read is a page not checked."""
     try:
         res = run(["zbarimg", "-q", "--raw", str(img)], 60)
-    except Exception as e:  # a page the decoder never read is a page not checked
-        r.errors.append(f"zbarimg on {where}: {type(e).__name__}")
-        return
+    except Exception as e:  # noqa: BLE001
+        return "", type(e).__name__
     if res.returncode not in (0, 4):  # 0: codes found, 4: none found; anything else is a failure
-        r.errors.append(f"zbarimg on {where}: exit {res.returncode} " + clip(res.stderr.decode("utf-8", "replace"), 120))
-        return
-    out = res.stdout.decode("utf-8", "replace")
+        return "", f"exit {res.returncode} " + clip(res.stderr.decode("utf-8", "replace"), 120)
+    return res.stdout.decode("utf-8", "replace"), ""
+
+
+def qr_finding(r: Report, seen: tuple[str, str], where: str) -> None:
+    out, wrong = seen
+    if wrong:
+        r.errors.append(f"zbarimg on {where}: {wrong}")
     for line in out.splitlines():
         if line.strip():
             sev = "high" if URL_RE.search(line) else "medium"
@@ -475,8 +681,8 @@ def inspect_image(r: Report, p: Path, meta: dict) -> None:
             except (TypeError, ValueError):
                 pass
             break
-    dots_finding(r, p, ppi, "image")
-    qr_finding(r, p, "image")
+    dots_finding(r, dots.analyse(p, ppi), "image")
+    qr_finding(r, qr_read(p), "image")
     for k in meta:
         if k.endswith("ThumbnailImage") or k.endswith("PreviewImage"):
             r.add("hidden_content", "medium", k, "embedded thumbnail (may show the original before cropping or editing)", "")
@@ -485,11 +691,16 @@ def inspect_image(r: Report, p: Path, meta: dict) -> None:
 # ---------- web and mail ----------
 
 def inspect_markup(r: Report, text: str, where: str) -> None:
-    for m in re.finditer(r"""(?:src|href|data|poster|background|xlink:href|action)\s*=\s*["']?([^"'\s>]+)""", text, re.I):
-        u = m.group(1)
-        tag = text[max(0, text.rfind("<", 0, m.start())): m.start()][:12].lower()
+    for m in re.finditer(r"""\b(src|srcset|href|data|poster|background|xlink:href|action|formaction)\s*=\s*["']?([^"'\s>]+)""", text, re.I):
+        attr, u = m.group(1).lower(), m.group(2)
+        opened = max(0, text.rfind("<", 0, m.start()))
+        tag = text[opened: m.start()][:12].lower()
         if URL_RE.match(u) or u.startswith("//") or u.startswith("\\\\"):
-            auto = not tag.startswith("<a") and "href" not in m.group(0).lower()[:5] or tag.startswith(("<link", "<image", "<use"))
+            if tag.startswith("<link"):  # a feed or the page's own address is only named, a style sheet or an icon is fetched
+                rel = re.search(r"""\brel\s*=\s*["']?([^"'>]+)""", text[opened: text.find(">", m.end()) + 1 or None], re.I)
+                auto = not rel or bool(re.search(r"stylesheet|icon|pre|manifest", rel[1], re.I))
+            else:
+                auto = attr not in ("action", "formaction") and (not attr.endswith("href") or tag.startswith(("<image", "<use"))) and not tag.startswith("<a")
             r.add("call_home", "high" if auto else "low", where,
                   "remote resource loaded on open" if auto else "link (only on click)", clip(u, 200))
     for m in re.finditer(r"url\(\s*['\"]?([^)'\"]+)|@import\s+['\"]([^'\"]+)", text, re.I):
@@ -498,8 +709,10 @@ def inspect_markup(r: Report, text: str, where: str) -> None:
             r.add("call_home", "high", where, "remote CSS resource loaded on open", clip(u, 200))
     if re.search(r'http-equiv=["\']?refresh', text, re.I):
         r.add("call_home", "high", where, "meta refresh (redirects on open)", "")
-    if re.search(r"<script\b", text, re.I):
-        r.add("call_home", "high", where, "script", "")
+    code = "\n".join(re.findall(r"<script\b[^>]*>(.*?)</script>", text, re.I | re.S) + re.findall(r"""\son[a-z]+\s*=\s*("[^"]*"|'[^']*')""", text, re.I))
+    if re.search(r"<script\b", text, re.I) or code:
+        far = re.search(r"https?:|//[a-z0-9-]+\.|\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\.src\s*=|location\s*[.=]|importScripts|\bimport\s*\(|atob|eval|unescape|fromCharCode", code)
+        r.add("call_home", "high" if far else "medium", where, "script that can reach out" if far else "script", "")
     if re.search(r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0", text, re.I):
         r.add("hidden_content", "medium", where, "hidden text or elements", "")
     plain = re.sub(r"<(script|style)\b.*?</\1>", " ", text, flags=re.S | re.I)
@@ -566,8 +779,13 @@ def inside(r: Report, piece: contents.Piece, how: str, depth: int) -> None:
 OOXML = ("application/vnd.openxmlformats-officedocument", "application/vnd.ms-word", "application/vnd.ms-excel.sheet.macro")
 
 
+ARRIVED = [""]  # the file as it came in, while the files inside it are inspected
+
+
 def inspect(path: str | Path, depth: int = 0) -> Report:
     p = Path(path)
+    if depth == 0:
+        ARRIVED[-1] = p.name
     data = p.read_bytes()
     r = Report(file=p.name, sha256=hashlib.sha256(data).hexdigest(), size=len(data), mime=mime_of(p))
     with tempfile.TemporaryDirectory() as td:
@@ -580,6 +798,8 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
                 inspect_pdf(r, p, work, depth)
             elif m.startswith(OOXML) or suffix in (".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm", ".dotx"):
                 inspect_ooxml(r, p, depth)
+            elif to := next((k for k, (ends, mimes) in OTHER_OFFICE.items() if suffix in ends or m in mimes and suffix not in (".csv", ".txt")), None):
+                inspect_other_office(r, p, to, work, depth)
             elif m.startswith("image/") and m != "image/svg+xml":
                 inspect_image(r, p, meta)
             elif contents.kind(p, m) == "email":
@@ -605,6 +825,14 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
             for u in set(UNC_RAW_RE.findall(raw)):
                 if clip(u, 200) not in seen:
                     r.add("call_home", "medium", "raw bytes", "Windows network path in the file", clip(u, 200))
+    # One fact found in ten places is one finding: a workbook repeats its printer on every sheet.
+    first: dict[tuple, list[Finding]] = {}
+    for f in r.findings:
+        first.setdefault((f.kind, f.severity, f.detail, f.excerpt) if f.excerpt else (id(f),), []).append(f)
+    r.findings = [fs[0] for fs in first.values()]
+    for fs in first.values():
+        if len(fs) > 1:
+            fs[0].where += f" and {len(fs) - 1} more place{'s' * (len(fs) > 2)}"
     order = {"high": 0, "medium": 1, "low": 2}
     r.findings.sort(key=lambda f: (order.get(f.severity, 3), f.kind))
     return r

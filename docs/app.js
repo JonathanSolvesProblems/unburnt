@@ -294,6 +294,7 @@ function init(d) {
   // ----- the 2017 page -----
   if (d.dots) $("#dots-finding").innerHTML = `<b>What the desk wrote for file 11:</b> ${esc(d.dots.finding.split(";")[0])}.`;
   $("#dots-src").href = blob("sandbox/unburnt/dots.py");
+  document.querySelectorAll("a[data-src]").forEach((a) => { a.href = blob(a.dataset.src); });
   finder();
 
   // ----- check it yourself -----

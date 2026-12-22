@@ -33,15 +33,18 @@ const json = (dir, f) => {
 function pointers(reports, files) {
   const batch = json(reports, "batch.json");
   return files.filter((f) => !Array.isArray(batch) || batch.includes(f)).map((f) => {
-    const got = (json(reports, `${f}.json`)?.findings ?? [])
-      .filter((x) => x.severity === "high" && (x.kind === "printer_dots" || x.kind === "identifies_source"))
-      .map((x) => {
-        const detail = x.detail.split(" (ties the file")[0], found = x.kind === "printer_dots" ? "" : x.excerpt ?? "";
-        const say = [detail, found].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 140);
-        // What to look for in the brief: numbers and names in the finding itself, not the words around it.
-        const marks = (found || detail).split(/[^\w.@-]+/).filter((w) => w.length >= 4 && (found || /\d{4}/.test(w)));
-        return { say, marks };
-      });
+    const by = new Map(); // one fact for each kind of thing: eleven commenters are one fact with eleven names
+    for (const x of json(reports, `${f}.json`)?.findings ?? []) {
+      if (x.severity !== "high" || (x.kind !== "printer_dots" && x.kind !== "identifies_source")) continue;
+      const detail = x.detail.split(" (ties the file")[0], found = x.kind === "printer_dots" ? "" : x.excerpt ?? "";
+      const fact = by.get(detail) ?? { detail, found: [], marks: [] };
+      if (found) fact.found.push(found);
+      // What to look for in the brief: numbers and names in the finding itself, not the words around it.
+      fact.marks.push(...(found || detail).split(/[^\w.@-]+/).filter((w) => w.length >= 4 && (found || /\d{4}/.test(w))));
+      by.set(detail, fact);
+    }
+    const got = [...by.values()].map(({ detail, found, marks }) => ({
+      say: [detail, found.slice(0, 3).join("; ")].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 220), marks }));
     return { file: f, facts: got };
   }).filter((x) => x.facts.length).sort((a, b) => b.facts.length - a.facts.length);
 }
@@ -112,4 +115,12 @@ export function problems(answer, facts, { owed = false, asked = "" } = {}) {
     if (unsaid.length && named.length >= need) out.push({ kind: "quarantine", what: unsaid, say: `it does not say that ${unsaid.join(", ")} got no safe copy` });
   }
   return out;
+}
+
+/** Did the agent's last command fail only because its sandbox was not made yet? */
+export function stillStarting(messages) {
+  const last = (messages ?? []).filter((m) => m?.role === "toolResult").at(-1);
+  if (!last) return false;
+  const said = typeof last.content === "string" ? last.content : (last.content ?? []).map((b) => b?.text ?? "").join("\n");
+  return /"status"\s*:\s*"error"/.test(said) && /staging rootfs|preparing (?:image|rootfs)|provisioning|sandbox [^"]*(?:not ready|still being)/i.test(said);
 }

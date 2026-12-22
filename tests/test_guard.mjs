@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { factsOf, problems, strangers } from "../desk/plugins/unburnt-guard/brief.js";
+import { factsOf, problems, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
 import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
@@ -159,4 +159,15 @@ test("a new note means a new brief is owed", () => {
   fs.appendFileSync(path.join(ws, "tips/notes/b1.txt.md"), "more");
   assert.notEqual(factsOf(ws).mark, before);
   assert.equal(factsOf(desk()).mark, null);
+});
+test("a command that ran before the sandbox was made is run again, a real failure is not", () => {
+  const got = (text) => [{ role: "user", content: "New files" }, { role: "toolResult", content: [{ type: "text", text }] }, { role: "assistant", content: "It failed." }];
+  assert.ok(stillStarting(got(`{"status":"error","tool":"exec","error":"Staging rootfs tar $OPENCLAW_STATE_DIR/images/unburnt-rootfs.tar for gateway 'openshell'"}`)));
+  assert.ok(!stillStarting(got('{"status":"error","tool":"exec","error":"unburnt: no such file"}')));
+  assert.ok(!stillStarting(got("20 files. The letter says: we are provisioning rootfs")));
+  assert.ok(!stillStarting([...got('{"status":"error","error":"Staging rootfs tar"}'), { role: "toolResult", content: "20 files read" }]));
+  assert.ok(!stillStarting(undefined));
+});
+test("the marks a model uses between its own messages do not reach the reporter", () => {
+  assert.equal(guardReply({ text: "NO_REPLY<channel|>20 files, a <b> and a <c|d>" }, { workspace: desk() }).payload.text, "20 files, a <b> and a <c|d>");
 });

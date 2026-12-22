@@ -40,6 +40,10 @@ first. Read each command's whole output before the next one.
 
        unburnt scan tips/inbox --save tips/reports
 
+   This first command also makes your sandbox. If it comes back with an error about staging,
+   provisioning or a timeout, the sandbox was not ready yet: run the same command again, up to
+   three times, before you say anything failed.
+
    When only some of the files are new, add `--new` here and in step 3: files already done keep
    their reports and notes, and the brief is about the new ones.
 

@@ -90,7 +90,9 @@ oc plugins.entries.openshell.enabled true
 oc plugins.entries.openshell.config.mode mirror
 oc plugins.entries.openshell.config.from "$HOME/.openclaw/images/unburnt-rootfs.tar"
 oc plugins.entries.openshell.config.policy "$HOME/.openclaw/policies/sealed.yaml"
-oc plugins.entries.openshell.config.timeoutSeconds 600
+# The first sandbox made from a new image took 16 minutes on my laptop (4.5 GB to unpack), later ones seconds.
+# At 600 the agent's first command gave up before the sandbox existed. Step 7 makes that first one.
+oc plugins.entries.openshell.config.timeoutSeconds 1800
 oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls","write","edit","view_image"]'
 oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}"
 oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
@@ -140,7 +142,8 @@ echo "== 7. Check"
 openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
 # OpenShell's policy prover, on the policy a sandbox from the desk's image actually gets: it must
 # sit inside the newsroom's boundary (policies/boundary.yaml: no network, nothing writable but the
-# workspace and /tmp). Takes about 3 minutes (one sandbox is made and deleted).
+# workspace and /tmp). One sandbox is made and deleted, which also leaves the unpacked image ready for the
+# desk's first run. After rebuilding the image, run this script or redteam/prove.sh before a tip arrives.
 bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/sealed.yaml "$(mktemp -d)" | grep -q "^result: within_boundary" \
   && echo "policy: within the newsroom's boundary (openshell-prover)" \
   || { echo "policy: NOT proved within policies/boundary.yaml; do not run the desk"; exit 1; }

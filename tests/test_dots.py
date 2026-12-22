@@ -248,5 +248,20 @@ for sd in (3, 4):
     n, out = run(im)
     check(f"pale yellow lines on cream, noise sd {sd}", not dots.dotted(c, s) and n == 0, f"{c} specks on paper, share {s:.2f}, {n} pixels changed")
 
+# 16. a real government report from the GovDocs1 set: a screenshot in it, with Windows' coloured font
+# smoothing, read as a printer's grid. The same page with a grid on it still has to be caught.
+wide = np.full((H, W * 3), 255, np.uint8)
+for y in range(60, H - 40, 18):
+    cv2.putText(wide, "Aerial survey estimates of the Pacific walrus population, Fedoseev and Razlivalov", (90, y), FONT, 1.1, 0, 3, cv2.LINE_AA)
+wide = cv2.resize(wide, (W * 3, H), interpolation=cv2.INTER_AREA)
+im = np.stack([wide[:, k::3] for k in range(3)], axis=2)
+c0, _ = dots.specks(dots.dot_mask(im), im)
+n, _ = run(im)
+raw = int((cv2.connectedComponentsWithStats(dots.dot_mask(im).astype(np.uint8), connectivity=8)[2][1:, cv2.CC_STAT_AREA] <= 30).sum())
+check("a screenshot's smoothed text is not a grid", raw > 150 and not dots.dotted(c0, 1.0) and n == 0, f"{raw} yellow specks beside letters, {c0} counted")
+grid(im)
+c, s = dots.specks(dots.dot_mask(im), im)
+check("the same text with a grid is", dots.dotted(c, s), f"{c} specks, share {s:.2f}")
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)

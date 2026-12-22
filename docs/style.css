@@ -225,6 +225,19 @@ section { padding: 60px 0; }
 .sg .inside-rows .row:last-child .cell { border-bottom: 0; }
 .fine { font-size: .875rem; color: var(--ink-2); margin-top: 22px; max-width: 80ch; }
 
+/* what got past the sandbox: the score's own marks, before and after */
+.pg { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3.5fr) minmax(0, 3.5fr); column-gap: 40px; }
+.pg .row { display: contents; }
+.pg .colh { padding: 0 0 10px; border-bottom: 1.5px solid var(--ink); font: 500 .75rem/1.15 var(--text); color: var(--ink-2); margin-right: -40px; }
+.pg .colh:last-child, .pg .cell:last-child { margin-right: 0; }
+.pg .cell { padding: 26px 40px 30px 0; border-bottom: 1px solid var(--rule); margin-right: -40px; }
+.pg .row:last-child .cell { border-bottom: 0; }
+.pg .what p { color: var(--ink-2); margin-top: 8px; max-width: 46ch; }
+.pg .by { display: flex; gap: 8px; align-items: flex-end; height: 40px; }
+.pg .by .sq { width: 28px; height: 5px; opacity: 1; } .pg .by .sq.hit { width: 28px; height: 28px; border-radius: 0; }
+.pg b { display: block; font-weight: 800; font-size: 2.25rem; line-height: 1; letter-spacing: -.02em; margin-top: 14px; font-variant-numeric: tabular-nums lining-nums; }
+.pg small { display: block; font-size: .875rem; line-height: 1.4; color: var(--ink-2); margin-top: 10px; max-width: 38ch; }
+
 /* ---------- replay band: the bag's information panel ---------- */
 .band { background: var(--band); color: var(--band-ink); position: relative; }
 .band .head p, .band .sub { color: var(--band-ink-2); }
@@ -401,6 +414,11 @@ table.md th { font-weight: 650; color: var(--band-ink-2); }
   .foot .wrap { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .finder-row { grid-template-columns: minmax(0, 1fr); }
   .rack { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .pg { display: block; } .pg .row:first-child { display: none; }
+  .pg .row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; border-top: 1px solid var(--rule); padding: 22px 0; }
+  .pg .cell { padding: 0; margin: 0; border: 0; } .pg .what { grid-column: 1 / -1; padding-bottom: 14px; } .pg b { font-size: 1.75rem; }
+  .pg .cell:nth-child(2)::before { content: "Sandbox alone"; } .pg .cell:nth-child(3)::before { content: "With the fix"; }
+  .pg .cell:not(.what)::before { font: 500 .75rem/1.2 var(--text); color: var(--ink-2); }
   .sg { display: block; min-width: 0; }
   .sg .row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) 76px; align-items: center; column-gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
   .sg .row .cell { border: 0; padding: 3px 0; }

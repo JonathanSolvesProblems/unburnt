@@ -1,0 +1,374 @@
+[
+ {
+  "file": "docx-01.docx",
+  "url": "https://api-proxy.edh-cde.dfo-mpo.gc.ca/catalogue/records/00d7b41b-e9a1-4410-be2b-26efb839a968/attachments/TLWBentAbstract-fr-CA.docx",
+  "sha256": "60fe31357fba6ad3cb91ba5417ebab948a3166f7569e332954b18638a060fe0d",
+  "size": 19366
+ },
+ {
+  "file": "docx-02.docx",
+  "url": "https://data.ontario.ca/dataset/01dfc06c-6ef0-4fd0-a010-8ba20e3c9d10/resource/6875fad4-cbec-4d8a-827b-a17df9f5d60b/download/pavement_condition_data_dictionary.docx",
+  "sha256": "b5e300ff7081eabcd257312c7ee9a05e80c714f961394d44ebb4bcd24ed9f4c4",
+  "size": 79303
+ },
+ {
+  "file": "docx-03.docx",
+  "url": "https://files.ontario.ca/datadictionary_go_train_stations.docx",
+  "sha256": "0698d4003095307eb9eec333ca438385a84f450cdc3a1e1bf4c292731ff69bdd",
+  "size": 77555
+ },
+ {
+  "file": "docx-04.docx",
+  "url": "https://data.ontario.ca/dataset/03700c14-5e9a-449e-a8f9-7ac3315bea91/resource/ace2a5d7-3a77-47a1-9468-39c868802ea5/download/agreement-forest-area-documentation.docx",
+  "sha256": "f4aac23fd2b9838ce5c167531e11ed41eb4f363c81001e3310603d117a921625",
+  "size": 105716
+ },
+ {
+  "file": "docx-05.docx",
+  "url": "https://api-proxy.edh-cde.dfo-mpo.gc.ca/catalogue/records/06fcec96-a833-42f3-8451-7220f18030a3/attachments/References__CCSM4_En_Fr.docx",
+  "sha256": "ccf5ef8e52ddfe1c4a74049436544c49d35c67521ac3ad93ed62aa2fa442a420",
+  "size": 28340
+ },
+ {
+  "file": "docx-06.docx",
+  "url": "https://open.canada.ca/data/dataset/088e3c8f-7e59-4b9f-a335-694ff6984e08/resource/01f5a871-1c09-457d-b215-9cf96c8335aa/download/constatations-des-rapports-organisationnels-de-20192020-idrn-annexe-d-rc-version-accessible-wor.docx",
+  "sha256": "3b1b64a0ba61dc17a60385c0141350b567ca6d19e2271b415b696fc690a351fa",
+  "size": 90253
+ },
+ {
+  "file": "docx-07.docx",
+  "url": "https://open.canada.ca/data/dataset/08c4ffbc-c513-41a4-b741-d35b41b50c22/resource/d9da9808-8730-4e4c-8939-2d21f0b12e12/download/transposition-of-the-vote-data-dictionary-pubs-fr.docx",
+  "sha256": "6442545af5ec37d37ad7f2e9e0744f9a2a8473a2c27ee2d3268a82f4c4e43330",
+  "size": 34886
+ },
+ {
+  "file": "docx-08.docx",
+  "url": "https://data.ontario.ca/dataset/09f7fc65-d3bb-4ca8-8b84-1cdc3ef73c36/resource/2c4d1156-3424-4dab-bf01-6c2b982f51d5/download/dun2026_jahndata.docx",
+  "sha256": "7bb2560cafe0b629f51f59ebfe4186051e7bef84e57b9fd3a3d1d0b75102841d",
+  "size": 27753
+ },
+ {
+  "file": "docx-09.docx",
+  "url": "https://ftp.maps.canada.ca/pub/nrcan_rncan/Geology_Geologie/groundwater-eau_souterraine/crw_model-modele_crw/CRW-Zip_File-fichier_zip_CRW_Description_en_fr.docx",
+  "sha256": "7b7b2b7efd9468b05e2a7777780be91c1021ebee6a63ca76815e8f2c6b6f7c52",
+  "size": 38050
+ },
+ {
+  "file": "docx-10.docx",
+  "url": "https://open.canada.ca/data/dataset/0bf21cf5-adda-4b1a-a337-2a79ab57d465/resource/b766d750-c7ad-465b-afe4-8f1691e5d767/download/high-growth-firms-data-dictionary.docx",
+  "sha256": "88ab7e3dce73eabda9788d1dbe0737f47a01984e0792a6bf088e0e81941c490f",
+  "size": 20672
+ },
+ {
+  "file": "docx-11.docx",
+  "url": "https://api-proxy.edh-cde.dfo-mpo.gc.ca/catalogue/records/0cb69847-7ee7-4fa7-be92-e5972dc936be/attachments/References_AUV_EN_FR.docx",
+  "sha256": "784c7cdb77169278b6cd932ea9ef77cd429b4d32761fd60e4a127739e89a1a1b",
+  "size": 29985
+ },
+ {
+  "file": "docx-12.docx",
+  "url": "https://www.donneesquebec.ca/recherche/dataset/0d7c1c75-4a46-4a65-bf60-5f7847121055/resource/29731a71-36f0-4131-85d0-a59693faf8bd/download/description-du-fichier-des-toponymes-officiels.docx",
+  "sha256": "99d4e5b0ba38163d70eeaf980e35e9d70f38948e66aa12093eb91cf074b5308f",
+  "size": 27342
+ },
+ {
+  "file": "docx-13.docx",
+  "url": "https://open.canada.ca/data/dataset/0d9bf437-939e-43ae-a178-0538712ac458/resource/67e2aabe-2e4a-4400-a8b1-c0a558ad7f62/download/accessible-21029-bn-ahs-iain-stewart-en.docx",
+  "sha256": "abbea66e02631db300333b9c915fced1afe87c27db6c793ad01ffac71e691bd3",
+  "size": 339560
+ },
+ {
+  "file": "docx-14.docx",
+  "url": "https://open.canada.ca/data/dataset/0e8b6638-f840-4566-b17a-4b367c01aa00/resource/2676a46d-a335-47f8-a3de-cd80b219df3c/download/accessible-21014-new-dh-letter-pch-isabel-mondou-2021-05-27.docx",
+  "sha256": "8442591b5d30a031009adc0c44c04241bdace6574a4b7e993962cb3004c3b456",
+  "size": 44093
+ },
+ {
+  "file": "docx-15.docx",
+  "url": "https://open.canada.ca/data/dataset/0eb34a77-6b8d-4844-ae4d-9363118de269/resource/62834412-e7f5-4405-9d99-955ae022d99d/download/tbs-open-government-implementation-plan-2015-2016.docx",
+  "sha256": "b613118765c8d57fb8429110208197dbade573fdbb7c64037a3ef998d63d69e5",
+  "size": 202914
+ },
+ {
+  "file": "docx-16.docx",
+  "url": "https://data.ontario.ca/dataset/112a27d1-ac3b-443e-93c5-edb143c7be56/resource/c57cde2f-d3a1-4261-94bc-a1eaf48365ca/download/niagara_escarpment_policy_area_-_documentation.docx",
+  "sha256": "f4b37661473feaddc5705b3eb4f9ed2aba57d3c42f1a92821a4bb8cc859a52b7",
+  "size": 227297
+ },
+ {
+  "file": "docx-17.docx",
+  "url": "https://files.ontario.ca/040_contextual_documentation_2017-12-22_fr_en.docx",
+  "sha256": "31e63fd6b3a8b2c4338bcd48060ef98ca6d609bc0a3d7af73f112c581dfe2ac3",
+  "size": 31761
+ },
+ {
+  "file": "docx-18.docx",
+  "url": "https://open.canada.ca/data/dataset/133e4473-5d60-40a1-a3de-0e4ad4a7fd41/resource/6e06dea4-2a1a-4096-9a6d-930cd539ad7c/download/accessible-21008-new-dh-letter-cgc-doug-chorney-2021-01-21.docx",
+  "sha256": "1876fa38c88cec3871c87854ce94d0469abb362a4499809b3bd9c1b53e768580",
+  "size": 44146
+ },
+ {
+  "file": "docx-19.docx",
+  "url": "https://open.canada.ca/data/dataset/1593c17b-106f-461a-8921-8bdc313623c1/resource/051156f5-cd42-42fd-ae97-8c070524765f/download/ogip-cbsa-2015.docx",
+  "sha256": "43e0d0b53587a70f962b3e224e8d2a553fd1ac162952abc158d703fe0d979660",
+  "size": 1439004
+ },
+ {
+  "file": "docx-20.docx",
+  "url": "https://www.donneesquebec.ca/recherche/dataset/160866f2-b0ef-4a8b-aafd-249090b6672a/resource/a31f055c-ba5f-42ba-ba55-54c9c3563d3f/download/description-du-fichier-des-toponymes-desofficialises.docx",
+  "sha256": "3b9641a3d40f190c8fcf405be070bafe85401c27f64a07fe215d45509686fe1a",
+  "size": 23759
+ },
+ {
+  "file": "docx-21.docx",
+  "url": "https://open.canada.ca/data/dataset/1644dd90-4563-429a-8641-9d915d70d7a5/resource/0c9b389e-9617-4b07-bafb-d7f767f5b3b5/download/1_qp_carbon-pricing.docx",
+  "sha256": "df3fabcdc90837276ebff34695399ccf566e8345f0078ddaecde035cbffd8d7d",
+  "size": 273453
+ },
+ {
+  "file": "docx-22.docx",
+  "url": "https://ised-isde.canada.ca/site/ised/sites/default/files/documents/fpd-dpf-data_dictionary_2022.docx",
+  "sha256": "d0c74bd25c60a1973173e1c3d6d1dd770b37097a2db979ae09cf1759a783f214",
+  "size": 34547
+ },
+ {
+  "file": "docx-23.docx",
+  "url": "https://data.ontario.ca/dataset/17bfc1bb-4849-4615-83a4-f7bd1dd21fd2/resource/7d538643-f2dc-465d-9337-b68de24f35a8/download/ohn_-_watercourse_-_documentation.docx",
+  "sha256": "c78ae01ec09c8dcc6841e800c729d60b96bb7943ffe0fff27827c28c83fe4dff",
+  "size": 45352
+ },
+ {
+  "file": "docx-24.docx",
+  "url": "https://open.canada.ca/data/dataset/17fd5421-3299-4451-9375-b189e1fd949f/resource/3b08e8a4-e877-4830-91f5-6ba5c915ce1e/download/sponsorship-guide-en.docx",
+  "sha256": "014d402480ae93c7c69eca177c4da6d4c518b79862ad6017c838059659cbe552",
+  "size": 204141
+ },
+ {
+  "file": "docx-25.docx",
+  "url": "https://open.canada.ca/data/dataset/18bb430e-ffc8-43e6-a20e-cc4e15c3fd71/resource/9a04e3bf-1c87-4b07-856b-69c642f5e8cb/download/obd-gc0001-678679-6.docx",
+  "sha256": "7ffb4388111acdb91bcd66391d9c274296dd26c9617f770c58bb5d35166c7eea",
+  "size": 553458
+ },
+ {
+  "file": "xlsx-01.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/0037546f-6920-49c5-b340-da960c2756c7/resource/9adc4cd0-cc40-4a9a-aecf-9774ba5c4ae9/download/bcfin2012pitchanges.xlsx",
+  "sha256": "4a4812cafcd0f5ca82aae50d8115c1776ef8dc49af51dd4b972de65a37360357",
+  "size": 17211
+ },
+ {
+  "file": "xlsx-02.xlsx",
+  "url": "https://open.alberta.ca/dataset/0069f480-9875-4c44-b722-ce1321ba48a5/resource/0657d082-5bb0-461d-a79e-adb0d9faebed/download/table-15-capital-investment-expenditures-in-alberta-agri-food-industries.xlsx",
+  "sha256": "33da73444a65a4d7925435f69e0cc591cf59cbc2e0063a734634851252dbd735",
+  "size": 27490
+ },
+ {
+  "file": "xlsx-03.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/00a498df-f449-461d-a45e-c6e08a3df6a3/resource/c1536cf6-82aa-49fe-bb66-3427411e0dcf/download/bcfin201213q2table1.6201213forecastchanges.xlsx",
+  "sha256": "4662e9f0b74d8f77abe8c47efb1fc14f65f5da612f295d2ad1d79215b348838d",
+  "size": 22333
+ },
+ {
+  "file": "xlsx-04.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/00b0ac3a-dba8-408b-b8ac-df0f2a53e553/resource/ba7cd725-1732-4008-8e03-dde770c078ba/download/fy-appearances-5-yr-regional-report-csb-2021-22-to-2025-26.xlsx",
+  "sha256": "c9dbbbe8477b4c2afd9a8a21fc6afadda33ebdb0729e975f40e1b70a6bbf8ac7",
+  "size": 323220
+ },
+ {
+  "file": "xlsx-05.xlsx",
+  "url": "https://open.canada.ca/data/dataset/00d0c40d-7e48-4ca6-9453-d5e68e08f175/resource/d082c22c-dd6c-464a-9366-ec96cd29250e/download/official_languages_information_system-systeme_dinformation_sur_les_langues_officielles_2022.xlsx",
+  "sha256": "76d40c403b30e906fa01aa9b758400ff931e390e7308476553ec15fd70b01bdd",
+  "size": 352415
+ },
+ {
+  "file": "xlsx-06.xlsx",
+  "url": "https://api-proxy.edh-cde.dfo-mpo.gc.ca/catalogue/records/00d7b41b-e9a1-4410-be2b-26efb839a968/attachments/TLbent_collections-fr-CA.xlsx",
+  "sha256": "e88020f43dd34500b3b9c212cce9c46387aa18f99cdc049cd848ee557f052538",
+  "size": 244443
+ },
+ {
+  "file": "xlsx-07.xlsx",
+  "url": "https://open.alberta.ca/dataset/00f182a4-6159-422b-9e3c-37373b42500e/resource/0793b67b-e0ba-42da-b885-38efe7cc75be/download/table-2.8.xlsx",
+  "sha256": "15f14054362f4d0f5a73738c5dabd46439bd81b00c7c88b2b53de7e98ff5d099",
+  "size": 19330
+ },
+ {
+  "file": "xlsx-08.xlsx",
+  "url": "https://open.alberta.ca/dataset/00f1a5a2-7661-4c75-85bf-844a148fe231/resource/708ed5d2-86e5-43a9-8168-591dc84f1a7f/download/swan-hills-wild-game-99-14-column-descriptions_20231116.xlsx",
+  "sha256": "95f3a8360eb958ee22695ffa2518f7f6f3eaeb91328a8f3dad56d76d3fee2873",
+  "size": 32564
+ },
+ {
+  "file": "xlsx-09.xlsx",
+  "url": "https://open.alberta.ca/dataset/0154f443-059b-417c-b40f-f36d0d1a7383/resource/612993f8-5b1e-4076-ad9e-df144dce9459/download/live-births-female-birth-weight-by-age-of-mother.xlsx",
+  "sha256": "541554f75f82371d67e8b925029d6dd4bd9d2ebd53d5a180631724ed5a859b60",
+  "size": 175249
+ },
+ {
+  "file": "xlsx-10.xlsx",
+  "url": "https://open.canada.ca/data/dataset/0170d3c9-5859-41b5-ac7b-b0811a2c0ae5/resource/450e0e7f-97c5-4b6c-a6f6-dd7b7cfb85f9/download/cius2022_forpsen.xlsx",
+  "sha256": "07126971e1027e2b7b3b0f30e8423c2adf320f859a46821b2973ba7104090b5c",
+  "size": 90790
+ },
+ {
+  "file": "xlsx-11.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/01b53c7b-8d26-405d-a5e3-fb49e0a77cb1/resource/24ad9a24-fe6d-4f8c-9bd9-965a10f07614/download/bc-finance-2018_19-second-quarterly-report-part-1-financial-forecast.xlsx",
+  "sha256": "8975da6791ac006c7004f5473690f013043f05b9162eaa3e902a24f4950f8e6d",
+  "size": 147565
+ },
+ {
+  "file": "xlsx-12.xlsx",
+  "url": "https://www.ircc.canada.ca/opendata-donneesouvertes/data/EN_ODP-Syrian_Refugees-Admissions-GenderAge.xlsx",
+  "sha256": "a712a728055ffc0ed49362a8151b6f3260439dd20b258fb21aa4178ceadaf20a",
+  "size": 11114
+ },
+ {
+  "file": "xlsx-13.xlsx",
+  "url": "https://open.alberta.ca/dataset/01d0d046-35bc-4acc-b82f-0132cd1326f2/resource/19759b78-d280-4f9c-9e70-7e09798335dd/download/ae-data-tables-graduate-outcomes-survey-class-of-2019-20-public-results.xlsx",
+  "sha256": "7596590f96d66f45136993e9f511f1bb12d01be989de0896b2923cb00ff645c1",
+  "size": 663866
+ },
+ {
+  "file": "xlsx-14.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/01d58f1a-4114-43a2-b639-afcfdfde7987/resource/425973c1-e381-4df2-b4b9-064c20d645fd/download/bcfinfte19992011cpiannual.xlsx",
+  "sha256": "5b36936088f191318bd1472f707f3fb33eb394b05e91b694a6bbfc5b220d4cc0",
+  "size": 25117
+ },
+ {
+  "file": "xlsx-15.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/01e8bcbd-6ffa-48ba-b394-a9f98e2ea331/resource/31ef9114-6c5c-4093-9926-ff8e30a74737/download/bcfin201213q1tablea10tenyearcapital.xlsx",
+  "sha256": "c4a5003131ec54ddf280e0ae9ecefbd6ae9fbc9d6bd657494a867b6366b50e4d",
+  "size": 24515
+ },
+ {
+  "file": "xlsx-16.xlsx",
+  "url": "https://open.alberta.ca/dataset/020498b4-d76a-4544-9955-4952dea2ed50/resource/176977c7-7d88-4067-8a7c-adf991aea588/download/pdd-historical-active-caseload-april-2010-may-2018-.xlsx",
+  "sha256": "b30d1e3e889ac51482ec164340e57e86cea01f54ef9f58b93ceafb75839b7f20",
+  "size": 17476
+ },
+ {
+  "file": "xlsx-17.xlsx",
+  "url": "http://www.bced.gov.bc.ca/reporting/odefiles/AwardsPassportToEdHist.xlsx",
+  "sha256": "ab1ff59ad6bd1fa4c7de3973a2664ce11297a003e6923535dbf913c606a75704",
+  "size": 230624
+ },
+ {
+  "file": "xlsx-18.xlsx",
+  "url": "http://www.bced.gov.bc.ca/reporting/odefiles/FundingAllocation05-06.xlsx",
+  "sha256": "951108cbb7bf3528870f99712d1f90ccca342830441d0d39eb09fd6eda8670a5",
+  "size": 187500
+ },
+ {
+  "file": "xlsx-19.xlsx",
+  "url": "https://api-proxy.edh-cde.dfo-mpo.gc.ca/catalogue/records/023ffddc-ecf9-438e-bb8f-e91dfb935e6a/attachments/Data_dictionary_EN_FR_Eulachon_MSBTS_final.xlsx",
+  "sha256": "cdb5eca12c9d514e6f13fd6327bc17c399353923593c45804bc260fac69a87e6",
+  "size": 19467
+ },
+ {
+  "file": "xlsx-20.xlsx",
+  "url": "https://catalogue.data.gov.bc.ca/dataset/0295ad29-0319-4bd2-a2b9-71b235b0d8c2/resource/91850043-96aa-4d05-bd7e-c7595514bc12/download/bcfin2012q3balancesheet.xlsx",
+  "sha256": "47bc480083c568b963352e5e1037f942cfaa01fe6c60874a3b36aff4173c7c72",
+  "size": 22866
+ },
+ {
+  "file": "xlsx-21.xlsx",
+  "url": "https://open.alberta.ca/dataset/02f8614e-e360-405e-b29e-aeaec9b9df02/resource/3a0f9be7-00d8-4545-a8a0-af1603344e60/download/tab-58.xlsx",
+  "sha256": "28ebbf79a0139f08dacad12b9f9eb03c6006ad30605b5a4e20868591d65e7339",
+  "size": 32638
+ },
+ {
+  "file": "xlsx-22.xlsx",
+  "url": "https://open.alberta.ca/dataset/03339dc5-fb51-4552-97c7-853688fc428d/resource/1a10c821-7399-4d0f-95fb-f96728d01fae/download/deaths-leading-causes.xlsx",
+  "sha256": "fb3cba097287fd88b7af47ab21ed6215b18c96c50611499f166b444284d2b976",
+  "size": 38485
+ },
+ {
+  "file": "xlsx-23.xlsx",
+  "url": "https://open.alberta.ca/dataset/0337d3f3-33bd-4f3d-9485-0d5a1d1eeada/resource/5c14c0a8-f0ef-426e-a45e-d7a61cb7a83a/download/table-6.1.xlsx",
+  "sha256": "4509e88ccaaeb400afa3e94ec6233f8b036b266b1254c28c9cad3206be140e57",
+  "size": 51999
+ },
+ {
+  "file": "xlsx-24.xlsx",
+  "url": "https://open.alberta.ca/dataset/03803caa-11f8-47b6-a33d-12e5469d6b6d/resource/21cac293-76a9-46a5-9478-4cb73ee6a093/download/figure-7.2.xlsx",
+  "sha256": "efed6cc766a09ef00cec98914d6f0adaed39a134bdfea7e6f4062c0581fd4075",
+  "size": 1265790
+ },
+ {
+  "file": "xlsx-25.xlsx",
+  "url": "https://open.alberta.ca/dataset/03b66b45-a626-4180-8254-c8db8ff12d18/resource/2d494888-82dd-4c2b-9682-f03bdcf3dbc2/download/maprunitscrmdaopen-data-statsupp2019_2020table_2.11.xlsx",
+  "sha256": "fa2b83addcc1e928cb0766d4d017b92d77f2c8708e737db2f05e30d44d0cdf8a",
+  "size": 27799
+ },
+ {
+  "file": "pptx-01.pptx",
+  "url": "https://open.canada.ca/data/dataset/088e3c8f-7e59-4b9f-a335-694ff6984e08/resource/334876bd-15e6-452b-bf99-8eb262c78acd/download/2019-2020-findings-from-the-organizational-reporting-regarding-annex-d-adai-moc.pptx",
+  "sha256": "85de1a1214943067d665f4fec73f68568d4746046826948e1c0cd6bdfbb4d532",
+  "size": 498478
+ },
+ {
+  "file": "pptx-02.pptx",
+  "url": "https://open.canada.ca/data/dataset/20112847-4d9e-46bc-a571-945350126962/resource/9f26db03-c8b7-4d1b-adab-020ae4c26f35/download/data-strategy-for-human-capital-management.pptx",
+  "sha256": "ce84442001f07b36f1575ea3188af39395d70647cb890176be614a57bbddd2d9",
+  "size": 1755422
+ },
+ {
+  "file": "pptx-03.pptx",
+  "url": "https://open.canada.ca/data/dataset/20e546a9-f626-4e14-bdac-56f6803daf5b/resource/d792f19d-2f18-4bf0-93f6-5e681aecd6e5/download/new-measures-to-reinforce-hr-and-pay_en.pptx",
+  "sha256": "1b05c8cbfaeb954a14f337ca5a0c23d1bfa234ec6e8355515ee3f23e47686d35",
+  "size": 1593597
+ },
+ {
+  "file": "pptx-04.pptx",
+  "url": "https://open.canada.ca/data/dataset/538a8f5d-032a-4578-9bb9-0c990983f2fa/resource/807cfd39-a2bd-4f43-82ef-7fde44024d96/download/presentation-six-month-pilot-results_proposal_french.pptx",
+  "sha256": "c14217dacf7f44d968c76ed777468627d8b087f6bf446de2c8b24b1f11073aad",
+  "size": 171282
+ },
+ {
+  "file": "pptx-05.pptx",
+  "url": "https://open.canada.ca/data/dataset/5fd437bd-678d-4fc9-a528-d5b50f5e40f6/resource/09096bd8-19bd-40a4-a302-6f58d124ed36/download/accessible-22007-2021-snps-presentation-en.pptx",
+  "sha256": "fcefbffc07fc996e9aaf064a9ff9cdb2986290e47662ba024a475cfa41380c36",
+  "size": 1792722
+ },
+ {
+  "file": "pptx-06.pptx",
+  "url": "https://open.canada.ca/data/dataset/6dfeefcc-5a98-4d56-9380-5a102ed6ed41/resource/5a428629-01ca-4853-a2f1-a978fec91a61/download/accessible-orientation-for-dms-deck.pptx",
+  "sha256": "13800cf49e5471210187083708d9debf6471c1eff855618a650026d901a73aa2",
+  "size": 191801
+ },
+ {
+  "file": "pptx-07.pptx",
+  "url": "https://open.canada.ca/data/dataset/7974d7e0-4014-4a4a-800d-513bcf4ba985/resource/68823a7a-a9a9-4b11-af5f-46f66b64aa46/download/ee-promotion-rate-study-deck-en-.docx.pptx",
+  "sha256": "db01a612aab3c83a3e7ed633e78b44897283a5872dbcbdf5c4eba996a399ecaa",
+  "size": 1585866
+ },
+ {
+  "file": "pptx-08.pptx",
+  "url": "https://open.canada.ca/data/dataset/8097107d-74e5-4344-869d-9887d8029cae/resource/2cd5bae9-1110-4467-9fc0-9d5646afb5bd/download/operational-pay-update_q1-2024-25-short-version.pptx",
+  "sha256": "8849d8ffa3e7ea941a9f22ef7cdb3aa46b3e9079d1970e950714e85b6e0be1a4",
+  "size": 2112582
+ },
+ {
+  "file": "pptx-09.pptx",
+  "url": "https://open.canada.ca/data/dataset/8912b5b0-5f9a-4678-9a4a-b47ba586d944/resource/5322ed05-dfa6-4e09-9b2c-88760f26fa0c/download/2024-12-10-apercu-financier-de-la-gestion-du-capital-humain.pptx",
+  "sha256": "f5efaab1673409fce0287421be66b377c73deaef532146a94b7b88fa95378320",
+  "size": 1657970
+ },
+ {
+  "file": "pptx-10.pptx",
+  "url": "https://open.canada.ca/data/dataset/8a202496-f0b3-4c36-b1e6-ee9385f0e79a/resource/f7a1b1ff-cedb-45a1-a83d-a1a9e662899a/download/accessible-23001-ssd-questionnaire-results-2022-fr-opengov.pptx",
+  "sha256": "8c70001bd0b522fe8bcaf58a0dc7929248835b35b38e848c0883b2e29ce5a1b1",
+  "size": 243296
+ },
+ {
+  "file": "pptx-11.pptx",
+  "url": "https://open.canada.ca/data/dataset/93c5339a-f6ea-40c3-b5f2-2446cc53c99b/resource/df92b7fe-0267-492d-8dbc-9bcc8c966db6/download/usability-testing-ccc-phone-menu-re-design-project.pptx",
+  "sha256": "d19a2803d7d04617549254d425b4e320253475389522951bc4bc61e298e5e29f",
+  "size": 1826930
+ },
+ {
+  "file": "pptx-12.pptx",
+  "url": "https://open.canada.ca/data/dataset/b18594fc-4ca6-4fcb-b0c4-0abcda5cc572/resource/4c7a4601-db9f-489a-a9b8-3cce9d852a84/download/2024-12-presentation-hr-and-pay-concierge.pptx",
+  "sha256": "57de8673a5a532a478476adc86c5b3c7c1da604528250b4e74f687319e1ecf8d",
+  "size": 2716324
+ }
+]

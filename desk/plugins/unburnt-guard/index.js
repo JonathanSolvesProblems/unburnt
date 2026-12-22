@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { factsOf, problems } from "./brief.js";
+import { factsOf, problems, stillStarting } from "./brief.js";
 import { guardReply, hasAddress, restorePristine } from "./guard.js";
 
 const HOME = path.join(os.homedir(), ".openclaw", "unburnt-guard");
@@ -70,6 +70,11 @@ export default {
     let open = null;
     api.on("before_agent_finalize", (event, ctx) => {
       if (!isDesk(event, ctx)) return;
+      if (stillStarting(event.messages)) { // the first sandbox after a change to its image takes minutes, and a small model gives up
+        log({ guard: "brief", sentBack: ["starting"] });
+        const instruction = `${CHECK} nothing has failed. The sandbox was still being made when your command ran. Run the same command again now, and carry on with the skill from there.`;
+        return { action: "revise", reason: instruction, retry: { instruction, idempotencyKey: "unburnt-starting", maxAttempts: 3 } };
+      }
       const facts = factsOf(workspace);
       const owed = Boolean(facts.mark) && facts.mark !== told();
       const found = problems(event.lastAssistantMessage, facts, { owed, asked: askedIn(event.messages) });
