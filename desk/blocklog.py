@@ -30,6 +30,9 @@ STATE = HOME / ".openclaw" / "unburnt-blocklog"
 LINE = re.compile(r"^\[(?P<t>\d+(?:\.\d+)?)\] \[sandbox\] \[OCSF \] \[ocsf\] (?P<cls>[A-Z]+:[A-Z]+) \[\w+\] DENIED (?P<rest>.*)$")
 OPEN = re.compile(r"^(?P<proc>\S+?)\((?P<pid>\d+)\) -> (?P<host>[^\s:]+):(?P<port>\d+)")
 REFUSE = re.compile(r"^(?P<host>\S+)")
+ASKED = re.compile(r"^(?P<method>[A-Z]+) https?://(?P<host>[^\s:/]+)(?::(?P<port>\d+))?(?P<path>/\S*)?")
+LET = re.compile(r"^\[(?P<t>\d+(?:\.\d+)?)\] \[sandbox\] \[OCSF \] \[ocsf\] (?P<cls>NET:OPEN|HTTP:[A-Z]+) \[\w+\] ALLOWED (?P<rest>.*)$")
+READER = ("/opt/unburnt-reader/bin/python3", "host.openshell.internal", "11434", "POST /api/chat")  # policies/reading.yaml
 REASON = re.compile(r"\[reason:(?P<r>[^\]]+)\]")
 
 PROGRAMS = {"soffice.bin": "LibreOffice", "python3": "Python", "python3.12": "Python", "curl": "curl",
@@ -84,7 +87,12 @@ def log_lines() -> dict[str, list[str]]:
         SEGMENTS.setdefault(sb, []).extend(segments(lines))
         for ln in lines:
             per[sb][ln] = None
-    return {sb: list(lines) for sb, lines in per.items()}
+    LINES.clear()
+    LINES.update({sb: list(lines) for sb, lines in per.items()})
+    return dict(LINES)
+
+
+LINES: dict[str, list[str]] = {}  # per sandbox: what log_lines() last read, for allowed()
 
 
 SEGMENTS: dict[str, list[tuple[float, float]]] = {}  # per sandbox: (first, last) stamp of each stretch read; set by log_lines()
@@ -126,10 +134,36 @@ def denials(since: float) -> list[dict]:
                 row.update(proc=Path(o["proc"]).name, host=o["host"], port=o["port"], pid=int(o["pid"]))
             elif m["cls"] == "NET:REFUSE" and (o := REFUSE.match(m["rest"])):
                 row.update(proc="", host=o["host"], port="dns")
+            elif q := ASKED.match(m["rest"]):  # a request on an open route that broke its rule
+                row.update(proc="the reader", host=f"{q['host']} ({q['method']} {q['path'] or '/'})", port=q["port"] or "")
             else:
                 row.update(proc="", host=m["rest"][:80], port="")
             rows.append(row)
     return sorted(rows, key=lambda r: r["t"])
+
+
+def allowed(since: float) -> tuple[int, dict[str, int]]:
+    """What OpenShell let through: the reader's own requests (policies/reading.yaml: one program,
+    one address, one method, one path), and a count of anything that is not one of those. A
+    connection line names the program, a request line names the method and path; both have to be
+    the reader's."""
+    asked, other = 0, defaultdict(int)
+    for lines in LINES.values():
+        for ln in lines:
+            m = LET.match(ln)
+            if not m or float(m["t"]) < since:
+                continue
+            if m["cls"] == "NET:OPEN" and (o := OPEN.match(m["rest"])):
+                if (o["proc"], o["host"], o["port"]) != READER[:3]:
+                    other[f"{Path(o['proc']).name} to {o['host']}:{o['port']}"] += 1
+            elif q := ASKED.match(m["rest"]):
+                if (q["host"], q["port"], f"{q['method']} {q['path']}") == READER[1:]:
+                    asked += 1
+                else:
+                    other[f"{q['method']} {q['host']}:{q['port'] or ''}{q['path'] or ''}"] += 1
+            else:
+                other[m["rest"][:80]] += 1
+    return asked, dict(other)
 
 
 def windows(since: float) -> list[tuple[float, float, str, tuple[int, ...]]]:
@@ -237,7 +271,9 @@ def table(since: float) -> tuple[str, int, list[str]]:
             "the desk's sandbox may have been off, or its log was lost. Treat these files as opened unprotected; "
             "the trackers' own history is the check.",
             "", "_Posted by the desk host, not by the agent._"]), 0, []
-    lines = [f"**What OpenShell stopped during this run** (policy `sealed`: no network for anything inside the sandbox)", ""]
+    asked, other = allowed(since)
+    policy = "`reading`: one route, from the reader to the model on this computer" if asked else "`sealed`: no network for anything inside the sandbox"
+    lines = [f"**What OpenShell stopped during this run** (policy {policy})", ""]
     if not rows and partial:
         lines.append(f"{files} opened inside the sandbox (rendered, or stripped in place), but OpenShell's log for this run is incomplete "
                      "(it starts after the first file was opened, or lost lines while it was kept), so I cannot list what it refused. The trackers' own history is the check.")
@@ -247,7 +283,8 @@ def table(since: float) -> tuple[str, int, list[str]]:
         attempts = sum(g["conn"] for g in groups.values())
         lookups = sum(g["dns"] for g in groups.values())
         lines.append(f"{files} opened inside the sandbox (rendered, or stripped in place). OpenShell refused {attempts} connection "
-                     f"attempt{'s' if attempts != 1 else ''} and {lookups} DNS lookup{'s' if lookups != 1 else ''}. Nothing left the sandbox.")
+                     f"attempt{'s' if attempts != 1 else ''} and {lookups} DNS lookup{'s' if lookups != 1 else ''}."
+                     + ("" if asked or other else " Nothing left the sandbox."))
         lines += ["", "| File being opened | Program | Tried to reach | OpenShell |", "|---|---|---|---|"]
         for (f, host), g in sorted(groups.items()):
             prog = ", ".join(sorted(g["procs"])) or "name lookup"
@@ -260,6 +297,11 @@ def table(since: float) -> tuple[str, int, list[str]]:
             lines.append(f"| `{f}` | {prog} | {where} | {', '.join(did)} |")
         if partial:
             lines += ["", "OpenShell's log for this run is incomplete (it starts after the first file was opened, or lost lines while it was kept), so some refusals may be missing."]
+    if asked:
+        lines += ["", f"It let one thing through: the reader asked the model on this computer {asked} time{'s' if asked != 1 else ''} (`POST /api/chat`)."
+                  + ("" if other else " Nothing else was allowed out.")]
+    if other:
+        lines += ["", "**Check this: OpenShell also allowed** " + ", ".join(f"{k.replace('.', '[.]')} ({n})" for k, n in sorted(other.items())) + "."]
     lines += ["", "_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._"]
     keys = [r["raw"] for r in rows]
     return "\n".join(lines), n, keys

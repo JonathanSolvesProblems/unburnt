@@ -198,5 +198,39 @@ blocklog.SEGMENTS["oc-a"] = [(900.0, 1229.0)]
 text = blocklog.table(900.0)[0]
 check("log covers every render, nothing refused: zero blocks", "Zero blocks" in text, text.splitlines()[2] if text else "")
 
+# 11. The reading policy: the post says what was let through as well as what was refused, and
+# anything allowed that is not the reader's one route is called out.
+R = "[{t}] [sandbox] [OCSF ] [ocsf] "
+OK = [R.format(t="1010.100") + "NET:OPEN [INFO] ALLOWED /opt/unburnt-reader/bin/python3(672) -> host.openshell.internal:11434 [policy:local_reader engine:opa]",
+      R.format(t="1010.200") + "HTTP:POST [INFO] ALLOWED POST http://host.openshell.internal:11434/api/chat [policy:local_reader engine:l7] [http_event_kind:decision request_sequence:1]"]
+PULL = R.format(t="1011.000") + "HTTP:POST [MED] DENIED POST http://host.openshell.internal:11434/api/pull [policy:- engine:l7] [http_event_kind:decision request_sequence:1 reason:L7_REQUEST deny]"
+ODD = R.format(t="1012.000") + "NET:OPEN [INFO] ALLOWED /usr/bin/curl(9) -> host.openshell.internal:11434 [policy:local_reader engine:opa]"
+import importlib
+importlib.reload(blocklog)
+blocklog.windows = lambda since: [(1000.0, 1005.0, "01-a.pdf", ())]
+blocklog.time = type("T", (), {"time": staticmethod(lambda: 1032.0)})
+
+
+def with_lines(lines):
+    def read():
+        blocklog.LINES.clear()
+        blocklog.LINES["oc-a"] = lines
+        blocklog.SEGMENTS.clear()
+        blocklog.SEGMENTS["oc-a"] = [(900.0, 1031.0)]
+        return dict(blocklog.LINES)
+    blocklog.log_lines = read
+    return blocklog.table(900.0)[0]
+
+
+text = with_lines(OK)
+check("reader's requests are counted and nothing else was allowed",
+      "asked the model on this computer 1 time (" in text and "Nothing else was allowed out" in text and "`reading`" in text, text)
+text = with_lines(OK + [PULL])
+check("a refused path on the open route is in the table", "(POST /api/pull)" in text and "Nothing left the sandbox" not in text, text)
+text = with_lines(OK + [ODD])
+check("another program on the route is called out", "Check this" in text and "curl to" in text and "Nothing else was allowed" not in text, text)
+text = with_lines([])
+check("no route used: the sealed wording", "`sealed`" in text and "let one thing through" not in text, text)
+
 print("failures:", fails)
 sys.exit(1 if fails else 0)

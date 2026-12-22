@@ -64,8 +64,15 @@ if not isinstance(c["reporter"].get("id"), str) or len(c["reporter"]["id"]) != 2
 # Link previews off: the server would fetch any address the desk quotes, and a tracker's
 # address fires on that fetch. The skill also writes addresses defanged (hxxp://, [.]).
 call("PUT", "/config/patch", {"ServiceSettings": {"EnableBotAccountCreation": True, "EnableUserAccessTokens": True,
-                                                  "EnableLinkPreviews": False, "EnablePermalinkPreviews": False},
+                                                  "EnableLinkPreviews": False, "EnablePermalinkPreviews": False,
+                                                  "EnableGifPicker": False, "EnableSecurityFixAlert": False},
                               "TeamSettings": {"EnableOpenServer": False}}, token=tok)
+# Mattermost's own calls home, all on by default: usage reports, crash reports, notices, the
+# plugin marketplace. None carries a tip, and a tip desk has no reason to make them.
+call("PUT", "/config/patch", {"LogSettings": {"EnableDiagnostics": False, "EnableSentry": False},
+                              "AnnouncementSettings": {"AdminNoticesEnabled": False, "UserNoticesEnabled": False},
+                              "PluginSettings": {"EnableMarketplace": False, "EnableRemoteMarketplace": False},
+                              "EmailSettings": {"SendPushNotifications": False}}, token=tok)
 st, _, team = call("POST", "/teams", {"name": "newsroom", "display_name": "Newsroom", "type": "I"}, token=tok)
 if st not in (200, 201):
     team = call("GET", "/teams/name/newsroom", token=tok)[2]
