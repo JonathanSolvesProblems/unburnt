@@ -63,7 +63,10 @@ def cmd_read(a) -> int:
     if save:
         save.mkdir(parents=True, exist_ok=True)
     failed = 0
-    for p in files_in(a.files):
+    files = files_in(a.files)
+    if a.new and save:
+        files = [p for p in files if not (save / f"{p.name}.read.json").exists()]
+    for p in files:
         report = inspect_file.inspect(p)
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
         if len(text.strip()) < 40:
@@ -135,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("read")
     p.add_argument("files", nargs="+")
     p.add_argument("--save", help="also write one JSON result per file here")
+    p.add_argument("--new", action="store_true", help="skip files that already have a result in --save")
     p.set_defaults(fn=cmd_read)
     p = sub.add_parser("clean")
     p.add_argument("file")

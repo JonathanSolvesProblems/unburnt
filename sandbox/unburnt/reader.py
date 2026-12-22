@@ -97,7 +97,7 @@ def control(shown: list[str]) -> tuple[int, str]:
 
 def ask(shown: list[str]) -> dict[int, str]:
     body = {"model": MODEL, "stream": False, "think": False, "keep_alive": "30m",
-            "options": {"temperature": 0, "seed": 1, "num_ctx": 8192, "num_predict": 500},
+            "options": {"temperature": 0, "seed": 1, "num_predict": 500},
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": "\n".join(f"{i}. {s}" for i, s in enumerate(shown, 1)) + "\n\nWhich sentences?"}]}
     req = urllib.request.Request(URL, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
