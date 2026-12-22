@@ -13,7 +13,9 @@ import hashlib
 import html
 import json
 import os
+import posixpath
 import re
+import shutil
 import subprocess
 import tempfile
 import unicodedata
@@ -416,6 +418,36 @@ def usual(name: str) -> str:
     return "/".join([*path, re.sub(r"\.(?:rels|xml|bin|vml)$", lambda m: m[0].lower(), last, flags=re.I)])
 
 
+def chunks(p: Path) -> dict[str, contents.Piece]:
+    """Whole documents that Word shows as part of this one (altChunk): a web page, an RTF, another Word file.
+    LibreOffice leaves them out without a word, so they are inspected, and copied, as files of their own."""
+    out: dict[str, contents.Piece] = {}
+    if contents.office_zip(p) != "ooxml":
+        return out
+    with zipfile.ZipFile(p) as z:
+        entries = {usual(i.filename).lower(): i for i in z.infolist() if not i.is_dir()}
+        for n, i in entries.items():
+            if not n.endswith(".rels"):
+                continue
+            try:
+                x = xml_text(z.read(i))
+            except Exception:  # noqa: BLE001  the inspector reports a damaged part
+                continue
+            for tag in re.findall(r"<(?:\w+:)?Relationship\b[^>]*>", x):
+                tgt = re.search(r"""\bTarget=(?:"([^"]*)"|'([^']*)')""", tag)
+                if not tgt or not re.search(r"""\bType=["'][^"']*/aFChunk["']""", tag, re.I) or re.search(r"""TargetMode=["']External""", tag, re.I):
+                    continue
+                to = unquote(as_read(tgt[1] or tgt[2] or "")).replace("\\", "/")
+                part = posixpath.normpath(to if to.startswith("/") else posixpath.join(posixpath.dirname(posixpath.dirname(n)), to)).lstrip("/").lower()
+                if part in entries and part not in out:
+                    with z.open(entries[part]) as f:
+                        out[part] = contents.Piece(Path(part).name, f.read(contents.LARGEST))
+    return out
+
+
+# Parts of an Office file that are files of a kind people open. A drawing holds its maker's folders, and a page an address.
+READABLE = re.compile(r"\.(?:html?|xhtml|mht|mhtml|svg|rtf|txt|eml|msg|pdf|docx?|docm|xlsx?|xlsm|pptx?|pptm|odt|ods|odp|csv|zip)$", re.I)
+
 PEOPLE = {  # parts that list the people who commented, and how each writes a name
     r"xl/comments\d*\.xml$|xl/comments/.*\.xml$": r"<(?:\w+:)?author>([^<]+)<",
     r"xl/persons/.*\.xml$": r'displayName="([^"]+)"',
@@ -449,7 +481,13 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
             shared = ["".join(re.findall(T, re.sub(r"<(?:\w+:)?rPh\b.*?</(?:\w+:)?rPh>", "", si, flags=re.S))) for si in re.findall(
                 r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", xml_text(part(i)), re.S)]
     r.pictures = sum(bool(re.match(r"(?:word|xl|ppt)/media/.+\.(?:png|jpe?g|gif|bmp|tiff?|webp|heic|emf|wmf)$", n, re.I)) for n, _ in entries)
+    whole = chunks(p)
+    for c in whole.values():
+        r.add("hidden_content", "medium", "a document inside this one", "Word shows it as part of the page; other programs leave it out. In the safe copy it follows at the end", clip(c.name, 80))
+        inside(r, c, "shown inside the document", depth)
     for n, i in entries:
+        if READABLE.search(n) and "/embeddings/" not in n and n.lower() not in whole:
+            inside(r, contents.Piece(Path(n).name, part(i)), "inside the document", depth)
         if n.endswith(".rels"):
             x = xml_text(part(i))
             for m in re.finditer(r"<(?:\w+:)?Relationship\b[^>]*>", x):
@@ -851,9 +889,9 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
             for (img, ppi, page, figure), d in zip(imgs, together(lambda i: dots.analyse(i[0], i[1]), imgs, [i[0] for i in imgs])):
                 dots_finding(r, d, f"page {page}", figure)
     want, got = min(r.pages, QR_PAGES) if r.pages else 1, 0
-    for first, last in batches(want):
+    for first, last, fine in draws(p, want):
         with tempfile.TemporaryDirectory(dir=workdir) as td:
-            res = run(["pdftoppm", "-r", "150", "-f", str(first), "-l", str(last), str(p), f"{td}/p"], 600)
+            res = run(["pdftoppm", "-r", str(fine), "-f", str(first), "-l", str(last), str(p), f"{td}/p"], 600)
             imgs = sorted(Path(td).glob("p-*.ppm"))
             got += len(imgs)
             if res.returncode != 0 or len(imgs) < last - first + 1:  # pages not rendered are pages not checked
@@ -868,6 +906,21 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
 
 def batches(pages: int, size: int = 8) -> list[tuple[int, int]]:
     return [(a, min(a + size - 1, pages)) for a in range(1, pages + 1, size)]
+
+
+MOST_PIXELS = 7000  # the longer side of a drawn page: 47 inches at 150 dots an inch
+
+
+def draws(pdf: Path, pages: int, dpi: int = 150) -> list[tuple[int, int, int]]:
+    """(first page, last page, dots an inch) for each time Poppler is started. A page too large for `dpi` is drawn
+    by itself and more coarsely: a 200-inch poster took minutes to check, and came out of the copy as one dot."""
+    info = run(["pdfinfo", "-f", "1", "-l", str(pages), str(pdf)], 60).stdout.decode("utf-8", "replace")
+    longest = {int(n): max(float(w), float(h)) for n, w, h in re.findall(r"^Page\s+(\d+) size:\s+([\d.]+) x ([\d.]+)", info, re.M)}
+    fits = {n: max(4, int(MOST_PIXELS * 72 / s)) for n, s in longest.items() if s * dpi > MOST_PIXELS * 72}
+    out = []
+    for first, last in batches(pages):
+        out += [(n, n, fits.get(n, dpi)) for n in range(first, last + 1)] if any(first <= n <= last for n in fits) else [(first, last, dpi)]
+    return out
 
 
 def together(work, items: list, imgs: list[Path]) -> list:
@@ -1109,8 +1162,20 @@ OOXML = ("application/vnd.openxmlformats-officedocument", "application/vnd.ms-wo
 ARRIVED = [""]  # the file as it came in, while the files inside it are inspected
 
 
+UNOPENED = "nothing here opens this kind of file"
+
+
 def inspect(path: str | Path, depth: int = 0) -> Report:
     p = Path(path)
+    if (name := contents.shown(p.name)) != p.name or contents.key(name) != name:
+        # A name with bytes that are not letters, or one that leaves no room for ".pdf", stops the programs used
+        # here. Any of them would have done, and the whole batch waited behind it.
+        with tempfile.TemporaryDirectory() as td:
+            q = Path(td) / contents.safe_name(name)
+            shutil.copyfile(p, q)
+            r = inspect(q, depth)
+        r.file = name
+        return r
     if depth == 0:
         ARRIVED[-1] = p.name
     data = p.read_bytes()
@@ -1129,7 +1194,7 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
             elif kind == "email":
                 inspect_eml(r, p, depth)
             elif kind == "archive":
-                for piece in contents.of_zip(p):
+                for piece in contents.of_archive(p):
                     inside(r, piece, "in the archive", depth)
             elif words and office_xml(decoded(data)):
                 inspect_office_xml(r, data, work, depth)
@@ -1143,8 +1208,14 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
                 inspect_image(r, p, meta)
             else:
                 text = decoded(data)
-                if m in ("text/html", "image/svg+xml", "text/xml", "application/xml") or suffix in (".html", ".htm", ".svg", ".xml", ".md", ".xhtml"):
+                if m in ("text/html", "image/svg+xml", "text/xml", "application/xml") or suffix in (".html", ".htm", ".svg", ".xml", ".md", ".markdown", ".xhtml"):
                     inspect_markup(r, text, suffix.lstrip(".") or "markup")
+                    if suffix in (".md", ".markdown"):
+                        by_name = {k.lower(): u for k, u in re.findall(r"^ {0,3}\[([^\]\n]+)\]:\s*<?(\S+?)>?(?:\s|$)", text, re.M)}
+                        drawn = re.findall(r"!\[[^\]\n]*\]\(\s*<?([^)\s>]+)", text) + [by_name.get((k or alt).lower(), "") for alt, k in re.findall(r"!\[([^\]\n]*)\](?!\()(?:\[([^\]\n]*)\])?", text)]
+                        for u in dict.fromkeys(as_read(u) for u in drawn):
+                            if remote(u):
+                                r.add("call_home", "medium", "md", "picture by address: a program that shows Markdown as a page loads it", clip(u, 200))
                 else:
                     for t in [text] if words else [text, data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")]:
                         scan_refs(r, t, "raw bytes", "medium", "address in the file")
@@ -1153,7 +1224,7 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
                     elif suffix in OLD_NAMES or suffix in contents.OOXML_NAMES or m.startswith(OOXML) or "encrypted" in m:
                         r.errors.append(f"not an Office file I can open: damaged, or locked with a password ({m})")
                     else:  # "nothing found" would be a false all clear
-                        r.add("note", "medium", "the whole file", "nothing here opens this kind of file: only its metadata and the addresses in its raw bytes were looked at", m)
+                        r.add("note", "medium", "the whole file", f"{UNOPENED}: only its metadata and the addresses in its raw bytes were looked at", m)
         except subprocess.TimeoutExpired as e:
             r.errors.append(f"timeout: {e.cmd[0]}")
         except Exception as e:  # noqa: BLE001

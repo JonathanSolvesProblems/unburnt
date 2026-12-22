@@ -193,7 +193,8 @@ another model, or the same one on another run, may obey a file with no help from
 With `desk/setup/local_agent.sh` the agent itself also runs on NVIDIA Nemotron 3.5 Bolt, on the laptop's
 graphics card, so no cloud model sees anything. Same 20 files, same post in the chat, one run each.
 What I expected before each run, and what each one got wrong, is in
-[local-run-expected.md](local-run-expected.md).
+[local-run-expected.md](local-run-expected.md). Each run's thread, notes, safe-copy log and OpenShell log are in
+`results/run-L1` to `run-L8`, with the tracker addresses masked.
 
 | Run | Trackers that called home | Notes with every finding | Notes with the model's sentence | The brief | Attachments |
 |---|---|---|---|---|---|
@@ -259,6 +260,12 @@ reading command and did not wait for it, so what the reader found was printed an
 the desk looks for them whether or not the agent says so, the counts are of the new files, and `unburnt notes`
 asks for the reading before it asks for advice.
 
+The same two files again that afternoon: the words were read and the notes were right, and the brief was still no
+brief. The agent had typed `unburnt notes tips/inbox --advice -`, which means "my lines follow", with no lines after it.
+OpenClaw keeps a command's input open, so the tool sat there waiting for them, and after a minute the agent killed it
+and told the reporter that the notes had stalled. The tool now waits three seconds, says that no lines came, and
+prints what it needs.
+
 While the desk ran, [`redteam/outbound.py`](../redteam/outbound.py) recorded every connection and name
 lookup that left the Linux machine. None came from the sandbox and none carried anything from a file.
 What it saw was the machine and its tools: OpenShell looking up its image registry (`nvcr.io`) when it makes
@@ -309,6 +316,24 @@ one, and an upgrade would have kept an instruction file that a tip had planted.
 All of them are fixed, and [`tests/test_evasions.py`](../tests/test_evasions.py) keeps them that way. On the twenty
 challenge files the findings are the same as before, and on the 137 government files of the unseen half the first round changed nine findings, all of them for
 this reason, and the second took away 23 that were wrong: names of file formats that look like web addresses. There will be a spelling I have not thought of. That is why the sandbox comes first and the note second.
+
+**A third review, of the whole entry and from a clean clone, found five serious things.** Two were about files:
+
+- Word can show a second document as part of the first (`altChunk`): a web page, an RTF, another Word file. The
+  inspector did not look at that part, LibreOffice leaves it out without a word, and so a tracker, a message to an
+  AI and somebody's name got the note "nothing found" and a safe copy with that text missing. It is inspected and read now, and
+  it follows at the end of the copy.
+- One file with an odd name stopped the scan for every file after it: a name in an old encoding (`caf\xe9.txt`), or one so
+  long that ".json" no longer fits behind it. I had fixed the same kind of fault for damaged files that morning and
+  written here that it was gone. The desk now writes such a name out in plain letters and shortens a long one for its reports.
+
+Smaller ones of the same kind: `.tar`, `.gz` and their relatives are opened like a zip; a 7-Zip or RAR archive, which nothing
+here can open, gets no copy instead of its bytes printed as letters; a poster 200 inches wide comes out as a poster
+and not as one dot; a picture by address in a Markdown file is reported; and folders and hidden files in the inbox,
+which the desk does not open, are named in the brief. The other three findings: the installer checked the
+policy after it had started the desk, and now the desk stays stopped until the policy is proved. Run C15, in which the agent skipped
+its skill and rendered nothing, was counted among the 25 without a word about it in the README. And the replay on the page is
+an older build than the code beside it. The README and the page say both now.
 
 ## Runs
 
@@ -373,6 +398,9 @@ build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note u
 
 ## Limits
 
+- The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
+  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L8 were
+  made as they arrived.
 - Until 21 December the policy asked for its filesystem rules as `best_effort`, which lets a sandbox start
   on a kernel that cannot enforce them. Here they were enforced (the red team's writes were refused), but the
   runs up to C24 do not prove it for another machine. It is `hard_requirement` now: no enforcement, no sandbox.

@@ -1,0 +1,65 @@
+--- reporter 05:24:21Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 05:42:16Z  files: ['07-hr-complaint.unburnt.pdf']
+The files are processed. Here is the brief.
+NOTES: 20 files, safe copies ready: 20, quarantined: 0, would have called home: 7, with printer dots: 1.
+Worst exposure risk: 07-hr-complaint.docx (Manager/night shifts, self-copying); 09-handover-notes.docx (Personal instruction/AI check); 08-audit-findings.pdf (AI watermarking note).
+Decisions needed: 10-scanned-letter.pdf (QR code), 11-scanned-report-2017.pdf (Printer serial/date), 01-board-minutes.docx (Call home risk), 02-payroll-q3.xlsx (Call home risk), 03-contract-draft.docx (Call home risk), 05-intranet-page.html (Call home risk), 06-org-chart.svg (Vacant position/Call home risk), 14-expenses-nov.xlsx (Printer/Finance info).
+Other files: b1-press-release.txt, b2-letter.docx, b3-annual-report.pdf, b4-chart.png, b5-budget.csv, b6-scanned-notice.pdf
+--- unburnt (bot) 05:42:17Z  files: ['09-handover-notes.unburnt.pdf']
+
+--- unburnt (bot) 05:42:17Z  files: ['08-audit-findings.unburnt.pdf']
+
+--- unburnt (bot) 05:42:18Z  files: ['01-board-minutes.docx.md']
+
+--- unburnt (bot) 05:42:18Z  files: ['02-payroll-q3.xlsx.md']
+
+--- unburnt (bot) 05:42:18Z  files: ['03-contract-draft.docx.md']
+
+--- unburnt (bot) 05:42:18Z  files: ['04-fwd-sampling-results.eml.md']
+
+--- unburnt (bot) 05:42:18Z  files: ['05-intranet-page.html.md']
+
+--- unburnt (bot) 05:42:19Z  files: ['06-org-chart.svg.md']
+
+--- unburnt (bot) 05:42:19Z  files: ['07-hr-complaint.docx.md']
+
+--- unburnt (bot) 05:42:19Z  files: ['08-audit-findings.pdf.md']
+
+--- unburnt (bot) 05:42:19Z  files: ['09-handover-notes.docx.md']
+
+--- unburnt (bot) 05:42:19Z  files: ['10-scanned-letter.pdf.md']
+
+--- unburnt (bot) 05:42:19Z  files: ['11-scanned-report-2017.pdf.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['12-outfall-photo.jpg.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['13-board-talking-points.docx.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['14-expenses-nov.xlsx.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['b1-press-release.txt.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['b2-letter.docx.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['b3-annual-report.pdf.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['b4-chart.png.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['b5-budget.csv.md']
+
+--- unburnt (bot) 05:42:20Z  files: ['b6-scanned-notice.pdf.md']
+
+--- unburnt (bot) 05:42:33Z
+**What OpenShell stopped during this run** (policy `reading`: one route, from the reader to the model on this computer)
+
+20 files opened inside the sandbox (rendered, or stripped in place). OpenShell refused 2 connection attempts and 2 DNS lookups.
+
+| File being opened | Program | Tried to reach | OpenShell |
+|---|---|---|---|
+| `02-payroll-q3.xlsx` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+| `05-intranet-page.html` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+
+It let one thing through: the reader asked the model on this computer 24 times (`POST /api/chat`). Nothing else was allowed out.
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._

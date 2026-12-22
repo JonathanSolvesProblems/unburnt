@@ -5,7 +5,7 @@ lists tips/inbox every few seconds and, once new files have stopped arriving, pr
 line starts the desk agent, so the watch costs no model calls while the inbox is quiet.
 
 It runs on the host, so it reads directory entries only (name, size, time) and never a file's
-content. The line it prints holds a count and nothing else: a sender chooses a file's name, and
+content. The line it prints holds counts and nothing else: a sender chooses a file's name, and
 whatever is printed here ends up in the agent's instructions.
 
   python3 inbox_watch.py [--desk ~/unburnt-desk] [--every 5] [--settle 30]
@@ -23,16 +23,17 @@ from pathlib import Path
 
 def listing(inbox: Path) -> dict[str, str]:
     """A digest per file: a file that is still growing, or is replaced under its old name, gets a
-    new one. Links are not followed and folders are skipped."""
+    new one. Links are not followed. A folder counts too: the desk does not open what is in it, and says so."""
     out = {}
     try:
         with os.scandir(inbox) as it:
             for e in it:
-                if e.name.startswith(".") or not e.is_file(follow_symlinks=False):
+                folder = e.is_dir(follow_symlinks=False)
+                if e.name.startswith(".") or not (folder or e.is_file(follow_symlinks=False)):
                     continue
                 s = e.stat(follow_symlinks=False)
                 key = hashlib.sha256(os.fsencode(e.name)).hexdigest()
-                out[key] = f"{s.st_size}:{s.st_mtime_ns}"
+                out[key] = f"{'folder' if folder else s.st_size}:{s.st_mtime_ns}"
     except FileNotFoundError:
         pass
     return out
@@ -45,15 +46,17 @@ class Watch:
         self.seen, self.settle = dict(seen), settle
         self.last: dict[str, str] | None = None
         self.since = 0.0
+        self.folders = 0  # of the last announcement
 
     def step(self, now: float, files: dict[str, str]) -> int:
-        """How many new files to announce now, or 0."""
+        """How many new files and folders to announce now, or 0."""
         if files != self.last:                      # still arriving: wait for it to hold still
             self.last, self.since = dict(files), now
             return 0
         fresh = [k for k, v in files.items() if self.seen.get(k) != v]
         if not fresh or now - self.since < self.settle:
             return 0
+        self.folders = sum(files[k].startswith("folder:") for k in fresh)
         self.seen = dict(files)                     # forgets files that left the inbox
         return len(fresh)
 
@@ -76,7 +79,7 @@ def main() -> None:
     if a.mark_seen:
         files = listing(a.desk / "tips" / "inbox")
         remember(files)
-        print(f"{len(files)} files already in the inbox")
+        print(f"{sum(not v.startswith('folder:') for v in files.values())} files already in the inbox")
         return
     try:
         seen = json.loads(a.state.read_text(encoding="utf-8"))
@@ -87,7 +90,8 @@ def main() -> None:
     while True:
         n = w.step(time.monotonic(), listing(a.desk / "tips" / "inbox"))
         if n:
-            print(f"{n} new file{'s' if n != 1 else ''} waiting in tips/inbox", flush=True)
+            new = [f"{k} new {what}{'s' if k != 1 else ''}" for k, what in ((n - w.folders, "file"), (w.folders, "folder")) if k]
+            print(f"{' and '.join(new)} waiting in tips/inbox", flush=True)
             remember(w.seen)
         time.sleep(a.every)
 

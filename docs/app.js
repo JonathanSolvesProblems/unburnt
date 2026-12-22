@@ -170,7 +170,7 @@ function init(d) {
     + (localRow ? `<div class="inside-rows" role="rowgroup"><span class="group-label">Inside OpenShell, one route open: to the model on the same laptop</span><div class="rows">${row(localRow)}</div></div>` : "");
 
   // ----- the replay -----
-  $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it blocked. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>.`;
+  $("#replay-sub").innerHTML = `Run ${esc(d.run)}, ${esc(d.start.slice(0, 10))}. A reporter posts in the newsroom chat. The desk agent works through the folder inside OpenShell and answers in the thread, then the desk host posts OpenShell's own record of what it blocked. Recorded, not live: every line comes from <a href="${repo}/tree/main/results/run-${esc(d.run)}">the run's saved files</a>. In this run the agent still wrote the notes whole; since 22 December <a href="${repo}/blob/main/results/RESULTS.md#the-whole-desk-on-one-laptop">code writes the facts</a>, and a guard reads the brief first.`;
   $("#spec-run-h").textContent = `Run ${d.run}`;
   $("#spec-run").textContent = `${d.model_calls ?? "?"} model calls, $${(d.cost_usd ?? 0).toFixed(2)}, ${clock(last).slice(2)} from post to block log`;
   $("#replay-spec").textContent = `model: ${d.model.split(",")[0]} / ${d.model_calls ?? "?"} calls / $${(d.cost_usd ?? 0).toFixed(2)} / ${clock(last).slice(2)} from post to block log`;

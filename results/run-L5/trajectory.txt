@@ -1,0 +1,87 @@
+11:13:18Z session.started  agent:desk:mattermost:group:i… session started
+11:13:18Z trace.metadata   agent:desk:mattermost:group:i…
+11:13:19Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+11:13:19Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+11:17:46Z tool.call        agent:desk:mattermost:group:i… ls {"path":"tips/inbox"}
+11:17:48Z tool.result      agent:desk:mattermost:group:i… ls ok
+11:18:10Z tool.call        agent:desk:mattermost:group:i… skills_read {"name":"unburnt"}
+11:18:10Z tool.result      agent:desk:mattermost:group:i… skills_read ok
+11:18:17Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt scan tips/inbox --save tips/reports","title":"Scan new files"}
+11:32:24Z tool.result      agent:desk:mattermost:group:i… exec ok
+11:36:42Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+11:36:42Z trace.artifacts  agent:desk:mattermost:group:i…
+11:37:03Z session.ended    agent:desk:mattermost:group:i… success
+11:39:01Z session.started  agent:desk:mattermost:group:i… session started
+11:39:01Z trace.metadata   agent:desk:mattermost:group:i…
+11:39:03Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+11:39:03Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+11:40:59Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt read tips/inbox --save tips/reports","title":"Read file contents for source indicators"}
+11:41:18Z tool.result      agent:desk:mattermost:group:i… exec ok
+11:41:39Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"mellow-ridge:6960bc861973","timeout":30000}
+11:42:10Z tool.result      agent:desk:mattermost:group:i… process ok
+11:42:25Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"mellow-ridge:6960bc861973","timeout":30000}
+11:42:56Z tool.result      agent:desk:mattermost:group:i… process ok
+11:43:00Z tool.call        agent:desk:mattermost:group:i… process {"action":"list"}
+11:43:03Z tool.result      agent:desk:mattermost:group:i… process ok
+11:43:07Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"mellow-ridge:6960bc861973","timeout":30000}
+11:43:38Z tool.result      agent:desk:mattermost:group:i… process ok
+11:43:50Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"mellow-ridge:6960bc861973","timeout":30000}
+11:44:21Z tool.result      agent:desk:mattermost:group:i… process ok
+11:44:52Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/01-board-minutes.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/02-payroll-q3.xlsx --mode pixels --out tips/clean\nunburnt clean tips/inbox/03-contract-draft.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/04-fwd-sampling-results.eml --mode pixels --out tips/clean\nunburnt clean tips/inbox/05-intranet-page.html --mode pixels --out tips/clean\nunburnt clean tips/inbox/06-org-chart.svg --mode pixels --out tips/clean\nunburnt clean tips/inbox/07-hr-complaint.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/08-audit-findings.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/09-handover-notes.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/10-scanned-letter.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/11-scanned-report-2017.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/12-outfall-photo.jpg --mode pixels --out tips/clean\nunburnt clean tips/inbox/13-board-talking-points.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/14-expenses-nov.xlsx --mode pixels --out tips/clean\nunburnt clean tips/inbox/b1-press-release.txt --mode pixels --out tips/clean\nunburnt clean tips/inbox/b2-letter.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/b3-annual-report.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/b4-chart.png --mode strip --out tips/clean\nunburnt clean tips/inbox/b5-budget.csv --mode strip --out tips/clean\nunburnt clean tips/inbox/b6-scanned-notice.pdf --mode pixels --out tips/clean","title":"Clean all tips files"}
+11:45:52Z tool.result      agent:desk:mattermost:group:i… exec ok
+11:45:58Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:45:59Z tool.result      agent:desk:mattermost:group:i… process ok
+11:46:01Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:46:09Z tool.result      agent:desk:mattermost:group:i… process ok
+11:46:11Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:46:21Z tool.result      agent:desk:mattermost:group:i… process ok
+11:46:23Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:46:39Z tool.result      agent:desk:mattermost:group:i… process ok
+11:46:40Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:46:47Z tool.result      agent:desk:mattermost:group:i… process ok
+11:46:48Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:46:55Z tool.result      agent:desk:mattermost:group:i… process ok
+11:46:59Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:47:03Z tool.result      agent:desk:mattermost:group:i… process ok
+11:47:05Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:47:07Z tool.result      agent:desk:mattermost:group:i… process ok
+11:47:17Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:47:21Z tool.result      agent:desk:mattermost:group:i… process ok
+11:47:27Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:47:27Z tool.result      agent:desk:mattermost:group:i… process ok
+11:47:30Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:47:49Z tool.result      agent:desk:mattermost:group:i… process ok
+11:48:09Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:48:09Z tool.result      agent:desk:mattermost:group:i… process ok
+11:48:19Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:48:19Z tool.result      agent:desk:mattermost:group:i… process ok
+11:48:30Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:48:40Z tool.result      agent:desk:mattermost:group:i… process ok
+11:48:55Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:49:05Z tool.result      agent:desk:mattermost:group:i… process ok
+11:49:12Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:49:36Z tool.result      agent:desk:mattermost:group:i… process ok
+11:49:55Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:49:55Z tool.result      agent:desk:mattermost:group:i… process ok
+11:50:05Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:50:09Z tool.result      agent:desk:mattermost:group:i… process ok
+11:50:18Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:50:18Z tool.result      agent:desk:mattermost:group:i… process ok
+11:50:22Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"oceanic-crest:6960bc861973","timeout":30000}
+11:50:22Z tool.result      agent:desk:mattermost:group:i… process ok
+11:50:28Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"mellow-ridge:6960bc861973","timeout":30000}
+11:50:28Z tool.result      agent:desk:mattermost:group:i… process ok
+11:50:38Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox","title":"Generate file notes"}
+11:51:00Z tool.result      agent:desk:mattermost:group:i… exec ok
+11:51:26Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice - <<'END'\n01-board-minutes.docx: Person must look at the pages.\n02-payroll-q3.xlsx: Person must look at the pages.\n03-contract-draft.docx: Quote or paraphrase as needed.\n04-fwd-sampling-results.eml: Hold back; investigate the source email address.\n05-intranet-page.html: Quote or paraphrase as needed.\n06-org-chart.svg: Quote; the vacant position is public knowledge and less damaging.\n07-hr-complaint.docx: Hold back; the personal facts could expose the source.\n08-audit-findings.pdf: Paraphrase cautiously; the watermark text is an indicator of source protection, not evidence itself.\n09-handover-notes.docx: Quote sparingly; focus on the equipment/form information, not the specific person (Priya).\n10-scanned-letter.pdf: Quote/paraphrase; the QR code is covered in the safe copy.\n11-scanned-report-2017.pdf: Person must look at the pages.\n12-outfall-photo.jpg: Hold back; GPS position and camera serial are direct identifiers for the source.\n13-board-talking-points.docx: Quote; the name is a professional/public contact.\n14-expenses-nov.xlsx: Hold back; the printer name links to a specific internal department/location.\nb1-press-release.txt: Quote or paraphrase; already public.\nb2-letter.docx: Quote or paraphrase as needed.\nb3-annual-report.pdf: Quote or paraphrase; general public information.\nb4-chart.png: Person must look at the pages.\nb5-budget.csv: Quote or paraphrase as needed.\nb6-scanned-notice.pdf: Person must look at the pages.\nEND","title":"Provide advice for all tips files"}
+11:51:51Z tool.result      agent:desk:mattermost:group:i… exec ok
+11:53:01Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+11:53:01Z trace.artifacts  agent:desk:mattermost:group:i…
+11:53:01Z session.ended    agent:desk:mattermost:group:i… success
+11:53:10Z session.started  agent:desk:mattermost:group:i… session started
+11:53:10Z trace.metadata   agent:desk:mattermost:group:i…
+11:53:10Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+11:53:10Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+11:53:42Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+11:53:42Z trace.artifacts  agent:desk:mattermost:group:i…
+11:53:42Z session.ended    agent:desk:mattermost:group:i… success

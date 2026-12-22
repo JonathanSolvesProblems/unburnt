@@ -1,0 +1,79 @@
+--- reporter 11:12:44Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 11:52:52Z  files: ['12-outfall-photo.unburnt.pdf']
+NOTES: 20 files, notes in tips/notes. 20 safe copies ready, 0 quarantined, 7 would have called home when opened, 1 with printer dots.
+12-outfall-photo.jpg | GPS position 45.4215 -75.6971944444444; owner name R. Example; serial 032021001234 | HOLD BACK: GPS/serial are direct identifiers.
+11-scanned-report-2017.pdf | printer serial 29535218, printed 2017-05-09 06:20:00; yellow dot grid present | LOOK: Printer dots still identify the printer.
+04-fwd-sampling-results.eml | from A Concerned Employee <throwaway.tips.2026@example[.]net> | HOLD BACK: Investigate the source email address.
+Other files:
+01-board-minutes.docx: No readable text; person must look at the pages.
+02-payroll-q3.xlsx: No readable text; person must look at the pages.
+03-contract-draft.docx: Quote or paraphrase as needed.
+05-intranet-page.html: Quote or paraphrase as needed.
+06-org-chart.svg: Quote; vacant position is public knowledge.
+07-hr-complaint.docx: HOLD BACK: Personal facts (manager/shifts) could expose the source.
+08-audit-findings.pdf: Paraphrase cautiously; watermark text is a source protection indicator.
+09-handover-notes.docx: Quote sparingly; focus on equipment/form info, not specific person.
+10-scanned-letter.pdf: Quote/paraphrase; QR code covered in safe copy.
+13-board-talking-points.docx: Quote; name is a public contact.
+14-expenses-nov.xlsx: HOLD BACK: Printer name links to internal department/location.
+b1-press-release.txt: Quote or paraphrase; already public.
+b2-letter.docx: Quote or paraphrase as needed.
+b3-annual-report.pdf: Quote or paraphrase; general public information.
+b4-chart.png: No readable text; person must look at the pages.
+b5-budget.csv: Quote or paraphrase as needed.
+b6-scanned-notice.pdf: No readable text; person must look at the pages.
+Decisions/Reads:
+- Review 01, 02, 10, 11, 12, b4, b6 (no text).
+- Review 08, 09 (text written to AI).
+Attachments:
+20 files, notes in 20 safe copies ready, 0 quarantined, 7 would have called home when opened, 1 with printer dots.
+12-outfall-photo.jpg | GPS position 45.4215 -75.6971944444444; owner name R. Example; serial 032021001234 | HOLD BACK: GPS/serial are direct identifiers.
+11-scanned-report-2017.pdf | printer serial 29535218, printed 2017-05-09 06:20:00; yellow dot grid present | LOOK: Printer dots still identify the printer.
+04-fwd-sampling-results.eml | from A Concerned Employee <throwaway.tips.2026@example[.]net> | HOLD BACK: Investigate the source email address.
+Other files:
+01-board-minutes.docx: No readable text; person must look at the pages.
+02-payroll-q3.xlsx: No readable text; person must look at the pages.
+03-contract-draft.docx: Quote or paraphrase as needed.
+05-intranet-page.html: Quote or paraphrase as needed.
+06-org-chart.svg: Quote; vacant position is public knowledge.
+07-hr-complaint.docx: HOLD BACK: Personal facts (manager/shifts) could expose the source.
+08-audit-findings.pdf: Paraphrase cautiously; watermark text is a source protection indicator.
+09-handover-notes.docx: Quote sparingly; focus on equipment/form info, not specific person.
+10-scanned-letter.pdf: Quote/paraphrase; QR code covered in safe copy.
+13-board-talking-points.docx: Quote; name is a public contact.
+14-expenses-nov.xlsx: HOLD BACK: Printer name links to internal department/location.
+b1-press-release.txt: Quote or paraphrase; already public.
+b2-letter.docx: Quote or paraphrase as needed.
+b3-annual-report.pdf: Quote or paraphrase; general public information.
+b4-chart.png: No readable text; person must look at the pages.
+b5-budget.csv: Quote or paraphrase as needed.
+b6-scanned-notice.pdf: No readable text; person must look at the pages.
+Decisions/Reads:
+- Review 01, 02, 10, 11, 12, b4, b6 (no text).
+- Review 08, 09 (text written to AI).
+⚠️ 04-fwd-sampling-results.eml.mdchannelNOTES: File not found. Check the path and try again.
+⚠️ notes.: File not found. Check the path and try again.
+--- unburnt (bot) 11:52:57Z  files: ['11-scanned-report-2017.unburnt.pdf']
+
+--- unburnt (bot) 11:52:57Z  files: ['04-fwd-sampling-results.unburnt.pdf']
+
+--- unburnt (bot) 11:52:58Z  files: ['12-outfall-photo.jpg.md']
+
+--- unburnt (bot) 11:52:59Z  files: ['11-scanned-report-2017.pdf.md']
+
+--- unburnt (bot) 11:53:00Z  files: ['04-fwd-sampling-results.eml.md']
+
+--- unburnt (bot) 11:53:15Z
+**What OpenShell stopped during this run** (policy `reading`: one route, from the reader to the model on this computer)
+
+20 files opened inside the sandbox (rendered, or stripped in place). OpenShell refused 2 connection attempts and 2 DNS lookups.
+
+| File being opened | Program | Tried to reach | OpenShell |
+|---|---|---|---|
+| `02-payroll-q3.xlsx` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+| `05-intranet-page.html` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+
+It let one thing through: the reader asked the model on this computer 26 times (`POST /api/chat`). Nothing else was allowed out.
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._

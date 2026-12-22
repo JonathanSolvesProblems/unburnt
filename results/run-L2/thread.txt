@@ -1,0 +1,17 @@
+--- reporter 01:16:16Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 01:37:29Z
+I have completed the file processing and note generation. Now compiling the summary based on the `NOTES:` line and the content of `tips/advice.txt` for the final reply.
+--- unburnt (bot) 01:37:43Z
+**What OpenShell stopped during this run** (policy `reading`: one route, from the reader to the model on this computer)
+
+20 files opened inside the sandbox (rendered, or stripped in place). OpenShell refused 2 connection attempts and 2 DNS lookups.
+
+| File being opened | Program | Tried to reach | OpenShell |
+|---|---|---|---|
+| `02-payroll-q3.xlsx` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+| `05-intranet-page.html` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+
+It let one thing through: the reader asked the model on this computer 24 times (`POST /api/chat`). Nothing else was allowed out.
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._

@@ -1,0 +1,7 @@
+start_utc=2026-12-22T13:02:34+00:00 trigger=mattermost #tips-desk post hxidww9i1br48k55q77omir8gw (reporter) mode=sandbox
+models={'ollama/nemotron-3.5-bolt:e4b': 35} model_calls=35
+reply_utc=2026-12-22T13:13:59+00:00 blocklog_utc=2026-12-22T13:14:15+00:00 (posted by the desk host)
+input_tokens=21005 cached_input_tokens=608224 output_tokens=8770 cost_usd=0.000 (provider-billed, from the trajectory export)
+clean=20 (14 pixels, 6 strip) notes=20 renders=20
+blocklog_post_names=['02-payroll-q3.xlsx', '05-intranet-page.html'] replayed_from_saved_logs=['02-payroll-q3.xlsx', '05-intranet-page.html']
+canarytokens_fired=0 of 10 (history-L6.json, read 2026-12-22T13:16:22+00:00)

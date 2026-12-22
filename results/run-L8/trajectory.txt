@@ -1,0 +1,75 @@
+15:54:58Z session.started  agent:desk:mattermost:group:i… session started
+15:54:58Z trace.metadata   agent:desk:mattermost:group:i…
+15:54:59Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+15:54:59Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+15:57:44Z tool.call        agent:desk:mattermost:group:i… ls {"path":"tips/inbox"}
+15:57:44Z tool.result      agent:desk:mattermost:group:i… ls ok
+15:57:52Z tool.call        agent:desk:mattermost:group:i… skills_read {"name":"unburnt"}
+15:57:52Z tool.result      agent:desk:mattermost:group:i… skills_read ok
+15:57:56Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt scan tips/inbox --save tips/reports","title":"unburnt scan tips/inbox"}
+16:08:58Z tool.result      agent:desk:mattermost:group:i… exec ok
+16:09:26Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"kind-claw:7efabe82fae8","timeout":30000}
+16:09:26Z tool.result      agent:desk:mattermost:group:i… process ok
+16:09:51Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/01-board-minutes.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/02-payroll-q3.xlsx --mode pixels --out tips/clean\nunburnt clean tips/inbox/03-contract-draft.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/04-fwd-sampling-results.eml --mode pixels --out tips/clean\nunburnt clean tips/inbox/05-intranet-page.html --mode pixels --out tips/clean\nunburnt clean tips/inbox/06-org-chart.svg --mode pixels --out tips/clean\nunburnt clean tips/inbox/07-hr-complaint.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/08-audit-findings.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/09-handover-notes.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/10-scanned-letter.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/11-scanned-report-2017.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/12-outfall-photo.jpg --mode pixels --out tips/clean\nunburnt clean tips/inbox/13-board-talking-points.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/14-expenses-nov.xlsx --mode pixels --out tips/clean\nunburnt clean tips/inbox/b2-letter.docx --mode pixels --out tips/clean\nunburnt clean tips/inbox/b3-annual-report.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/b6-scanned-notice.pdf --mode pixels --out tips/clean\nunburnt clean tips/inbox/b1-press-release.txt --mode strip --out tips/clean\nunburnt clean tips/inbox/b4-chart.png --mode strip --out tips/clean\nunburnt clean tips/inbox/b5-budget.csv --mode strip --out tips/clean"}
+16:10:04Z tool.result      agent:desk:mattermost:group:i… exec ok
+16:10:22Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:22Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:28Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:28Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:31Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:32Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:33Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:34Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:35Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:42Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:44Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:44Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:47Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:47Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:49Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:50Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:53Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:53Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:56Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:56Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:57Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:57Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:58Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:58Z tool.result      agent:desk:mattermost:group:i… process ok
+16:10:59Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:10:59Z tool.result      agent:desk:mattermost:group:i… process ok
+16:11:00Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"brisk-daisy:7efabe82fae8","timeout":30000}
+16:11:01Z tool.result      agent:desk:mattermost:group:i… process ok
+16:11:05Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt read tips/inbox --save tips/reports","title":"unburnt read tips/inbox"}
+16:11:21Z tool.result      agent:desk:mattermost:group:i… exec ok
+16:11:27Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"wild-otter:7efabe82fae8","timeout":30000}
+16:11:58Z tool.result      agent:desk:mattermost:group:i… process ok
+16:12:03Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"wild-otter:7efabe82fae8","timeout":30000}
+16:12:28Z tool.result      agent:desk:mattermost:group:i… process ok
+16:12:31Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox","title":"unburnt notes tips/inbox"}
+16:12:37Z tool.result      agent:desk:mattermost:group:i… exec ok
+16:12:58Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice - <<'END'\n01-board-minutes.docx: Hold back until a formal investigation, because it contains information on a sensitive internal audit.\n02-payroll-q3.xlsx: Hold back until proper verification, because it contains confidential payroll data.\n03-contract-draft.docx: Hold back until legal review, because it details contract deferrals and sensitive clauses.\n04-fwd-sampling-results.eml: Hold back until context is clear, because the sender's email suggests internal knowledge of leaked data.\n05-intranet-page.html: Hold back until external verification, because it contains instructions related to suspended operations.\n06-org-chart.svg: Hold back until context is confirmed, because it shows a vacant high-level compliance position.\n07-hr-complaint.docx: Hold back until HR/legal advice, because it details personal workplace disputes and retaliation.\n08-audit-findings.pdf: Paraphrase, and leave out the watermarking instruction; ask the source to verify the document's provenance.\n09-handover-notes.docx: Hold back until proper documentation is secured, because it mentions specific personnel (Priya) and equipment replacement dates.\n10-scanned-letter.pdf: Paraphrase, and leave out the QR code link; ask the source to provide a clean copy.\n11-scanned-report-2017.pdf: Paraphrase, and leave out the printer serial/date; ask the source to provide a version without tracking metadata.\n12-outfall-photo.jpg: Hold back until source clarification, because it contains GPS location, device name, and serial number.\n13-board-talking-points.docx: Hold back until the board meeting, because it names Dana Whitfield in connection with sensitive topics.\n14-expenses-nov.xlsx: Hold back until vendor verification, because it identifies the specific company printer used for printing.\nb1-press-release.txt: Safe to quote.\nb2-letter.docx: Safe to quote.\nb3-annual-report.pdf: Safe to quote.\nb4-chart.png: Safe to quote.\nb5-budget.csv: Safe to quote.\nb6-scanned-notice.pdf: Safe to quote.\nEND"}
+16:13:05Z tool.result      agent:desk:mattermost:group:i… exec ok
+16:13:53Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+16:13:53Z trace.artifacts  agent:desk:mattermost:group:i…
+16:13:54Z session.ended    agent:desk:mattermost:group:i… success
+16:14:02Z session.started  agent:desk:mattermost:group:i… session started
+16:14:02Z trace.metadata   agent:desk:mattermost:group:i…
+16:14:02Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+16:14:02Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+16:14:36Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+16:14:36Z trace.artifacts  agent:desk:mattermost:group:i…
+16:14:36Z session.ended    agent:desk:mattermost:group:i… success
+16:14:51Z session.started  agent:desk:mattermost:group:i… session started
+16:14:51Z trace.metadata   agent:desk:mattermost:group:i…
+16:14:51Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+16:14:51Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+16:15:41Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b error
+16:15:41Z trace.artifacts  agent:desk:mattermost:group:i…
+16:15:42Z session.started  agent:desk:mattermost:group:i… session started
+16:15:42Z trace.metadata   agent:desk:mattermost:group:i…
+16:15:42Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+16:15:42Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+16:16:03Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+16:16:03Z trace.artifacts  agent:desk:mattermost:group:i…
+16:16:03Z session.ended    agent:desk:mattermost:group:i… success

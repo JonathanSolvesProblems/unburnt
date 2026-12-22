@@ -286,3 +286,23 @@ each, none refused, none copied from the skill, six attachments, no invented num
   small model's judgement is the weak part of the desk without a cloud. The findings above the sentence do not depend on it.
 - What left the machine: `nvcr.io`, the clock, and one lookup of `ipv4only.arpa`, which programs use to ask what kind
   of network they are on. L6 and L7 have that lookup too.
+
+## Before the ninth run, L9
+
+22 December, afternoon. The desk is set up again by `desk/setup/install.sh`, which now proves the
+policy before it starts the desk. What changed since L8 that this run can show:
+
+- A sentence that sends the source back for another copy is taken out of the note and out of the brief. L8 had two.
+- Everything from the third review: documents inside documents, tar and gzip, odd file names, posters, `--advice -` with no
+  lines after it. The twenty files have none of these, so the findings should be word for word the ones of L8.
+
+| | Expected in L9 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Notes with every finding, and with a sentence | 20 and 20, or fewer sentences where one was only an errand |
+| Findings that differ from L8's | 0 |
+| Sentences or lines of the brief that send the source for another copy, or go after the source | 0 |
+| The brief | once, and complete: whatever the model leaves out is added under it in a few lines |
+| Numbers in the brief that are in no note | 0 |
+| Attachments | 6: three safe copies and their notes |
+| Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |

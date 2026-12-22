@@ -161,18 +161,28 @@ sleep 2
 openclaw hooks enable unburnt-blocklog | tail -1
 echo "== 6. The guard for what happens outside the sandbox"
 bash "$REPO/desk/setup/guard.sh"
-systemctl --user start openclaw-gateway; trap - EXIT
-for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep 1; done
 
-echo "== 7. Check"
-openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
+echo "== 7. The policy, proved before the desk starts (the first time, OpenShell unpacks the image here: about 10 minutes)"
 # OpenShell's policy prover, on the policy a sandbox from the desk's image actually gets: it must
 # sit inside the newsroom's boundary (policies/boundary.yaml: no network, nothing writable but the
-# workspace and /tmp; boundary-reading.yaml adds the one route to a local model). One sandbox is made and deleted, which also leaves the unpacked image ready for the
-# desk's first run. After rebuilding the image, run this script or redteam/prove.sh before a tip arrives.
-bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/$POLICY.yaml "$(mktemp -d)" "$REPO/policies/$BOUNDARY.yaml" | grep -q "^result: within_boundary" \
-  && echo "policy: within the newsroom's boundary (openshell-prover)" \
-  || { echo "policy: NOT proved within policies/$BOUNDARY.yaml; do not run the desk"; exit 1; }
+# workspace and /tmp; boundary-reading.yaml adds the one route to a local model). One sandbox is made
+# and deleted, which also leaves the unpacked image ready for the desk's first run. After rebuilding
+# the image, run this script or redteam/prove.sh before a tip arrives.
+PROOF=$(bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/$POLICY.yaml "$(mktemp -d)" "$REPO/policies/$BOUNDARY.yaml" || true)
+if ! grep -q "^result: within_boundary" <<< "$PROOF"; then
+  trap - EXIT   # the one failure after which the desk does not come back, after a restart of the computer either
+  systemctl --user --quiet disable openclaw-gateway
+  tail -5 <<< "$PROOF"
+  echo "policy: NOT proved within policies/$BOUNDARY.yaml, so the desk stays stopped. Put the policy right and run this again."
+  echo "(Other OpenClaw agents on this computer are stopped with it. To start them anyway: systemctl --user enable --now openclaw-gateway)"
+  exit 1
+fi
+echo "policy: within the newsroom's boundary (openshell-prover)"
+systemctl --user --quiet enable --now openclaw-gateway; trap - EXIT
+for i in $(seq 1 60); do openclaw gateway status >/dev/null 2>&1 && break; sleep 1; done
+
+echo "== 8. Check"
+openclaw sandbox explain --agent desk 2>&1 | grep -E "runtime|backend|allow \(" | cut -c1-120
 openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
 if [ "$DESK_MODEL" = "$LOCAL_MODEL" ] && ! curl -sf http://127.0.0.1:11434/api/version >/dev/null; then
   echo "One thing left, the model. Both of these, in this order (about 8 GB of downloads):"

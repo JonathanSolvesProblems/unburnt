@@ -79,6 +79,9 @@ Changed since, with a test for each, so the numbers above are the frozen code's 
 - names such as "Unknown Author", "SnagIt 8" (a printer that is a program), colour profiles and software versions no
   longer count as somebody.
 
+The same 137 files again on the code of 22 December, after everything above and a third review: 133 of 135 copies, none
+with a high finding left, and no file's note lost a finding that was about somebody.
+
 The counts per file: [thread 0](ordinary/development-thread0.json) and
 [the odd Canadian files](ordinary/development-canada.json) from development,
 [thread 1](ordinary/unseen-thread1.json) and [the even ones](ordinary/unseen-canada.json) unseen.

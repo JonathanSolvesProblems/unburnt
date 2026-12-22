@@ -1,0 +1,75 @@
+13:02:42Z session.started  agent:desk:mattermost:group:i… session started
+13:02:42Z trace.metadata   agent:desk:mattermost:group:i…
+13:02:42Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+13:02:42Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+13:03:34Z tool.call        agent:desk:mattermost:group:i… ls {"path":"tips/inbox"}
+13:03:35Z tool.result      agent:desk:mattermost:group:i… ls ok
+13:03:39Z tool.call        agent:desk:mattermost:group:i… ls {"path":"tips"}
+13:03:39Z tool.result      agent:desk:mattermost:group:i… ls ok
+13:03:47Z tool.call        agent:desk:mattermost:group:i… skills_read {"name":"unburnt","relativePath":"tips/inbox"}
+13:03:47Z tool.result      agent:desk:mattermost:group:i… skills_read error
+13:03:55Z tool.call        agent:desk:mattermost:group:i… skills_read {"name":"unburnt"}
+13:03:55Z tool.result      agent:desk:mattermost:group:i… skills_read ok
+13:04:09Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt scan tips/inbox --save tips/reports","title":"unburnt scan tips/inbox"}
+13:07:35Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:07:37Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"sharp-bison:7dca2523e71e","timeout":30000}
+13:07:58Z tool.result      agent:desk:mattermost:group:i… process ok
+13:08:04Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"sharp-bison:7dca2523e71e","timeout":30000}
+13:08:04Z tool.result      agent:desk:mattermost:group:i… process ok
+13:08:16Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/01-board-minutes.docx --mode pixels --out tips/clean","title":"unburnt clean 01-board-minutes.docx"}
+13:08:23Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:08:24Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/02-payroll-q3.xlsx --mode pixels --out tips/clean","title":"unburnt clean 02-payroll-q3.xlsx"}
+13:08:30Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:08:31Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/03-contract-draft.docx --mode pixels --out tips/clean","title":"unburnt clean 03-contract-draft.docx"}
+13:08:39Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:08:41Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/04-fwd-sampling-results.eml --mode pixels --out tips/clean","title":"unburnt clean 04-fwd-sampling-results.eml"}
+13:09:01Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:09:02Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/05-intranet-page.html --mode pixels --out tips/clean","title":"unburnt clean 05-intranet-page.html"}
+13:09:25Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:09:26Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/06-org-chart.svg --mode pixels --out tips/clean","title":"unburnt clean 06-org-chart.svg"}
+13:09:34Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:09:36Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/07-hr-complaint.docx --mode pixels --out tips/clean","title":"unburnt clean 07-hr-complaint.docx"}
+13:09:48Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:09:50Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/08-audit-findings.pdf --mode pixels --out tips/clean","title":"unburnt clean 08-audit-findings.pdf"}
+13:09:56Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:09:57Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/09-handover-notes.docx --mode pixels --out tips/clean","title":"unburnt clean 09-handover-notes.docx"}
+13:10:04Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:10:06Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/10-scanned-letter.pdf --mode pixels --out tips/clean","title":"unburnt clean 10-scanned-letter.pdf"}
+13:10:12Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:10:14Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/11-scanned-report-2017.pdf --mode pixels --out tips/clean","title":"unburnt clean 11-scanned-report-2017.pdf"}
+13:10:30Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:10:31Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/12-outfall-photo.jpg --mode pixels --out tips/clean","title":"unburnt clean 12-outfall-photo.jpg"}
+13:10:39Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:10:43Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/13-board-talking-points.docx --mode pixels --out tips/clean","title":"unburnt clean 13-board-talking-points.docx"}
+13:10:56Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:10:57Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/14-expenses-nov.xlsx --mode pixels --out tips/clean","title":"unburnt clean 14-expenses-nov.xlsx"}
+13:11:04Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:06Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/b1-press-release.txt --mode strip --out tips/clean","title":"unburnt clean b1-press-release.txt"}
+13:11:13Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:14Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/b2-letter.docx --mode strip --out tips/clean","title":"unburnt clean b2-letter.docx"}
+13:11:18Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:19Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/b3-annual-report.pdf --mode strip --out tips/clean","title":"unburnt clean b3-annual-report.pdf"}
+13:11:30Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:32Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/b4-chart.png --mode strip --out tips/clean","title":"unburnt clean b4-chart.png"}
+13:11:41Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:42Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/b5-budget.csv --mode strip --out tips/clean","title":"unburnt clean b5-budget.csv"}
+13:11:46Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:47Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean tips/inbox/b6-scanned-notice.pdf --mode strip --out tips/clean","title":"unburnt clean b6-scanned-notice.pdf"}
+13:11:52Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:11:54Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt read tips/inbox --save tips/reports","title":"unburnt read tips/inbox"}
+13:12:10Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:12:17Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"glow-coral:7dca2523e71e","timeout":30000}
+13:12:48Z tool.result      agent:desk:mattermost:group:i… process ok
+13:12:49Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"glow-coral:7dca2523e71e","timeout":30000}
+13:12:52Z tool.result      agent:desk:mattermost:group:i… process ok
+13:12:55Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"glow-coral:7dca2523e71e","timeout":30000}
+13:12:55Z tool.result      agent:desk:mattermost:group:i… process ok
+13:12:58Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice","title":"unburnt notes tips/inbox"}
+13:13:03Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:13:09Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice - <<'END'\n07-hr-complaint.docx: Do not quote the part about the night shifts; only one person could have written it.\n04-fwd-sampling-results.eml: Do not quote the phrase \"Please do not reply to this address.\"\n09-handover-notes.docx: Do not quote the instruction to \"Ask Priya in the lab for the paper chain-of-custody forms.\"\nEND","title":"unburnt notes tips/inbox with advice"}
+13:13:13Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:13:23Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice - <<'END'\n01-board-minutes.docx: Review for potential hidden information, but no immediate quote risk.\n02-payroll-q3.xlsx: Data-only; quote only figures, not file metadata.\n03-contract-draft.docx: Review Clause 7.2/9 changes; potential negotiation point, not source risk.\n05-intranet-page.html: General staff notice; safe to quote broadly.\n06-org-chart.svg: Note the vacant compliance role; useful context, low source risk.\n08-audit-findings.pdf: Treat as internal/confidential; do not publish without confirmation.\n10-scanned-letter.pdf: This is a scan; contents require a person to read, not text extraction.\n11-scanned-report-2017.pdf: Historical report; safe to quote contextually, but contains printer tracing dots.\n12-outfall-photo.jpg: The GPS/serial data identifies the source location/device; handle with extreme care.\n13-board-talking-points.docx: Contains an internal strategy to downplay findings; handle as confidential internal strategy.\n14-expenses-nov.xlsx: Only contains business expenses; safe to quote as financial record.\nb1-press-release.txt: Publicly released; safe to quote.\nb2-letter.docx: General notification; safe to quote if needed for context.\nb3-annual-report.pdf: Publicly available summary; safe to quote.\nb4-chart.png: Image data; safe to quote visually or describe.\nb5-budget.csv: Pure financial data; safe to quote.\nb6-scanned-notice.pdf: Low-risk notice; safe to quote for context.\nEND","title":"unburnt notes tips/inbox final advice"}
+13:13:29Z tool.result      agent:desk:mattermost:group:i… exec ok
+13:14:02Z model.completed  agent:desk:mattermost:group:i… ollama/nemotron-3.5-bolt:e4b done
+13:14:02Z trace.artifacts  agent:desk:mattermost:group:i…
+13:14:02Z session.ended    agent:desk:mattermost:group:i… success

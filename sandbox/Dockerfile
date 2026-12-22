@@ -22,7 +22,7 @@ ENV PATH="/opt/unburnt/bin:${PATH}"
 
 # MAT2's library (libmat2, with PyGObject and cairo) comes from apt. Put the system packages
 # after the venv's own, so strip mode can call it in-process: the mat2 command starts a process
-# pool, and OpenShell's sandbox refuses the semaphores that needs.
+# pool, whose semaphores live in /dev/shm, and the desk's policy does not make that writable.
 RUN echo /usr/lib/python3/dist-packages > "$(/opt/unburnt/bin/python3 -c 'import site; print(site.getsitepackages()[0])')/system-dist.pth" \
     && /opt/unburnt/bin/python3 -c "from libmat2 import parser_factory; import pymupdf, cv2, PIL"
 

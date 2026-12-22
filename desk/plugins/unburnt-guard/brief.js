@@ -19,6 +19,35 @@ const names = (dir) => {
     return [];
   }
 };
+
+// A name with bytes that are not letters in UTF-8, or with characters nobody can see, written out the way
+// `unburnt` writes it (sandbox/unburnt/contents.py: shown, key), so that both sides mean the same file.
+const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const ODD = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]/g;
+export function shown(bytes) {
+  let out = "";
+  for (let i = 0, n; i < bytes.length; i += n) {
+    let letter = null;
+    for (n = 1; n <= 4 && letter === null; n++) {
+      try {
+        letter = strict.decode(bytes.subarray(i, i + n));
+      } catch {
+        // not a letter yet
+      }
+    }
+    n = letter === null ? 1 : n - 1;
+    out += letter ?? `\\x${bytes[i].toString(16).padStart(2, "0")}`;
+  }
+  return out.replace(ODD, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+export const key = (n) => (Buffer.byteLength(n) <= 180 ? n : `${[...n].slice(0, 40).join("")}~${crypto.createHash("sha256").update(n).digest("hex").slice(0, 8)}`);
+const arrived = (dir) => {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true, encoding: "buffer" }).filter((e) => e.isFile()).map((e) => shown(e.name)).filter((n) => !n.startsWith("."));
+  } catch {
+    return [];
+  }
+};
 const text = (dir, f) => {
   const st = fs.lstatSync(path.join(dir, f));
   return st.isFile() && st.size < 2_000_000 ? fs.readFileSync(path.join(dir, f), "utf8") : "";
@@ -36,7 +65,7 @@ const json = (dir, f) => {
 function pointers(reports, files) {
   return files.map((f) => {
     const by = new Map(); // one fact for each kind of thing: eleven commenters are one fact with eleven names
-    const all = json(reports, `${f}.json`)?.findings ?? [];
+    const all = json(reports, `${key(f)}.json`)?.findings ?? [];
     const read = all.some((x) => x.kind === "printer_dots" && /serial/.test(x.detail)); // then the pages where the dots were not read add nothing
     for (const x of all) {
       if (read && x.kind === "printer_dots" && !/serial/.test(x.detail)) continue;
@@ -56,12 +85,12 @@ function pointers(reports, files) {
 
 /** The files whose words a model on this computer found to point at the source, and which words. */
 const telling = (reports, files) => files.map((f) => {
-  const sure = (json(reports, `${f}.read.json`)?.passages ?? []).find((q) => q?.sure && q.quote);
+  const sure = (json(reports, `${key(f)}.read.json`)?.passages ?? []).find((q) => q?.sure && q.quote);
   return { file: f, facts: sure ? [{ say: `its words point to the source: "${String(sure.quote).slice(0, 160)}"` }] : [] };
 }).filter((x) => x.facts.length);
 
 /** The files that would have called home the moment they were opened. */
-const callers = (reports, files) => files.filter((f) => (json(reports, `${f}.json`)?.findings ?? []).some((x) => x.kind === "call_home" && x.severity === "high"));
+const callers = (reports, files) => files.filter((f) => (json(reports, `${key(f)}.json`)?.findings ?? []).some((x) => x.kind === "call_home" && x.severity === "high"));
 
 // "The printer's name" says enough, and keeps the name itself out of the chat.
 const KINDS = [
@@ -93,17 +122,17 @@ export function factsOf(workspace) {
   const reports = names(at("reports")).filter((f) => f.endsWith(".json")).map((f) => text(at("reports"), f));
   // The brief is about the files of the last scan. The others had theirs, some of them on another day.
   const batch = json(at("reports"), ".batch.json");
-  const files = names(at("inbox")).filter((f) => !Array.isArray(batch) || batch.includes(f));
+  const files = arrived(at("inbox")).filter((f) => !Array.isArray(batch) || batch.includes(f));
   return {
     files,
-    known: new Set(["inbox", "clean", "notes"].flatMap((d) => names(at(d)))),
+    known: new Set([...arrived(at("inbox")), ...["clean", "notes"].flatMap((d) => names(at(d)))]),
     pointers: pointers(at("reports"), files),
     telling: telling(at("reports"), files),
     callers: callers(at("reports"), files),
     // Files whose note has no word from the agent on what to do with them.
-    unadvised: files.filter((f) => notes.includes(`${f}.md`) && !/\nWhat to do: \S/.test(noteText[notes.indexOf(`${f}.md`)])),
-    advice: new Map(notes.map((f, i) => [f.slice(0, -3), /\nWhat to do: (\S.*)/.exec(noteText[i])?.[1]])),
-    quarantined: notes.filter((f, i) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[i])).map((f) => f.slice(0, -3)).filter((f) => files.includes(f)),
+    unadvised: files.filter((f) => notes.includes(`${key(f)}.md`) && !/\nWhat to do: \S/.test(noteText[notes.indexOf(`${key(f)}.md`)])),
+    advice: new Map(files.map((f) => [f, /\nWhat to do: (\S.*)/.exec(noteText[notes.indexOf(`${key(f)}.md`)] ?? "")?.[1]])),
+    quarantined: files.filter((f) => /^Safe copy: NONE, QUARANTINED/m.test(noteText[notes.indexOf(`${key(f)}.md`)] ?? "")),
     // A checksum is not a finding, and it holds many digits.
     all: [...noteText, ...reports].join("\n").replace(/(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g, ""),
     digest: names(at("reports")).includes("digest.txt") ? text(at("reports"), "digest.txt").split("\nNEXT:")[0].slice(0, 6000) : "",
@@ -117,7 +146,7 @@ export function reported(workspace, files) {
   const dir = folder(workspace, "reports");
   if (!dir) return;
   const had = json(dir, ".told.json");
-  const here = names(folder(workspace, "inbox"));
+  const here = arrived(folder(workspace, "inbox"));
   // A new file, then renamed over the old one: never written through a link, and never half written.
   const made = path.join(dir, `.told-${crypto.randomUUID()}`);
   fs.writeFileSync(made, JSON.stringify(here.filter((f) => files.includes(f) || (Array.isArray(had) && had.includes(f)))), { flag: "wx" });

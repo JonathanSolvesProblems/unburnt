@@ -46,7 +46,7 @@ def activity(event: str, src: Path, **kw) -> None:
         p = Path(os.environ.get("UNBURNT_ACTIVITY", ".unburnt/activity.jsonl"))
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"t": round(time.time(), 3), "event": event, "file": src.name, **kw}) + "\n")
+            fh.write(json.dumps({"t": round(time.time(), 3), "event": event, "file": contents.shown(src.name), **kw}) + "\n")
     except OSError:
         pass
 
@@ -136,6 +136,10 @@ def soffice(src: Path, work: Path, to: str = "pdf") -> Path:
 NO_PAGES = {"application/octet-stream", "application/x-dosexec", "application/x-executable", "application/x-sharedlib",
             "application/x-pie-executable", "application/x-shockwave-flash", "application/vnd.adobe.flash.movie", "application/java-archive",
             "application/x-java-applet", "application/vnd.ms-opentype", "application/x-sqlite3", "application/vnd.sqlite3"}
+# Kinds LibreOffice draws pages of. Given anything else, a 7-Zip archive say, it prints the bytes as letters and
+# the copy passes its check with nothing in it.
+PAGES = re.compile(r"text/|image/|message/|application/(?:msword|rtf|xml|xhtml|json|postscript|encrypted|cdfv2|x-ole|x-abiword|x-hwp|x-mswrite|x-mspublisher|"
+                   r"vnd\.(?:ms-(?!cab|htmlhelp)|openxmlformats|oasis|sun|stardivision|visio|wordperfect|lotus|palm|corel))", re.I)
 OFFICE = {".docx", ".docm", ".doc", ".dotx", ".rtf", ".odt", ".xlsx", ".xlsm", ".xls", ".ods", ".csv", ".pptx", ".pptm", ".ppt", ".odp"}
 
 
@@ -144,7 +148,7 @@ def copy_name(src: Path, end: str) -> str:
     others = {p for p in src.parent.iterdir() if p.is_file() and p.name != src.name}
     # memo.docx.pdf keeps its whole name too when there is a memo.docx: that one may need the name "memo.docx".
     taken = {x.lower() for p in others for x in (p.stem, p.name)}
-    return f"{src.name if src.stem.lower() in taken else src.stem}.unburnt{end}"
+    return f"{contents.key(contents.shown(src.name if src.stem.lower() in taken else src.stem))}.unburnt{contents.shown(end)}"
 
 
 def _image_pdf(src: Path, out: Path) -> Path:
@@ -162,7 +166,7 @@ def to_pdf(src: Path, work: Path) -> Path:
         return src
     if src.suffix.lower() in IMAGE_SUFFIXES:
         return _image_pdf(src, work / (src.stem + ".pdf"))
-    if src.suffix.lower() not in OFFICE and (mime.startswith(("audio/", "video/", "font/")) or mime in NO_PAGES):
+    if src.suffix.lower() not in OFFICE and (mime in NO_PAGES or not PAGES.match(mime) and not inspect_file.is_text(src.read_bytes())):
         raise RuntimeError(f"{src.name} is not something that can be shown as pages ({mime})")  # LibreOffice would print its bytes as text, or hang
     return soffice(src, work)
 
@@ -179,19 +183,24 @@ def _label(name: str, how: str, out: Path) -> Path:
 def _pdfs(src: Path, work: Path, depth: int = 0) -> list[Path]:
     """What to turn into pixels, in order. One PDF, or for an email or an archive one per file in it."""
     pieces = contents.opened(src, inspect_file.mime_of(src))
+    parts = []
     if pieces is None:
-        return [to_pdf(src, work)]
+        parts = [to_pdf(src, work)]
+        pieces = list(inspect_file.chunks(src).values())
+        if not pieces:
+            return parts
     if depth >= contents.DEEPEST:
         raise RuntimeError(f"{src.name}: files packed more than {contents.DEEPEST} deep are not opened")
     if not pieces:
         raise RuntimeError(f"{src.name} is empty")
-    out = []
+    out = list(parts)
     mail = contents.kind(src, "") == "email"
     for i, piece in enumerate(pieces):
         f = work / f"{depth}-{len(list(work.iterdir())):04d}-{contents.safe_name(piece.name)}"
         f.write_bytes(piece.data)
         if i or not mail:
-            out.append(_label(piece.name, "Attached to the message" if mail else "In the archive", f.with_name(f.name + ".label.pdf")))
+            how = "Attached to the message" if mail else "Shown inside the document" if parts else "In the archive"
+            out.append(_label(piece.name, how, f.with_name(f.name + ".label.pdf")))
         try:
             out += _pdfs(f, work, depth + 1)
         except RuntimeError as e:
@@ -296,8 +305,12 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
     activity("render_start", src, mode="pixels")
     with tempfile.TemporaryDirectory() as td:
         work = Path(td)
+        given = src
+        if (name := contents.shown(src.name)) != src.name or contents.key(name) != name:  # see inspect_file.inspect
+            given = work / contents.safe_name(name)
+            shutil.copyfile(src, given)
         try:
-            pdfs = _pdfs(src, work)
+            pdfs = _pdfs(given, work)
         finally:
             activity("render_end", src, mode="pixels", pids=sorted(LO_PIDS))
         long = sum(map(_page_count, pdfs))
@@ -317,17 +330,17 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
 
         doc = fitz.open()
         for pdf in pdfs:
-            want = _page_count(pdf)
-            for first, last in inspect_file.batches(want):  # raw pages are large: a few on the disk at a time
+            # Raw pages are large: a few on the disk at a time.
+            for first, last, dots_an_inch in inspect_file.draws(pdf, _page_count(pdf), dpi):
                 with tempfile.TemporaryDirectory(dir=work) as bd:
-                    subprocess.run(["pdftoppm", "-r", str(dpi), "-f", str(first), "-l", str(last), str(pdf), f"{bd}/pg"],
+                    subprocess.run(["pdftoppm", "-r", str(dots_an_inch), "-f", str(first), "-l", str(last), str(pdf), f"{bd}/pg"],
                                    capture_output=True, timeout=600, check=True)
                     raw = sorted(Path(bd).glob("pg-*.ppm"))
                     if len(raw) != last - first + 1:
                         raise RuntimeError(f"only {len(raw)} of pages {first} to {last} could be rendered")
                     for png, white, codes in inspect_file.together(page, raw, raw):
                         done.append((white, codes))
-                        _add_page(doc, png, dpi)
+                        _add_page(doc, png, dots_an_inch)
         if not done:
             raise RuntimeError("no pages rendered")
         doc.set_metadata({})
@@ -349,7 +362,7 @@ def strip(src: Path, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / copy_name(src, src.suffix)
     with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td) / src.name
+        tmp = Path(td) / contents.safe_name(contents.shown(src.name))
         shutil.copyfile(src, tmp)  # contents only: no timestamps or owner carried over
         activity("render_start", src, mode="strip")
         try:

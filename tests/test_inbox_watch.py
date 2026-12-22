@@ -31,6 +31,9 @@ with tempfile.TemporaryDirectory() as td:
     (inbox / ".partial").write_text("x")
     (inbox / "folder").mkdir()
     got = listing(inbox)
-    assert len(got) == 1 and "tip" not in str(got), "names are hashed; hidden files and folders are skipped"
+    assert len(got) == 2 and "tip" not in str(got), "names are hashed; hidden files are skipped"
+    w = Watch({}, settle=0)
+    w.step(0, got)
+    assert w.step(1, got) == 2 and w.folders == 1, "a folder is announced as one: the desk says that it was not opened"
     assert listing(inbox / "missing") == {}
 print("inbox watch: ok")

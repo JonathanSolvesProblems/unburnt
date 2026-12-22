@@ -1,4 +1,4 @@
-"""Files that hold other files: an email with attachments, a zip archive.
+"""Files that hold other files: an email with attachments, an archive (zip, tar, gzip, bzip2, xz).
 
 A reporter gets one email, so it stays one file on the desk: everything in it is inspected and read
 with it, and its safe copy is the message followed by what was attached. Nothing here is written
@@ -6,10 +6,16 @@ outside a temporary folder, and no path from inside an archive is ever used as a
 """
 from __future__ import annotations
 
+import bz2
 import email
 import email.message
 import email.policy
+import gzip
+import hashlib
+import lzma
+import os
 import re
+import tarfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +31,29 @@ LARGEST = 300_000_000  # bytes of everything in it, unpacked
 class Piece:
     name: str
     data: bytes
+
+
+# Characters that end a line, or turn the order of the letters around so that "exe.pdf" can be a program.
+ODD = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]")
+
+
+def shown(name: str) -> str:
+    """A file's name as text that can be printed and kept: bytes that are not letters in UTF-8, and characters
+    nobody can see, are written out (caf\\xe9.txt). The desk's guard writes names the same way (brief.js)."""
+    return ODD.sub(lambda m: f"\\u{ord(m[0]):04x}", os.fsencode(name).decode("utf-8", "backslashreplace"))
+
+
+def key(name: str) -> str:
+    """The name its report, its note and its copy get. Linux takes 255 bytes, and these are longer than the file's own."""
+    return name if len(name.encode("utf-8")) <= 180 else f"{name[:40]}~{hashlib.sha256(name.encode('utf-8')).hexdigest()[:8]}"
+
+
+def named(path: str | Path) -> Path:
+    """The file that a path on the command line means, also when its name was copied from what we printed."""
+    p = Path(path)
+    if os.path.lexists(p) or not p.parent.is_dir():
+        return p
+    return next((x for x in p.parent.iterdir() if shown(x.name) == p.name), p)
 
 
 def safe_name(name: str) -> str:
@@ -67,7 +96,52 @@ def kind(p: Path, mime: str) -> str | None:
         return "email"
     if mime == "message/rfc822" or end in (".eml", ".mht", ".mhtml") or mime.startswith(("text/", "message/", "application/x-mime")) and _is_mail(p):
         return "email"
-    return "archive" if (mime == "application/zip" or end in OOXML_NAMES and is_zip(p)) and not office_zip(p) else None
+    if (mime == "application/zip" or end in OOXML_NAMES and is_zip(p)) and not office_zip(p) or _packed(p):
+        return "archive"
+    return None
+
+
+SQUEEZED = {b"\x1f\x8b": gzip.open, b"BZh": bz2.open, b"\xfd7zXZ": lzma.open}
+
+
+def _packed(p: Path) -> str | None:
+    """"tar", also when it was squeezed (.tar.gz, .tgz), or "one" for a single squeezed file."""
+    with p.open("rb") as f:
+        head = f.read(512)
+    if not any(head.startswith(m) for m in SQUEEZED):
+        return "tar" if head[257:262] == b"ustar" else None
+    try:
+        with tarfile.open(p):  # reads the first entry and no further
+            return "tar"
+    except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, ValueError):
+        return "one"
+
+
+def of_archive(p: Path) -> list[Piece]:
+    how = None if is_zip(p) else _packed(p)
+    if how == "tar":
+        out, total = [], 0
+        with tarfile.open(p) as t:
+            for n, i in enumerate(t):
+                if n >= 10 * MOST or len(out) > MOST:
+                    raise ValueError(f"the archive holds more than the {MOST} files I open")
+                if i.isfile() and not re.match(r"(?:.*/)?(?:\._[^/]*|\.DS_Store)$", i.name):
+                    out.append(Piece(shown(i.name), t.extractfile(i).read(LARGEST - total + 1)))
+                    total += len(out[-1].data)
+                if total > LARGEST:
+                    raise ValueError(f"the archive unpacks to more than {LARGEST // 1_000_000} MB")
+        return out
+    if how == "one":
+        with p.open("rb") as f:
+            start = f.read(6)
+        with next(op for m, op in SQUEEZED.items() if start.startswith(m))(p) as f:
+            data = f.read(LARGEST + 1)
+        if len(data) > LARGEST:
+            raise ValueError(f"it unpacks to more than {LARGEST // 1_000_000} MB")
+        # page.html.gz holds page.html, and a drawing.svgz an svg.
+        name = {".svgz": f"{p.stem}.svg", ".tgz": f"{p.stem}.tar"}.get(p.suffix.lower(), p.stem)
+        return [Piece(shown(name) or "file", data)]
+    return of_zip(p)
 
 
 def is_outlook(p: Path, mime: str) -> bool:
@@ -139,7 +213,7 @@ def opened(p: Path, mime: str) -> list[Piece] | None:
     subject, date and words. Who sent it and who got it stay out of it: the note has them."""
     what = kind(p, mime)
     if what == "archive":
-        return of_zip(p)
+        return of_archive(p)
     if what != "email":
         return None
     msg = load_email(p)

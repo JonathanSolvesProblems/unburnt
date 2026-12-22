@@ -22,7 +22,7 @@ trap set and the expected results were committed before the scored runs:
 |---|---|
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
-| Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 |
+| Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 (in one of them, C15, the agent skipped its skill and rendered nothing) |
 | The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 7 runs out of 7 (an eighth stopped before it opened a file) |
 
 With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
@@ -46,7 +46,9 @@ sender's printer name.
 Every run, window, cost and mistake: [results/RESULTS.md](results/RESULTS.md).
 
 **Replay a recorded run in your browser**, with no account and no key:
-[jonathansolvesproblems.github.io/unburnt](https://jonathansolvesproblems.github.io/unburnt/). It plays
+[jonathansolvesproblems.github.io/unburnt](https://jonathansolvesproblems.github.io/unburnt/). It is run C24, of 18
+December, from before the guard and the notes written by code; the later runs are in
+[results/](results/), each with its thread, notes and OpenShell log. The page plays
 back the chat thread, each file as it renders and OpenShell's refusals as they happen, shows every risk
 note and safe copy, and runs the desk's dot finder on a scan of your own without uploading it.
 (`python site/build.py` builds it from this repository's results and the run's safe copies, which are
@@ -156,14 +158,16 @@ done
   sandbox. [policies/sealed.yaml](policies/sealed.yaml) has no network rule at all, so every lookup and
   connection is refused. [policies/reading.yaml](policies/reading.yaml) adds one: one program, one
   address on this computer, `POST /api/chat`, nothing else. The install proves either one with
-  OpenShell's policy prover and stops if it is not inside the newsroom's boundary.
+  OpenShell's policy prover before the desk starts, and leaves it stopped if the policy is not inside the
+  newsroom's boundary.
 - **The inspector** ([inspect_file.py](sandbox/unburnt/inspect_file.py)) reads Office files old and new
   (`.doc` to `.docx`, OpenDocument, RTF): links and fields, cells, comments and who wrote them, the printer, folders
   named after the author's account, and the list an old Word file keeps of who saved it and where
   ([old_office.py](sandbox/unburnt/old_office.py)). It reads PDF actions, HTML and SVG references, EXIF and
   XMP, and text written to an AI. An email, Outlook's `.msg` included ([outlook.py](sandbox/unburnt/outlook.py)),
   also says whose mailbox the copy came from, and the note does too. Files inside files
-  ([contents.py](sandbox/unburnt/contents.py)), an email's attachments or a zip archive, are inspected and
+  ([contents.py](sandbox/unburnt/contents.py)), an email's attachments, an archive (zip, tar, gzip; not 7-Zip or
+  RAR) or a page that Word shows as part of a document, are inspected and
   read with the file they came in, and its one safe copy holds them all, without who sent it or who got it.
   Printer dots are decoded with DEDA at the scan's own resolution ([dots.py](sandbox/unburnt/dots.py)). Every address in its reports is defanged (`hxxp://`, `[.]`)
   before the model reads it.

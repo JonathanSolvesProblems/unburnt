@@ -15,20 +15,27 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import select
 import subprocess
 import sys
 from pathlib import Path
 
-from . import clean, inspect_file, notes
+from . import clean, contents, inspect_file, notes
 
 READER = ["/opt/unburnt-reader/bin/python3", "-I", str(Path(__file__).with_name("reader.py"))]
 LONGEST = 60_000  # characters of one file the reader is given; the rest is reported as not read
 
 
+def kept(folder: Path, p: Path, end: str = "") -> Path:
+    """Where what a command finds out about a file is kept."""
+    return folder / f"{contents.key(contents.shown(p.name))}{end}.json"
+
+
 def files_in(paths: list[str]) -> list[Path]:
     out: list[Path] = []
-    for p in map(Path, paths):
+    for p in map(contents.named, paths):
         out += sorted(x for x in p.iterdir() if x.is_file() and not x.name.startswith(".")) if p.is_dir() else [p]
     return out
 
@@ -44,9 +51,9 @@ def kept_in(save: str | None, first: str) -> Path | None:
     return box.parent / "reports" if box.name == "inbox" or beside.is_dir() else None
 
 
-def already(kept: Path, p: Path) -> bool:
+def already(report: Path, p: Path) -> bool:
     """Is what we kept about this very file, and nothing to try again? A new file may arrive under an old name."""
-    was = kept_as(dict, kept) or {}
+    was = kept_as(dict, report) or {}
     unread = not was.get("complete", True) and not was.get("no_text")  # kept before there was a "retry"
     return was.get("sha256") == digest(p) and not was.get("retry", unread)
 
@@ -70,7 +77,7 @@ def not_told(save: Path) -> list[str]:
     before = kept_as(list, save / notes.BATCH) or []
     if told is not None:
         return [n for n in before if n not in told]
-    return [n for n in before if "\nWhat to do: " not in notes.text_of(save.parent / "notes" / f"{n}.md")]
+    return [n for n in before if "\nWhat to do: " not in notes.text_of(save.parent / "notes" / f"{contents.key(n)}.md")]
 
 
 def digest(p: Path) -> str:
@@ -78,7 +85,7 @@ def digest(p: Path) -> str:
 
 
 def cmd_inspect(a) -> int:
-    for f in a.files:
+    for f in map(contents.named, a.files):
         r = inspect_file.inspect(f)
         print(inspect_file.to_json(r) if a.json else inspect_file.to_text(r))
         print()
@@ -89,29 +96,38 @@ def cmd_scan(a) -> int:
     files = files_in([a.dir])
     save = kept_in(a.save, a.dir)
     if a.new and save:
-        files = [p for p in files if not already(save / f"{p.name}.json", p)]
+        files = [p for p in files if not already(kept(save, p), p)]
     if not files:
-        print(f"no {'new ' if a.new else ''}files in {a.dir}")
+        left = [n for n in not_told(save) if n in {contents.shown(p.name) for p in files_in([a.dir])}] if a.new and save else []
+        print(f"no {'new ' if a.new else ''}files in {a.dir}"
+              + (f": every file there has a report. Not in a brief yet: {inspect_file.defang(', '.join(left))}. Go on with those from the next step" if left
+                 else ": every file there has a report, and none is waiting for a brief" if a.new and files_in([a.dir]) else ""))
+        if skipped := notes.skipped(Path(a.dir)):
+            print(skipped)
         return 0
     if save:
         save.mkdir(parents=True, exist_ok=True)
-        earlier = [n for n in not_told(save) if a.new and (Path(a.dir) / n).is_file()]
-        (save / notes.BATCH).write_text(json.dumps(sorted({p.name for p in files} | set(earlier))), encoding="utf-8")
+        here = {contents.shown(p.name) for p in files_in([a.dir])}
+        now = {contents.shown(p.name) for p in files}
+        earlier = {n for n in not_told(save) if a.new and n in here}
+        (save / notes.BATCH).write_text(json.dumps(sorted(now | earlier)), encoding="utf-8")
         told = kept_as(list, save / notes.TOLD)
         if told is not None:  # a file that came again under an old name is news
-            (save / notes.TOLD).write_text(json.dumps([n for n in told if n not in {p.name for p in files}]), encoding="utf-8")
+            (save / notes.TOLD).write_text(json.dumps([n for n in told if n not in now]), encoding="utf-8")
     for p in files:
         try:
             r = inspect_file.inspect(p)
-            said, kept = inspect_file.to_text(r), inspect_file.to_json(r)
-            kept.encode("utf-8")
+            said, found = inspect_file.to_text(r), inspect_file.to_json(r)
+            found.encode("utf-8")
         except Exception as e:  # noqa: BLE001  one file must not keep the others from being looked at
-            r = inspect_file.Report(p.name, digest(p), p.stat().st_size, "?", errors=[f"could not be inspected: {type(e).__name__}"])
-            said, kept = inspect_file.to_text(r), inspect_file.to_json(r)
+            r = inspect_file.Report(contents.shown(p.name), digest(p), p.stat().st_size, "?", errors=[f"could not be inspected: {type(e).__name__}"])
+            said, found = inspect_file.to_text(r), inspect_file.to_json(r)
         print(said)
         print()
         if save:
-            (save / f"{p.name}.json").write_text(kept, encoding="utf-8")
+            kept(save, p).write_text(found, encoding="utf-8")
+    if skipped := notes.skipped(Path(a.dir)):
+        print(skipped)
     return 0
 
 
@@ -124,30 +140,31 @@ def cmd_read(a) -> int:
     files = files_in(a.files)
     # After a scan of the new files only, a whole folder means those: the others were read before.
     batch = kept_as(list, save / notes.BATCH) if save and Path(a.files[0]).is_dir() else None
-    if save and (a.new or batch and any(p.name not in batch for p in files)):
-        files = [p for p in files if not already(save / f"{p.name}.read.json", p)]
+    if save and (a.new or batch and any(contents.shown(p.name) not in batch for p in files)):
+        files = [p for p in files if not already(kept(save, p, ".read"), p)]
     for p in files:
+        name = contents.shown(p.name)
         report = inspect_file.inspect(p)
         text = "\n\n".join(dict.fromkeys(t.strip() for t in report.texts))
         if len(text.strip()) < 40:  # nothing, or a few words of a scan: too little to judge, so the words themselves are the answer
             few = inspect_file.defang(" ".join(text.split()))
             missed = inspect_file.defang("; ".join(report.errors))[:300]
-            print(f"READ {p.name}: " + (f'only these words in the file: "{few}"' if few else "no readable text in the file")
+            print(f"READ {name}: " + (f'only these words in the file: "{few}"' if few else "no readable text in the file")
                   + (f" (! parts of it could not be opened: {missed})" if missed else " (a picture or a scan needs a person's eyes)") + "\n")
             if save:
-                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "no_text": True, "words": few, "complete": False, "passages": []},
-                                                                     ensure_ascii=False), encoding="utf-8")
+                kept(save, p, ".read").write_text(json.dumps({"file": name, "sha256": digest(p), "no_text": True, "words": few, "complete": False, "passages": []},
+                                                             ensure_ascii=False), encoding="utf-8")
             continue
         try:
             run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
             why, res = run.stderr, json.loads(run.stdout)
         except (OSError, ValueError) as e:
             why = str(e) if isinstance(e, OSError) else why
-            print(f"READ {p.name}: NOT READ, the reader failed: {inspect_file.defang(why.strip()[-300:])}\n")
+            print(f"READ {name}: NOT READ, the reader failed: {inspect_file.defang(why.strip()[-300:])}\n")
             failed += 1
             if save:  # tried, and it did not work: the note says so, and --new tries again
-                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "complete": False, "retry": True, "passages": [],
-                                                                      "error": "the reader did not start"}), encoding="utf-8")
+                kept(save, p, ".read").write_text(json.dumps({"file": name, "sha256": digest(p), "complete": False, "retry": True, "passages": [],
+                                                              "error": "the reader did not start"}), encoding="utf-8")
             continue
         problems = [res["error"]] if res["error"] else []
         if report.errors:  # what the inspector could not open, the reader never saw
@@ -156,7 +173,7 @@ def cmd_read(a) -> int:
             problems.append(f"the reader missed the control line in {res['parts'] - res['read']} of {res['parts']} parts")
         if len(text) > LONGEST:
             problems.append(f"only the first {LONGEST:,} characters were read")
-        print(f"READ {p.name}: {len(text):,} characters, {res['sentences']} sentences, by {res['model']} on this computer")
+        print(f"READ {name}: {len(text):,} characters, {res['sentences']} sentences, by {res['model']} on this computer")
         lines = [f"! NOT FULLY READ ({'; '.join(problems)}): a person has to read this one"] if problems else []
         lines += [f'- {"" if q["sure"] else "maybe: "}"{q["quote"]}"' + (f" ({q['gives_away']})" if q["gives_away"] else "")
                   for q in sorted(res["passages"], key=lambda q: not q["sure"])]
@@ -165,12 +182,12 @@ def cmd_read(a) -> int:
         print(inspect_file.defang("\n".join(lines)) + "\n")
         failed += bool(problems)
         if save:
-            was = kept_as(dict, save / f"{p.name}.read.json") or {}
+            was = kept_as(dict, kept(save, p, ".read")) or {}
             tries = 1 + (was.get("tries", 0) if was.get("sha256") == digest(p) else 0)
             again = bool(res["error"] or res["read"] < res["parts"]) and tries < TRIES
             res["error"], res["pictures"] = "; ".join(problems), report.pictures
-            res = {"file": p.name, "sha256": digest(p), "complete": not problems, "retry": again, "tries": tries, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
-            (save / f"{p.name}.read.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+            res = {"file": name, "sha256": digest(p), "complete": not problems, "retry": again, "tries": tries, **inspect_file.defang_tree({**res, "model": ""}), "model": res["model"]}
+            kept(save, p, ".read").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if failed else 0
 
 
@@ -178,11 +195,11 @@ def copied(src: Path, out_dir: Path, **what) -> None:
     """What became of a file, kept next to its report for `unburnt notes` (only where a desk keeps reports)."""
     keep = out_dir.parent / "reports"
     if keep.is_dir():
-        (keep / f"{src.name}.clean.json").write_text(json.dumps({"sha256": digest(src), **inspect_file.defang_tree(what)}), encoding="utf-8")
+        kept(keep, src, ".clean").write_text(json.dumps({"sha256": digest(src), **inspect_file.defang_tree(what)}), encoding="utf-8")
 
 
 def cmd_clean(a) -> int:
-    src = Path(a.file)
+    src = contents.named(a.file)
     out_dir = Path(a.out) if a.out else src.parent.parent / "clean"
     try:
         if a.mode == "pixels":
@@ -210,14 +227,32 @@ def cmd_clean(a) -> int:
     return 0 if not left else 1
 
 
+def typed(quiet: float = 3) -> str:
+    """The lines given behind `--advice -`. OpenClaw leaves a command's input open, and on 22 December the agent
+    gave no lines: the command waited for them until the agent killed it. So it waits 3 seconds, not for the end."""
+    try:
+        fd = sys.stdin.fileno()
+        got = b""
+        while select.select([fd], [], [], quiet)[0]:
+            more = os.read(fd, 65536)
+            if not more:
+                break
+            got += more
+        return got.decode("utf-8", "replace")
+    except (OSError, ValueError):  # not a real input (a test), or a system that cannot wait on one
+        return sys.stdin.read()
+
+
 def cmd_notes(a) -> int:
     inbox = Path(a.dir)
     root = inbox.parent
     reports = Path(a.reports or root / "reports")
-    kept = root / "advice.txt"
-    said = sys.stdin.read() if a.advice == "-" else Path(a.advice).read_text(encoding="utf-8") if a.advice else ""
-    lines, _ = notes.build(inbox, reports, Path(a.out or root / "notes"), said or (kept.read_text(encoding="utf-8") if kept.is_file() else ""))
+    earlier = root / "advice.txt"
+    said = typed() if a.advice == "-" else Path(a.advice).read_text(encoding="utf-8") if a.advice else ""
+    lines, _ = notes.build(inbox, reports, Path(a.out or root / "notes"), said or (earlier.read_text(encoding="utf-8") if earlier.is_file() else ""))
     (reports / "digest.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if a.advice == "-" and not said.strip():
+        print("(no lines came with --advice -)")
     print("\n".join(lines))
     return 0
 

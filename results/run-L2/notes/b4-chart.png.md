@@ -1,0 +1,9 @@
+# b4-chart.png
+Safe copy: tips/clean/b4-chart.unburnt.png (strip: metadata removed, text kept). Checked again: 0 high findings
+Would call home: nothing found
+Could identify the source: nothing found
+Written to an AI: nothing found
+In the words:
+- no text in the file, so nothing was read: a person has to look at the pages
+
+_Everything but "What to do" is copied by the tool from what it found, not written by the model._

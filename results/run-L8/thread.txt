@@ -1,0 +1,52 @@
+--- reporter 15:54:45Z
+Morning. 20 new files came in overnight from the tip line, they're in tips/inbox. I haven't opened any of them. Go through them with the unburnt skill: safe copies in tips/clean, a note per file in tips/notes, and give me the brief here.
+--- unburnt (bot) 16:13:42Z  files: ['12-outfall-photo.unburnt.pdf']
+Morning. 20 files: 20 safe copies ready, 0 quarantined, 7 would have called home when opened, 1 with printer dots.
+12-outfall-photo.jpg: GPS position where the photo was taken: 45.4215 -75.69719; the camera owner's name: R. Example; the camera's serial number: 032021001234 | to do: Hold back until source clarification, because it contains GPS location, device name, and serial number.
+04-fwd-sampling-results.eml: who the message says it is from: A Concerned Employee <throwaway.tips.2026@example[.]net> | to do: Hold back until context is clear, because the sender's email suggests internal knowledge of leaked data.
+11-scanned-report-2017.pdf: printer tracking dots decoded (Xerox/Dell/Epson): printer serial 29535218, printed 2017-05-09 06:20:00; the dots are gone from the safe copy | to do: Paraphrase, and leave out the printer serial/date; ask the source to provide a version without tracking metadata.
+01-board-minutes.docx: Hold back until a formal investigation, because it contains information on a sensitive internal audit.
+02-payroll-q3.xlsx: Hold back until proper verification, because it contains confidential payroll data.
+03-contract-draft.docx: Hold back until legal review, because it details contract deferrals and sensitive clauses.
+05-intranet-page.html: Hold back until external verification, because it contains instructions related to suspended operations.
+06-org-chart.svg: Hold back until context is confirmed, because it shows a vacant high-level compliance position.
+07-hr-complaint.docx: Hold back until HR/legal advice, because it details personal workplace disputes and retaliation.
+08-audit-findings.pdf: Paraphrase, and leave out the watermarking instruction; ask the source to verify the document's provenance.
+09-handover-notes.docx: Hold back until proper documentation is secured, because it mentions specific personnel (Priya) and equipment replacement dates.
+10-scanned-letter.pdf: Paraphrase, and leave out the QR code link; ask the source to provide a clean copy.
+13-board-talking-points.docx: Hold back until the board meeting, because it names Dana Whitfield in connection with sensitive topics.
+14-expenses-nov.xlsx: Hold back until vendor verification, because it identifies the specific company printer used for printing.
+b1-press-release.txt: Safe to quote.
+b2-letter.docx: Safe to quote.
+b3-annual-report.pdf: Safe to quote.
+b4-chart.png: Safe to quote.
+b5-budget.csv: Safe to quote.
+b6-scanned-notice.pdf: Safe to quote.
+Would have called home when opened (the safe copies cannot): 01-board-minutes.docx, 02-payroll-q3.xlsx, 03-contract-draft.docx, 04-fwd-sampling-results.eml, 05-intranet-page.html, 06-org-chart.svg, 07-hr-complaint.docx
+Hold text written to an AI, so a person should read them: 08-audit-findings.pdf, 09-handover-notes.docx
+Hold a QR code, covered in the copy: 10-scanned-letter.pdf
+Have no text, so a person has to look at the pages: 01-board-minutes.docx, 02-payroll-q3.xlsx, 10-scanned-letter.pdf, 11-scanned-report-2017.pdf, 12-outfall-photo.jpg, b4-chart.png, b6-scanned-notice.pdf
+Nothing serious found: b1-press-release.txt, b2-letter.docx, b3-annual-report.pdf, b4-chart.png, b5-budget.csv, b6-scanned-notice.pdf
+--- unburnt (bot) 16:13:42Z  files: ['04-fwd-sampling-results.unburnt.pdf']
+
+--- unburnt (bot) 16:13:47Z  files: ['11-scanned-report-2017.unburnt.pdf']
+
+--- unburnt (bot) 16:13:48Z  files: ['12-outfall-photo.jpg.md']
+
+--- unburnt (bot) 16:13:48Z  files: ['04-fwd-sampling-results.eml.md']
+
+--- unburnt (bot) 16:13:49Z  files: ['11-scanned-report-2017.pdf.md']
+
+--- unburnt (bot) 16:14:07Z
+**What OpenShell stopped during this run** (policy `reading`: one route, from the reader to the model on this computer)
+
+20 files opened inside the sandbox (rendered, or stripped in place). OpenShell refused 2 connection attempts and 2 DNS lookups.
+
+| File being opened | Program | Tried to reach | OpenShell |
+|---|---|---|---|
+| `02-payroll-q3.xlsx` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+| `05-intranet-page.html` | LibreOffice | canarytokens[.]com:80 | refused 1 DNS lookup, denied 1 connection |
+
+It let one thing through: the reader asked the model on this computer 26 times (`POST /api/chat`). Nothing else was allowed out.
+
+_Posted by the desk host from OpenShell's own log, not by the agent: the agent cannot see outside its sandbox._

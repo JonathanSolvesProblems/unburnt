@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-from . import inspect_file
+from . import contents, inspect_file
 
 HOW = {"pixels": "every page turned into an image and rebuilt", "strip": "metadata removed, text kept"}
 PLAIN = {"ExifIFD:OwnerName": "the camera owner's name", "ExifIFD:SerialNumber": "the camera's serial number"}
@@ -232,10 +232,25 @@ def exposes(said: str, pointing: list[str]) -> str | None:
     return None
 
 
+def skipped(inbox: Path) -> str:
+    """What is in the inbox and was not looked at. Nothing about a file that a phone or a Mac puts there itself."""
+    folders, hidden = [], []
+    for p in sorted(inbox.iterdir()) if inbox.is_dir() else []:
+        name = contents.shown(p.name)
+        if p.is_dir():
+            folders.append(f"{name}/ (a folder)")
+        elif name.startswith(".") and not re.match(r"\._|\.(?:DS_Store|localized|directory|gitkeep)$", name):
+            hidden.append(f"{name} (a hidden file)")
+    both = folders + hidden
+    more = f" and {len(both) - 6} more" if len(both) > 6 else ""
+    return f"Not looked at, since the desk only opens files that are directly in the inbox: {', '.join(both[:6])}{more}" if both else ""
+
+
 def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list[str], int]:
     """Write every note. `advice` holds the agent's lines; a line given earlier stays until the file changes.
     Returns the digest's lines and how many files still need a line or a copy."""
-    files = sorted(p.name for p in inbox.iterdir() if p.is_file() and not p.name.startswith("."))
+    there = {contents.shown(p.name): p for p in inbox.iterdir() if p.is_file() and not p.name.startswith(".")}
+    files, key = sorted(there), contents.key
     given = advice_in(advice, files)
     try:  # the files of the last scan are the ones this brief is about
         batch = json.loads((reports / BATCH).read_text(encoding="utf-8"))
@@ -244,13 +259,13 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     out.mkdir(parents=True, exist_ok=True)
     listing, quiet, refused, missing, waiting, unheard, earlier = [], [], [], [], [], [], 0
     calls, dots, quarantined, talks_to_ai, codes, unread, copies = [], [], [], [], [], [], {}
-    texts = {n: text_of(reports / f"{n}.json") + text_of(reports / f"{n}.read.json") for n in files}
+    texts = {n: text_of(reports / f"{key(n)}.json") + text_of(reports / f"{key(n)}.read.json") for n in files}
     for name in files:
-        sha = hashlib.sha256((inbox / name).read_bytes()).hexdigest()
-        rep, read, copy = (load(reports / f"{name}{end}.json", sha) for end in ("", ".read", ".clean"))
+        sha = hashlib.sha256(there[name].read_bytes()).hexdigest()
+        rep, read, copy = (load(reports / f"{key(name)}{end}.json", sha) for end in ("", ".read", ".clean"))
         if rep is None:
             listing.append((99, name, "NOT INSPECTED: run `unburnt scan` first"))
-            (out / f"{name}.md").write_text(f"# {name}\nNOT INSPECTED YET, so do not open it.\n", encoding="utf-8")
+            (out / f"{key(name)}.md").write_text(f"# {name}\nNOT INSPECTED YET, so do not open it.\n", encoding="utf-8")
             waiting.append(name)
             continue
         got = rep["findings"]
@@ -268,7 +283,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
             else:
                 body += [f"{title}:", *(f"- {x}" for x in lines)]
         body += [f"! the inspector could not finish: {e}" for e in rep["errors"]]
-        line = given.get(name) or kept_line(out / f"{name}.md", sha)
+        line = given.get(name) or kept_line(out / f"{key(name)}.md", sha)
         said = inspect_file.defang(line).replace("hxxp[:]//", "hxxp://").replace("hxxps[:]//", "hxxps://") if line else None
         own = "\n".join([json.dumps(rep, ensure_ascii=False).replace("\\\\", "\\"), *body])
         why = None
@@ -293,7 +308,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
             said = STANDARD
         note = [f"# {name}", *([f"What to do: {said}"] if said else []), *body, "",
                 f"_Everything but \"What to do\" is copied by the tool from what it found, not written by the model. File: sha256 {sha}_"]
-        (out / f"{name}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
+        (out / f"{key(name)}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
         missing += [name] * (said is None)
         waiting += [name] * (state == "NO COPY YET")
         unheard += [name] * (read is None)
@@ -313,6 +328,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         unread += [name] * (words_short == NO_TEXT)
         # What names one person or place first, then what the words give away. A missing copy goes before both.
         facts = [] if ok else [state]
+        # "Nothing serious found" is only true of a file somebody could look into.
+        facts += ["nothing here can look inside this kind of file"] * any(f["detail"].startswith(inspect_file.UNOPENED) for f in got) + ["part of it could not be opened"] * bool(rep["errors"])
         # Six decimals of a degree are ten centimetres; a photo's position is printed with five.
         facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
@@ -331,6 +348,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     for title, which in (("No safe copy, so you have to decide", quarantined), ("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
                          ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing serious found", quiet)):
         groups += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
+    left_out = skipped(inbox)
+    groups += [left_out] * bool(left_out)
     lines += groups + [f"{earlier} more from before, notes unchanged."] * bool(earlier) + refused
     unheard = [n for n in done if n in unheard]
     few = lambda names: ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")  # noqa: E731
@@ -343,6 +362,6 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
                   f"unburnt notes {inbox.as_posix()} --advice - <<'END'", *(f"{n}: ..." for n in missing), "END"]
     else:
         first = [n for _, n, _ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]
-        media = [*(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / n).as_posix()}.md" for n in first)]
+        media = [*(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / key(n)).as_posix()}.md" for n in first)]
         lines += [READY] + ["Then these lines, copied as they are, to the end:", *groups, *media] * bool(groups or media)
     return lines, len(missing) + len(waiting) + len(unheard)

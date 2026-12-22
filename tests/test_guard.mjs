@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { factsOf, linesFirst, mend, problems, reported, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
+import { factsOf, key, linesFirst, mend, problems, reported, shown, strangers, stillStarting } from "../desk/plugins/unburnt-guard/brief.js";
 import { allowedAttachment, defang, fewest, guardReply, hasAddress, restorePristine, takePristine, unexpected } from "../desk/plugins/unburnt-guard/guard.js";
 
 function desk() {
@@ -460,4 +460,17 @@ test("a command that ran before the sandbox was made is run again, a real failur
 });
 test("the marks a model uses between its own messages do not reach the reporter", () => {
   assert.equal(guardReply({ text: "NO_REPLY<channel|>20 files, a <b> and a <c|d>" }, { workspace: desk() }).payload.text, "20 files, a <b> and a <c|d>");
+});
+
+test("a file has the same name on both sides, whatever bytes are in it", () => {
+  const b = (...x) => Buffer.concat(x.map((y) => Buffer.from(y)));
+  assert.equal(shown(b("caf", [0xe9], ".txt")), "caf\\xe9.txt");
+  assert.equal(shown(b([0xe2, 0x82], "x", [0xff])), "\\xe2\\x82x\\xff");
+  assert.equal(shown(b("exe.\u202efdp.html")), "exe.\\u202efdp.html");
+  assert.equal(shown(b("two\nlines")), "two\\u000alines");
+  assert.equal(shown(b("\u6f22\u5b57 \u{1f9ea} caf\u00e9.docx")), "\u6f22\u5b57 \u{1f9ea} caf\u00e9.docx");
+  // sandbox/unburnt/contents.py: key, tested with the same names in test_notes.py
+  assert.equal(key(`${"n".repeat(246)}.txt`), `${"n".repeat(40)}~372a5876`);
+  assert.equal(key(`${"\u6f22".repeat(80)}.docx`), `${"\u6f22".repeat(40)}~56ca9666`);
+  assert.equal(key("07-hr.docx"), "07-hr.docx");
 });

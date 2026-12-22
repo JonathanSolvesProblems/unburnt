@@ -1,12 +1,14 @@
 """`unburnt notes`: code copies the facts, the model adds one checked line. Run: python tests/test_notes.py"""
 import hashlib
 import json
+import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sandbox"))
-from unburnt import cli, notes  # noqa: E402
+from unburnt import cli, contents, notes  # noqa: E402
 
 fails = 0
 
@@ -225,6 +227,19 @@ with tempfile.TemporaryDirectory() as td:
     check("after a scan of the new files, a reading of the folder is of those", "READ new.txt" in said and "old-1" not in said, said)
     said = say("notes", box, "--advice")
     check("the count is of the new files", said.startswith("1 new file: 1 safe copy ready") and "2 more from before" in said and "new.txt: ..." in said, said)
+    again = say("scan", box, "--new")
+    check("nothing new, but a file no brief has covered", "Not in a brief yet: new.txt" in again and "old-1" not in again, again)
+    (rep / notes.TOLD).write_text(json.dumps(["old-1.txt", "old-2.txt", "new.txt"]))
+    check("nothing new and nothing left", "none is waiting" in say("scan", box, "--new"))
+    (rep / notes.TOLD).write_text(json.dumps(["old-1.txt", "old-2.txt"]))
+    open_end = subprocess.Popen([sys.executable, "-m", "unburnt.cli", "notes", box, "--advice", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                text=True, cwd=Path(cli.__file__).parents[1])
+    try:  # its input is never closed, which is how OpenClaw runs a command
+        code = open_end.wait(20)
+        check("no lines behind --advice -: it asks for them, and does not wait for ever", code == 0 and "new.txt: ..." in open_end.stdout.read(), str(code))
+    except subprocess.TimeoutExpired:
+        open_end.kill()
+        check("no lines behind --advice -: it asks for them, and does not wait for ever", False, "still waiting after 20 seconds")
     cli.READER = ["/no/such/python"]
     (desk / "inbox" / "new.txt").write_text("Only two of us saw it. The end of the story is another one.")
     say("scan", box, "--new"), done("new.txt")
@@ -236,6 +251,38 @@ with tempfile.TemporaryDirectory() as td:
     (loose / "x.txt").write_text("x" * 60)
     say("scan", str(loose))
     check("a folder that is no desk gets nothing written beside it", [p.name for p in loose.parent.iterdir()] == ["loose"])
+
+    # A batch with everything in it that once stopped the batch. The last file is a real one.
+    odd = tips / "odd"
+    (odd / "inbox" / "photos").mkdir(parents=True)
+    (odd / "reports").mkdir()
+    (odd / "inbox" / ".notes.txt").write_text("hidden")
+    (odd / "inbox" / ".DS_Store").write_text("a Mac's own")
+    raw = os.fsencode(odd / "inbox")
+    long = "n" * 246 + ".txt"
+    for n, x in ((b"caf\xe9.txt", b"The first of the files, with a name from an old computer."), (long.encode(), b"The second one has a name that leaves no room for more."),
+                 (b"sealed.7z", b"7z\xbc\xaf\x27\x1c\x00\x04" + bytes(range(256))), (b"zz-last.html", b'<p>The last of them.</p><img src="http://tracker.example.org/a.png">')):
+        with open(os.path.join(raw, n), "wb") as f:
+            f.write(x)
+    box, rep = str(odd / "inbox"), odd / "reports"
+    said = say("scan", box)
+    check("one odd name does not stop the batch", all(x in said for x in ("caf\\xe9.txt", "sealed.7z", "zz-last.html", "tracker")), said)
+    check("a folder and a hidden file are said to be there", "photos/ (a folder), .notes.txt (a hidden file)" in said and "DS_Store" not in said, said[-300:])
+    check("and it is scanned once", say("scan", box, "--new").startswith("no new files"), say("scan", box, "--new"))
+    cli.READER = [sys.executable, "-c", "import json; print(json.dumps({'error': '', 'read': 1, 'parts': 1, 'sentences': 2, 'model': 'stub', 'passages': []}))"]
+    say("read", box)
+    names = ["caf\\xe9.txt", long, "sealed.7z", "zz-last.html"]
+    for n in names[:2]:
+        say("clean", str(odd / "inbox" / n), "--mode", "strip")
+    for n in names[2:]:
+        say("clean", str(odd / "inbox" / n), "--mode", "pixels")
+    sys.stdin = io.StringIO("".join(f"{n}: Paraphrase it.\n" for n in names))
+    said = say("notes", box, "--advice", "-")
+    check("every one of them gets a copy or the reason why not", said.startswith("4 files: 3 safe copies ready, 1 quarantined, 1 would have called home"), said)
+    check("a file nobody could look into is not called fine", "No safe copy, so you have to decide: sealed.7z" in said and "nothing here can look inside" in said, said)
+    check("what was not looked at is in the lines for the reporter", said.count("Not looked at, since") == 2, said)
+    check("no note is missing", len(list((odd / "notes").iterdir())) == 4 and "Paraphrase it" in (odd / "notes" / "caf\\xe9.txt.md").read_text(encoding="utf-8"), [p.name for p in (odd / "notes").iterdir()])
+    check("the guard computes the same short name", contents.key(long) == "n" * 40 + "~372a5876" and contents.key("\u6f22" * 80 + ".docx").endswith("~56ca9666"), contents.key(long))
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)
