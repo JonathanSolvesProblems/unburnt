@@ -23,7 +23,7 @@ trap set and the expected results were committed before the scored runs:
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 |
-| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 6 runs out of 6 |
+| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 7 runs out of 7 (an eighth stopped before it opened a file) |
 
 With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
 token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were
@@ -80,7 +80,8 @@ python sandbox/decode_scan.py data/public/intercept-2017-nsa-report.pdf
 
 ```bash
 # 3. OpenShell 0.1.12 (VM driver), OpenClaw, the desk agent, the sealed policy, the relay and
-#    the block-log hook. On Linux or WSL 2 with KVM.
+#    the block-log hook. On Linux or WSL 2 with KVM. For a desk with no cloud model, leave the key
+#    out and run 3b and 3c.
 REQUESTY_API_KEY=... ROOTFS=$PWD/unburnt-rootfs.tar bash desk/setup/install.sh
 
 # 3b. Read each file's words with a model on this computer (about 8 GB of downloads)
@@ -150,7 +151,7 @@ done
   retype the findings: [notes.py](sandbox/unburnt/notes.py) writes those. A sentence of the model's stays
   out of the note when it holds a number or a quote the file does not, when it tells the reporter to
   quote what points at the source, or when it sends them after the source ("investigate the sender's
-  address", said a small model once).
+  address", said a small model once). So does the part of one that sends the source back for "a clean copy".
 - **OpenShell enforces.** Every command the agent runs, and everything that opens a file, is inside the
   sandbox. [policies/sealed.yaml](policies/sealed.yaml) has no network rule at all, so every lookup and
   connection is refused. [policies/reading.yaml](policies/reading.yaml) adds one: one program, one

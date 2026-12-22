@@ -267,3 +267,22 @@ none had to be asked for again.
 | Numbers in the brief that are in no note | 0 |
 | Attachments | 6: three safe copies and their notes |
 | Outside addresses contacted by the machine | `nvcr.io`, the clock, and Ubuntu's own checks |
+
+## What happened in L8
+
+22 December, 15:54 to 16:14 UTC. More than half of that was one sandbox: OpenShell copies the 4.5 GB image in and
+checks it for every new conversation, which takes about four minutes on this laptop and took eleven with the
+model in memory. The twenty files took four. 0 of 10 trackers fired. 20 copies, 20 notes with a sentence
+each, none refused, none copied from the skill, six attachments, no invented number.
+
+- The brief came once and was complete as the model wrote it. The guard had nothing to add or cut.
+- Two of the model's sentences send the source on an errand: "ask the source to provide a clean copy", of the scanned
+  letter, and "a version without tracking metadata", of the page whose printer gave it away. A second copy means going
+  back to that printer, and the desk's own copy has no dots. I had not looked for this. L7 has four of them ("historical
+  printing records"). Since then that part of a sentence is taken out of the note, and out of a brief, while a
+  question ("ask who else has this version") stays. Tried on the 1,736 lines about a source in all the saved
+  runs and replays, it takes out 31, every one of them an errand.
+- "Hold back until the board meeting" and "until vendor verification" are not wrong, and not much use either. A
+  small model's judgement is the weak part of the desk without a cloud. The findings above the sentence do not depend on it.
+- What left the machine: `nvcr.io`, the clock, and one lookup of `ipv4only.arpa`, which programs use to ask what kind
+  of network they are on. L6 and L7 have that lookup too.

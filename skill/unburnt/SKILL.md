@@ -80,8 +80,8 @@ first. Read each command's whole output before the next one.
        unburnt read tips/inbox --save tips/reports
 
    This has every sentence of every file read by a model on this computer, and prints the ones
-   that point to the source. Lines marked `maybe:` are weaker. If it cannot reach the model at
-   all, carry on: the notes will say that nobody has read the words.
+   that point to the source. Lines marked `maybe:` are weaker. Wait until it has ended before
+   step 4. If it cannot reach the model at all, carry on: the notes will say so.
 
 4. Write the notes. The tool copies every finding, address, serial and quote into one note per
    file, exactly as found, so you do not have to:
@@ -92,7 +92,8 @@ first. Read each command's whole output before the next one.
    part is one sentence per file that tells the reporter what to do with it: whether to quote,
    paraphrase or hold it back, whom it could expose, what to ask the source first. What points at the
    source is never to be quoted or published, and nobody goes looking for the source: never advise to
-   identify, trace or verify a sender. Say what to do, not what was found: the findings are already
+   identify, trace or verify a sender. Nobody sends the source for another copy or anything more either:
+   that is how people are seen, and the copy in `tips/clean` is clean. Say what to do, not what was found: the findings are already
    in the note. Give the lines for all the files in one command. `<...>` marks what you fill in, from
    that file and no other:
 

@@ -92,6 +92,9 @@ with tempfile.TemporaryDirectory() as td:
     check("a share or a position written another way is the same number", notes.unfounded("41/212 samples", facts) is None and notes.unfounded("near 45.4215,-75.6972", facts) is None)
     check("another share or position is not", notes.unfounded("41/213 samples", facts) == "41/213" and notes.unfounded("near 45.4215,-75.6872", facts) == "45.4215,-75.6872")
 
+    d = run("11: Paraphrase, and leave out the serial; ask the source to provide a clean copy.")
+    check("the errand is taken out of the note and the rest stays", "What to do: Paraphrase, and leave out the serial.\n" in note("11-scan.pdf") and 'I took "ask the source to provide a clean copy" out' in d, d)
+
     # A sentence that was copied from the skill, or that is about another file.
     put("06-chart.svg", copy=ok("06-chart.unburnt.pdf"))
     put("13-points.docx", [finding("identifies_source", "high", "who commented", "Dana Whitfield")], copy=ok("13-points.unburnt.pdf"))
@@ -115,6 +118,16 @@ with tempfile.TemporaryDirectory() as td:
                       ("Only holds expenses; safe to quote as a financial record.", True), ("Useful context, low source risk.", True), ("Not safe to quote.", False),
                       ("Safe to quote the budget table only.", False), ("High risk: hold it back.", False), ("Quote the budget table only.", False)):
         check(f"advice that {'burns' if bad else 'protects'} the source: {line[:40]}", bool(notes.exposes(line, [story])) == bad, notes.exposes(line, [story]))
+
+    for line, rest in (("Paraphrase, and leave out the printer serial/date; ask the source to provide a version without tracking metadata.", "Paraphrase, and leave out the printer serial/date."),
+                       ("Hold back. Ask the source for the original, unwatermarked copy. Show it to nobody.", "Hold back. Show it to nobody."),
+                       ("Paraphrase, and ask the source to send figures without machine metadata.", "Paraphrase."), ("Hold back, ask them for historical printing records.", "Hold back."),
+                       ("Ask the source for verified data.", ".")):
+        check(f"no errands for the source: {line[-48:]}", (notes.errand(line) or [None])[0] == rest, notes.errand(line))
+    for line in ("Ask the source who else has this version.", "Ask the source whether the file can be quoted.", "Ask the source for permission to quote the document.",
+                 "Ask the source before using the file.", "Ask the source to confirm the status of the lead sample data.", "Ask the source to delete the original.",
+                 "Ask the source for the date of the report.", "Ask the source why the data is called an error.", "Ask the source to clarify the 'Lab courier' figure."):
+        check(f"a question is not an errand: {line}", notes.errand(line) is None, notes.errand(line))
 
     check("a file with nothing in it can be quoted", notes.exposes("Public already, safe to quote.", []) is None)
     for line, bad in (("Hold back; investigate the source email address.", True), ("Identify the sender before you use it.", True), ("Try to find out who sent it.", True),
@@ -178,6 +191,51 @@ with tempfile.TemporaryDirectory() as td:
     (tips / "a" / "one.pdf").write_text("x")
     check("memo.docx and memo.pdf do not share a copy", {clean.copy_name(tips / "a" / n, ".pdf") for n in ("one.txt", "one.pdf", "two.txt")}
           == {"one.txt.unburnt.pdf", "one.pdf.unburnt.pdf", "two.unburnt.pdf"})
+
+    # The night of 22 December, with the flags the agent forgot: two old files, one new one, and no --save.
+    import contextlib  # noqa: E402
+    import io  # noqa: E402
+    desk = tips / "desk"
+    (desk / "inbox").mkdir(parents=True)
+    cli.READER = [sys.executable, "-c", "import json; print(json.dumps({'error': '', 'read': 1, 'parts': 1, 'sentences': 2, 'model': 'stub', 'passages': [{'quote': 'Only two of us saw it.', 'gives_away': '', 'sure': True}]}))"]
+
+    def say(*argv):
+        with contextlib.redirect_stdout(io.StringIO()) as o:
+            cli.main([*argv])
+        return o.getvalue()
+
+    box, rep = str(desk / "inbox"), desk / "reports"
+    old = "A letter that has been here for a week and was dealt with long ago."
+    for n in ("old-1.txt", "old-2.txt"):
+        (desk / "inbox" / n).write_text(old + n)
+    say("scan", box)
+    check("a scan without --save is kept on a desk", (rep / "old-1.txt.json").is_file() and json.loads((rep / notes.BATCH).read_text()) == ["old-1.txt", "old-2.txt"])
+    done = lambda n: (rep / f"{n}.clean.json").write_text(json.dumps({"sha256": cli.digest(desk / "inbox" / n), "mode": "strip", "output": f"tips/clean/{n}", "high_left": 0}))  # noqa: E731
+    done("old-1.txt"), done("old-2.txt")
+    check("the words come before the advice", "nobody has read the words of old-1.txt, old-2.txt" in say("notes", box) and "--advice" not in say("notes", box), say("notes", box))
+    say("read", box)
+    check("a reading without --save is kept too", "Only two of us" in (rep / "old-2.txt.read.json").read_text())
+    sys.stdin = io.StringIO("old-1.txt: Paraphrase it.\nold-2.txt: Paraphrase it.\n")
+    said = say("notes", box, "--advice", "-")
+    check("and then the brief", said.startswith("2 files: 2 safe copies ready") and "every note is written" in said, said)
+    (rep / notes.TOLD).write_text(json.dumps(["old-1.txt", "old-2.txt"]))
+    (desk / "inbox" / "new.txt").write_text("Only two of us saw it. The rest of the story follows here.")
+    say("scan", box, "--new"), done("new.txt")
+    said = say("read", box)
+    check("after a scan of the new files, a reading of the folder is of those", "READ new.txt" in said and "old-1" not in said, said)
+    said = say("notes", box, "--advice")
+    check("the count is of the new files", said.startswith("1 new file: 1 safe copy ready") and "2 more from before" in said and "new.txt: ..." in said, said)
+    cli.READER = ["/no/such/python"]
+    (desk / "inbox" / "new.txt").write_text("Only two of us saw it. The end of the story is another one.")
+    say("scan", box, "--new"), done("new.txt")
+    said = say("read", box)
+    check("a reader that is not there is said, and does not hold up the brief", "NOT READ" in said and "NEXT: nobody" not in say("notes", box)
+          and "NOT FULLY READ (the reader did not start)" in (desk / "notes" / "new.txt.md").read_text(encoding="utf-8"), said + say("notes", box))
+    loose = tips / "elsewhere" / "loose"
+    loose.mkdir(parents=True)
+    (loose / "x.txt").write_text("x" * 60)
+    say("scan", str(loose))
+    check("a folder that is no desk gets nothing written beside it", [p.name for p in loose.parent.iterdir()] == ["loose"])
 
 print("failures:", fails)
 sys.exit(1 if fails else 0)

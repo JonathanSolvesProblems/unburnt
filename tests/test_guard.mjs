@@ -224,6 +224,11 @@ test("a brief does not say to quote a file that points at someone", () => {
   fs.writeFileSync(path.join(ws, "tips/reports/07-hr.docx.read.json"), JSON.stringify({ passages: [{ quote: "I was moved to nights.", sure: true }] }));
   assert.deepEqual(got(), ["quotes"], "the words of the file point at someone");
 });
+test("a brief does not send the source back for another copy", () => {
+  const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
+  for (const t of ["Ask the source for a clean copy", "Hold back; ask them to provide a version without the metadata", "Paraphrase, and ask the source to send the original photo"]) assert.deepEqual(say(t), ["errand"], t);
+  for (const t of ["Ask the source who else has this version", "Ask the source for permission to use the photo", "Ask the source before using the file"]) assert.deepEqual(say(t), [], t);
+});
 test("at most six files, and the notes that go with the copies", () => {
   const u = "---18ff0927-ae05-43eb-af67-b3648d110b2a";
   const all = [`x/07-hr.unburnt${u}.pdf`, "x/09-notes.unburnt.pdf", "x/08-audit.unburnt.pdf", ...["01-a.docx", "07-hr.docx", "08-audit.pdf", "09-notes.docx"].map((f) => `x/${f}${u}.md`)];

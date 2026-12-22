@@ -191,6 +191,10 @@ HUNT = re.compile(r"^(?:(?:please|then|and|also|first|next|now|try to|you should
                   r"(?:investigate|identify|trace|track down|unmask|look up|find out|work out|determine|establish|verify|confirm|check)\s+"
                   r"(?:(?!with\b|from\b|by\b|before\b|in\b|that\b|whether\b|if\b)\w[\w'\u2019-]*\s+){0,3}"
                   r"(?:who(?!\s+else)\b|whose\b|source\b(?!\s+of\b|['\u2019]s\s+(?:claims?|figures?|account|story|words))|sender|identity|author|employee|leaker|whistle-?blower)", re.I)
+# "Ask the source for a clean copy", "ask them to provide a version without the dots": a question is fine, an errand is not.
+FETCH = re.compile(r"\b(?:ask|tell|have|get|request|urge)(?:ing)?\s+(?:the\s+|your\s+|our\s+)?(?:original\s+)?(?:source|sender|them|him|her)\s+(?:for|to|(?=provide|send|share|make|scan))\b"
+                   r"(?:(?!\b(?:who|whether|if|which|when|why|how|what|where|about|of|on|in|before|permission|consent|context|clarif\w*|expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b)[^.;:])*?"
+                   r"\b(?:cop(?:y|ies)|versions?|originals?|scans?|files?|photos?|pictures?|images?|documents?|documentation|records?|data|figures?|evidence|print-?outs?|e-?mails?|reports?|spreadsheets?|logs?|metadata)\b[^.;]*", re.I)
 STANDARD = "Do not quote or publish what is listed here as pointing at the source, and ask the source before using the rest. (The desk's own line, not the agent's.)"
 
 
@@ -198,6 +202,16 @@ def hunts(said: str) -> str | None:
     """The part of the model's line that sends the reporter after the source. On 22 December, about an email
     from a throwaway address: "Hold back; investigate the source email address"."""
     return next((part.strip() for part in re.split(r"[.;:,](?:\s|$)|\bbut\b|\band\b", said) if HUNT.search(part.strip())), None)
+
+
+def errand(said: str) -> tuple[str, str] | None:
+    """The line without the part that sends the source to get something, and that part. In L8 it said to ask for "a
+    version without tracking metadata" of the page the printer had marked: back to that printer, for a copy that
+    lies clean in tips/clean already."""
+    if not (m := FETCH.search(said)):
+        return None
+    rest = re.sub(r"(?:[\s,;:.]|\b(?:and|then|or|but|also|please)\b)+$", "", said[:m.start()], flags=re.I) + "." + re.sub(r"^[\s.;]+", " ", said[m.end():])
+    return rest.strip(), m[0].strip()
 
 
 def exposes(said: str, pointing: list[str]) -> str | None:
@@ -228,7 +242,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     except (OSError, ValueError):
         batch = None
     out.mkdir(parents=True, exist_ok=True)
-    listing, quiet, refused, missing, waiting, earlier = [], [], [], [], 0, 0
+    listing, quiet, refused, missing, waiting, unheard, earlier = [], [], [], [], [], [], 0
     calls, dots, quarantined, talks_to_ai, codes, unread, copies = [], [], [], [], [], [], {}
     texts = {n: text_of(reports / f"{n}.json") + text_of(reports / f"{n}.read.json") for n in files}
     for name in files:
@@ -237,7 +251,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         if rep is None:
             listing.append((99, name, "NOT INSPECTED: run `unburnt scan` first"))
             (out / f"{name}.md").write_text(f"# {name}\nNOT INSPECTED YET, so do not open it.\n", encoding="utf-8")
-            waiting += 1
+            waiting.append(name)
             continue
         got = rep["findings"]
         safe, state = copy_line(copy)
@@ -267,6 +281,9 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         if why:
             refused.append(f"! {name}: your line was left out, because {why}")
             said = None
+        if said and (sent := errand(said)):
+            refused.append(f'! {name}: I took "{sent[1]}" out of your line. Getting something again is how a source is seen, and the safe copy is clean already')
+            said = sent[0] if len(re.findall(r"\w{3,}", sent[0])) > 1 else STANDARD
         points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
         points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
         bad = said and said != STANDARD and (exposes(said, points) or hunts(said))
@@ -278,7 +295,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
                 f"_Everything but \"What to do\" is copied by the tool from what it found, not written by the model. File: sha256 {sha}_"]
         (out / f"{name}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
         missing += [name] * (said is None)
-        waiting += state == "NO COPY YET"
+        waiting += [name] * (state == "NO COPY YET")
+        unheard += [name] * (read is None)
         short = pointing(got)
         home_now = bool(listed(got, ("call_home",), ("high",)))
         calls += [name] * home_now
@@ -303,17 +321,23 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         elif not (home_now or to_ai or qr):
             quiet.append(name)
     order = sorted(listing, key=lambda x: -x[0])
-    lines = [f"{len(files)} file{'s' * (len(files) != 1)}: {len(files) - waiting - len(quarantined)} safe copies ready, {len(quarantined)} quarantined, "
-             f"{len(calls)} would have called home when opened, {len(dots)} with printer dots. The notes are in {out}."]
+    done = [n for n in files if batch is None or n in batch]  # the files this brief is about
+    of = lambda names: sum(n in done for n in names)  # noqa: E731
+    safe = len(done) - of(waiting) - of(quarantined)
+    lines = [f"{len(done)} {'new ' * (len(done) < len(files))}file{'s' * (len(done) != 1)}: {safe} safe cop{'y' if safe == 1 else 'ies'} ready, {of(quarantined)} quarantined, "
+             f"{of(calls)} would have called home when opened, {of(dots)} with printer dots. The notes are in {out}."]
     lines += ["Can point at the source, or need a decision, worst first:"] * bool(order) + [f"{i}. {name} | {what}" for i, (_, name, what) in enumerate(order, 1)]
-    done = [n for n in files if batch is None or n in batch]
     groups = []
     for title, which in (("No safe copy, so you have to decide", quarantined), ("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
                          ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing serious found", quiet)):
         groups += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
     lines += groups + [f"{earlier} more from before, notes unchanged."] * bool(earlier) + refused
+    unheard = [n for n in done if n in unheard]
+    few = lambda names: ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")  # noqa: E731
     if waiting:
-        lines.append(f"NEXT: {waiting} file{'s are' if waiting != 1 else ' is'} not inspected or not copied yet. Do that, then run this again.")
+        lines.append(f"NEXT: {len(waiting)} file{'s are' if len(waiting) != 1 else ' is'} not inspected or not copied yet ({few(waiting)}). Do that, then run this again.")
+    elif unheard:
+        lines.append(f"NEXT: nobody has read the words of {few(unheard)} yet. Run `unburnt read {inbox.as_posix()}`, wait until it has ended, then run this again.")
     elif missing:
         lines += [f"NEXT: say what the reporter should do with each file, in one command, one line per file ({len(missing)} to go):",
                   f"unburnt notes {inbox.as_posix()} --advice - <<'END'", *(f"{n}: ..." for n in missing), "END"]
@@ -321,4 +345,4 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         first = [n for _, n, _ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]
         media = [*(f"MEDIA:{copies[n]}" for n in first), *(f"MEDIA:{(out / n).as_posix()}.md" for n in first)]
         lines += [READY] + ["Then these lines, copied as they are, to the end:", *groups, *media] * bool(groups or media)
-    return lines, len(missing) + waiting
+    return lines, len(missing) + len(waiting) + len(unheard)

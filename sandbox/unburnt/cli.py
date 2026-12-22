@@ -33,6 +33,17 @@ def files_in(paths: list[str]) -> list[Path]:
     return out
 
 
+def kept_in(save: str | None, first: str) -> Path | None:
+    """Where the results go: --save, or on a desk the reports folder beside the inbox. The night of 22 December
+    the agent left --save out, and what the reader had found of two new files was printed and lost."""
+    if save:
+        return Path(save)
+    p = Path(first)
+    box = p if p.is_dir() else p.parent
+    beside = box.resolve().parent / "reports"
+    return box.parent / "reports" if box.name == "inbox" or beside.is_dir() else None
+
+
 def already(kept: Path, p: Path) -> bool:
     """Is what we kept about this very file, and nothing to try again? A new file may arrive under an old name."""
     was = kept_as(dict, kept) or {}
@@ -76,7 +87,7 @@ def cmd_inspect(a) -> int:
 
 def cmd_scan(a) -> int:
     files = files_in([a.dir])
-    save = Path(a.save) if a.save else None
+    save = kept_in(a.save, a.dir)
     if a.new and save:
         files = [p for p in files if not already(save / f"{p.name}.json", p)]
     if not files:
@@ -106,12 +117,14 @@ def cmd_scan(a) -> int:
 
 def cmd_read(a) -> int:
     """Every file's whole text goes to the reader. Sentences from the file come back; nothing else."""
-    save = Path(a.save) if a.save else None
+    save = kept_in(a.save, a.files[0])
     if save:
         save.mkdir(parents=True, exist_ok=True)
     failed = 0
     files = files_in(a.files)
-    if a.new and save:
+    # After a scan of the new files only, a whole folder means those: the others were read before.
+    batch = kept_as(list, save / notes.BATCH) if save and Path(a.files[0]).is_dir() else None
+    if save and (a.new or batch and any(p.name not in batch for p in files)):
         files = [p for p in files if not already(save / f"{p.name}.read.json", p)]
     for p in files:
         report = inspect_file.inspect(p)
@@ -125,12 +138,16 @@ def cmd_read(a) -> int:
                 (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "no_text": True, "words": few, "complete": False, "passages": []},
                                                                      ensure_ascii=False), encoding="utf-8")
             continue
-        run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
         try:
-            res = json.loads(run.stdout)
-        except ValueError:
-            print(f"READ {p.name}: NOT READ, the reader failed: {inspect_file.defang(run.stderr.strip()[-300:])}\n")
+            run = subprocess.run(READER, input=json.dumps({"text": text[:LONGEST]}), capture_output=True, text=True, encoding="utf-8")
+            why, res = run.stderr, json.loads(run.stdout)
+        except (OSError, ValueError) as e:
+            why = str(e) if isinstance(e, OSError) else why
+            print(f"READ {p.name}: NOT READ, the reader failed: {inspect_file.defang(why.strip()[-300:])}\n")
             failed += 1
+            if save:  # tried, and it did not work: the note says so, and --new tries again
+                (save / f"{p.name}.read.json").write_text(json.dumps({"file": p.name, "sha256": digest(p), "complete": False, "retry": True, "passages": [],
+                                                                      "error": "the reader did not start"}), encoding="utf-8")
             continue
         problems = [res["error"]] if res["error"] else []
         if report.errors:  # what the inspector could not open, the reader never saw
@@ -214,12 +231,12 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(fn=cmd_inspect)
     p = sub.add_parser("scan")
     p.add_argument("dir")
-    p.add_argument("--save", help="also write one JSON report per file here")
+    p.add_argument("--save", help="where one JSON report per file goes (default on a desk: reports, next to DIR)")
     p.add_argument("--new", action="store_true", help="skip files whose report in --save is still about the same bytes")
     p.set_defaults(fn=cmd_scan)
     p = sub.add_parser("read")
     p.add_argument("files", nargs="+")
-    p.add_argument("--save", help="also write one JSON result per file here")
+    p.add_argument("--save", help="where one JSON result per file goes (default on a desk: reports, next to DIR)")
     p.add_argument("--new", action="store_true", help="skip files whose result in --save is still about the same bytes")
     p.set_defaults(fn=cmd_read)
     p = sub.add_parser("clean")
@@ -233,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("notes")
     p.add_argument("dir")
     p.add_argument("--reports", help="where scan, read and clean kept their results (default: reports, next to DIR)")
-    p.add_argument("--advice", help="the agent's lines, one `file: sentence` per line: a file, or - to read them from the command")
+    p.add_argument("--advice", nargs="?", const="", help="the agent's lines, one `file: sentence` per line: a file, or - to read them from the command")
     p.add_argument("--out", help="where the notes go (default: notes, next to DIR)")
     p.set_defaults(fn=cmd_notes)
     a = ap.parse_args(argv)

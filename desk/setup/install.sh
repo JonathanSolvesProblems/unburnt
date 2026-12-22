@@ -4,6 +4,9 @@
 # policy, the Requesty relay, and the hook that posts OpenShell's block log in the chat thread.
 #
 #   REQUESTY_API_KEY=... ROOTFS=/path/to/unburnt-rootfs.tar bash desk/setup/install.sh
+#   ROOTFS=/path/to/unburnt-rootfs.tar bash desk/setup/install.sh        no key: the agent runs on this computer
+#
+# Without a key it sets up everything but the model, and local_reader.sh and local_agent.sh bring that.
 #
 # Prints no secrets. Safe to run again.
 set -euo pipefail
@@ -17,8 +20,13 @@ OPENCLAW_VERSION=${OPENCLAW_VERSION:-2026.12.14}
 #   DESK_FALLBACK=requesty/nebius/nvidia/nemotron-3-ultra-550b-a55b
 DESK_MODEL=${DESK_MODEL:-requesty/nvidia/nemotron-3-ultra-550b-a55b}
 DESK_FALLBACK=${DESK_FALLBACK:-requesty/nvidia/nemotron-3.5-lightning-30b-a3b}
+LOCAL_MODEL=ollama/${UNBURNT_AGENT_MODEL:-nemotron-3.5-bolt:e4b}   # the one local_agent.sh sets up
+# Run again without the key, a desk that has one keeps it.
+if [ -z "${REQUESTY_API_KEY:-}" ] && ! grep -qs requesty ~/.openclaw/openclaw.json; then
+  DESK_MODEL=$LOCAL_MODEL
+  echo "no REQUESTY_API_KEY, so no cloud model: the desk will wait for the one on this computer (last lines of this script)"
+fi
 case "$DESK_MODEL" in requesty/nvidia/*) echo "note: $DESK_MODEL is Requesty's free route (30-day retention, may train). Demo files only.";; esac
-[ -n "${REQUESTY_API_KEY:-}" ] || { echo "set REQUESTY_API_KEY (a free Requesty key works)"; exit 1; }
 [ -f "$ROOTFS" ] || { echo "no rootfs at $ROOTFS: build it first (README, step 1)"; exit 1; }
 export PATH="$HOME/.local/node/bin:$PATH"
 
@@ -51,15 +59,20 @@ if ! command -v node >/dev/null; then
 fi
 command -v openclaw >/dev/null || npm install -g "openclaw@$OPENCLAW_VERSION" | tail -1
 openclaw plugins list 2>/dev/null | grep -qi openshell || openclaw plugins install @openclaw/openshell-sandbox | tail -1
-if ! openclaw models auth list 2>/dev/null | grep -q requesty; then
+if [ "$DESK_MODEL" = "$LOCAL_MODEL" ]; then
+  [ -f ~/.openclaw/openclaw.json ] && systemctl --user cat openclaw-gateway >/dev/null 2>&1 || \
+    openclaw onboard --non-interactive --accept-risk --flow quickstart --auth-choice skip \
+      --install-daemon --gateway-bind loopback --skip-channels 2>&1 | tail -3
+elif ! openclaw models auth list 2>/dev/null | grep -q requesty; then
   openclaw onboard --non-interactive --accept-risk --flow quickstart \
     --auth-choice requesty-api-key --requesty-api-key "$REQUESTY_API_KEY" \
     --install-daemon --gateway-bind loopback --skip-channels 2>&1 | grep -v -- "-sk-" | tail -3
 fi
 
-echo "== 3. The Requesty relay (one request at a time; the free tier allows about one in flight)"
 mkdir -p ~/unburnt-bin ~/.config/systemd/user
 cp "$REPO/desk/requesty_relay.py" "$REPO/desk/blocklog.py" ~/unburnt-bin/
+if [ "$DESK_MODEL" != "$LOCAL_MODEL" ]; then
+echo "== 3. The Requesty relay (one request at a time; the free tier allows about one in flight)"
 cat > ~/.config/systemd/user/requesty-relay.service <<EOF
 [Unit]
 Description=One-at-a-time relay to Requesty (loopback only)
@@ -74,6 +87,7 @@ EOF
 systemctl --user daemon-reload
 systemctl --user enable --now requesty-relay.service
 systemctl --user restart requesty-relay.service
+fi
 
 echo "== 4. Sandbox image, sealed policy, desk agent and skill"
 mkdir -p ~/.openclaw/images ~/.openclaw/policies ~/unburnt-desk/tips/inbox ~/unburnt-desk/skills/unburnt
@@ -100,16 +114,18 @@ oc agents.entries.desk.tools.sandbox.tools.allow '["exec","process","read","ls",
 # A desk that runs on a local model (local_agent.sh) stays on it: moving it to a cloud model unasked would send
 # the next tip there.
 case "$(openclaw config get agents.entries.desk.model 2>/dev/null || true)" in
-  *ollama/*) echo "the desk stays on its local model; to leave it: bash desk/setup/local_agent.sh off";;
+  *ollama/*) echo "the desk's model is the one on this computer";;
   *) oc agents.entries.desk.model "{\"primary\":\"$DESK_MODEL\",\"fallbacks\":[\"$DESK_FALLBACK\"]}";;
 esac
-oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
-oc "agents.defaults.models[\"$DESK_FALLBACK\"]" '{}'
+if [ "$DESK_MODEL" != "$LOCAL_MODEL" ]; then
+  oc "agents.defaults.models[\"$DESK_MODEL\"]" '{}'
+  oc "agents.defaults.models[\"$DESK_FALLBACK\"]" '{}'
+  oc models.providers.requesty.baseUrl "http://127.0.0.1:18790/v1/"
+fi
 oc tools.elevated.enabled false
 # Tool Search hides tool schemas behind a search step; the model then tried the skill's name as a
 # tool ("Unburnt: failed" in the chat) before reading it. Direct tools, from C24.
 oc tools.toolSearch false
-oc models.providers.requesty.baseUrl "http://127.0.0.1:18790/v1/"
 openclaw config validate | tail -1
 
 echo "== 5. The block log: a keeper that saves OpenShell's log as it happens, and the hook that posts it"
@@ -158,6 +174,13 @@ bash "$REPO/redteam/prove.sh" ~/.openclaw/policies/$POLICY.yaml "$(mktemp -d)" "
   && echo "policy: within the newsroom's boundary (openshell-prover)" \
   || { echo "policy: NOT proved within policies/$BOUNDARY.yaml; do not run the desk"; exit 1; }
 openclaw skills list --agent desk 2>&1 | grep -i unburnt | head -2
+if [ "$DESK_MODEL" = "$LOCAL_MODEL" ] && ! curl -sf http://127.0.0.1:11434/api/version >/dev/null; then
+  echo "One thing left, the model. Both of these, in this order (about 8 GB of downloads):"
+  echo "  bash desk/setup/local_reader.sh && bash desk/setup/local_agent.sh"
+  echo "Then put tip files in ~/unburnt-desk/tips/inbox and run:"
+  echo "  openclaw agent --agent desk -m 'New files in tips/inbox. Go through them with the unburnt skill.'"
+  exit 0
+fi
 echo "The agent sees each file's findings and the first 900 characters of its text. To have the whole text"
 echo "read by a model on this computer instead: bash desk/setup/local_reader.sh"
 echo "Done. Put tip files in ~/unburnt-desk/tips/inbox and run:"

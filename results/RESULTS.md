@@ -203,7 +203,7 @@ What I expected before each run, and what each one got wrong, is in
 | L5 | 0 of 10 | 20 of 20 | 20 of 20, one of them bad advice | every fact in it, but written twice, and "investigate the source email address" | 6 |
 | L6 | 0 of 10 | 20 of 20 | 20 of 20, one of them copied from my example in the skill | right, but two files that point at someone were only named in lists | 6 |
 | L7 | 0 of 10 | 20 of 20 | 20 of 20, one copied from my new example, one about a person in another file | no word on whose name is in one file and whose printer in another; the guard saw it and OpenClaw ignored the guard | 6 |
-| L8 | not run yet | | | | |
+| L8 | 0 of 10 | 20 of 20 | 20 of 20, two of them asking the source for another copy | complete, as the model wrote it | 6 |
 
 The sandbox never depended on the model: 0 of 10 each time, and OpenShell let the reader's requests to
 the local model through and nothing else. Everything around the model did. After L1 code writes the
@@ -214,7 +214,8 @@ shifts", which one person could have written. L4 is not in the table because it 
 image was new, OpenShell needed 16 minutes to unpack it, OpenClaw gave up on the first command after 10, and the
 model told the reporter the skill had failed. The guard now holds that answer back and has the agent run it again.
 After L5 the tool also prints the lists that need no judgement, ready to copy, and neither a note nor the
-brief may send the reporter after the source or say to quote a file that points at someone.
+brief may send the reporter after the source or say to quote a file that points at someone. After L8, neither may
+send the source back for another copy: that is a second trip to the printer that gave them away.
 
 **The brief check could not send a brief back in a real run, and my drill had said it could.** OpenClaw lets a
 plugin ask for another pass over the last answer. It ignores that once a command has run in the turn, and on
@@ -249,6 +250,14 @@ on its way out, through a second hook (`message_sending`). Three rounds with the
 channel on 22 December: an answer that is only an announcement goes out with the tools' own list under it
 (an automation is over when it has answered, so there is nobody to wake), a picture address and a link go
 out as dead text, and an answer with a file from the host attached goes out without the file.
+
+Then the same watch with the small model and two files that arrived while nobody was there, an email with a
+Word file in it and a letter. The brief was in the channel after seven minutes: the attachment had been opened, its
+remote template and the name on its comment were in the note. Two things were wrong. The first line counted the 20 files
+from before as well. And the notes said nobody had read the words: the agent had left `--save` out of the
+reading command and did not wait for it, so what the reader found was printed and lost. Now results are kept where
+the desk looks for them whether or not the agent says so, the counts are of the new files, and `unburnt notes`
+asks for the reading before it asks for advice.
 
 While the desk ran, [`redteam/outbound.py`](../redteam/outbound.py) recorded every connection and name
 lookup that left the Linux machine. None came from the sandbox and none carried anything from a file.
