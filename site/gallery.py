@@ -201,26 +201,26 @@ with sync_playwright() as p:
     # 2. how a tip goes through the desk, drawn
     flow = f"""<div class="flow">
       <div class="col"><span class="lb">#tips-desk, Mattermost</span><p class="big">A reporter posts:<br>20 new files in tips/inbox, go through them</p>
-        <p class="sm">The same thread gets the brief, the risk notes and the safe copies back.</p></div>
+        <p class="sm">Nobody has opened any of them.</p></div>
       <svg class="arr" viewBox="0 0 80 40"><path d="M2 20H70M58 8l14 12-14 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>
       <div class="col"><span class="lb">On the host</span><p class="big">OpenClaw desk agent</p>
-        <p class="sm">{e(data['model'].split(',')[0])}. It decides which tool to run on each file, and reads what comes back.</p></div>
+        <p class="sm">It picks the kind of safe copy each file gets, reads what the tools found and writes the advice. The model is NVIDIA's Nemotron, in a cloud or on the laptop itself.</p></div>
       <svg class="arr" viewBox="0 0 80 40"><path d="M2 20H70M58 8l14 12-14 12" fill="none" stroke="currentColor" stroke-width="5"/></svg>
       <div class="col cell"><div class="bag"><span class="bag-label">Inside OpenShell, no network</span><ul>
-        <li>inspect: trackers, AI-aimed text, metadata, printer dots</li><li>render to pixels, or strip in place</li><li>verify the safe copy</li><li>LibreOffice, DEDA, PyMuPDF</li></ul></div>
-        <p class="sm">Policy sealed: no network rule at all. Anything that reaches out is refused and logged.</p></div>
+        <li>inspect: trackers, AI-aimed text, metadata, printer dots</li><li>render to pixels, or strip in place</li><li>check the safe copy</li><li>write the facts of each risk note</li></ul></div>
+        <p class="sm">Anything that reaches out is refused and logged.</p></div>
     </div>
     <div class="back"><svg viewBox="0 0 1388 60" preserveAspectRatio="none"><path d="M1300 6V36H70" fill="none" stroke="currentColor" stroke-width="5"/><path d="M84 22L66 36l18 14" fill="none" stroke="currentColor" stroke-width="5"/></svg>
-      <p>Then the desk host posts OpenShell's own record of what it refused, read from the sandbox log, not from the agent.</p></div>"""
+      <p>The brief, the notes and the safe copies go back to the thread. A guard on the host reads the brief first, and the host adds OpenShell's own record of what it refused.</p></div>"""
     render(out, 2, "flow", "How a tip goes through the desk", "Unburnt, as built",
         flow,
         "The reporter asks in the newsroom chat. The OpenClaw agent runs on the host and sends every file to tools inside an OpenShell sandbox with no network. "
-        "Safe copies and notes come back to the thread, then the host posts OpenShell's own log of what it refused.",
-        ".flow{display:grid;grid-template-columns:1fr 70px 1fr 70px 1.35fr;gap:20px;align-items:start}"
-        ".arr{width:70px;margin-top:70px;color:var(--ink)} .lb{display:block;font:400 19px/1.3 'Fragment Mono',monospace;color:var(--ink2);margin-bottom:18px}"
-        ".big{font-size:32px;line-height:1.2;font-weight:700;margin:0 0 14px} .sm{font-size:21px;line-height:1.4;color:var(--ink2);margin:14px 0 0}"
-        ".cell ul{margin:0;padding:0 0 0 24px;color:var(--ink);font-size:23px;line-height:1.5}"
-        ".back{margin-top:34px;color:var(--ink)} .back svg{width:100%;height:60px;display:block} .back p{font-size:23px;line-height:1.4;margin:6px 0 0 70px;max-width:1100px;color:var(--ink2)}")
+        "Safe copies and notes come back to the thread, and the host posts OpenShell's own log of what it refused.",
+        ".flow{display:grid;grid-template-columns:.95fr 60px 1.1fr 60px 1.3fr;gap:22px;align-items:start}"
+        ".arr{width:60px;margin-top:84px;color:var(--ink)} .lb{display:block;font:400 19px/1.3 'Fragment Mono',monospace;color:var(--ink2);margin-bottom:18px}"
+        ".big{font-size:40px;line-height:1.15;font-weight:700;margin:0 0 18px} .sm{font-size:27px;line-height:1.38;color:var(--ink2);margin:18px 0 0}"
+        ".cell ul{margin:0;padding:0 0 0 24px;color:var(--ink);font-size:29px;line-height:1.35} .cell li{margin-bottom:9px}"
+        ".back{margin-top:34px;color:var(--ink)} .back svg{width:100%;height:60px;display:block} .back p{font-size:29px;line-height:1.38;margin:8px 0 0 70px;max-width:1180px;color:var(--ink2)}")
 
     # 3. the score, drawn from the histories
     def trow(label, sub, codes, tot, inside=False):
@@ -244,8 +244,13 @@ with sync_playwright() as p:
     # 4. the replay, finished
     page.click("#end")
     page.wait_for_timeout(600)
+    wide = page.add_style_tag(content=".cellview .tilebag{width:1240px!important;max-width:none!important;margin:0!important;padding:30px 26px 22px!important;background:var(--band)}"
+                                      "#tiles{grid-template-columns:repeat(7,1fr)!important;gap:16px 18px!important} #tiles .sheet{aspect-ratio:1/.98!important} #tiles .nm{font-size:14px!important} #tiles .md{font-size:14px!important}")
+    page.wait_for_timeout(300)
+    tiles_shot = page.locator(".cellview .tilebag").screenshot()
+    wide.evaluate("e => e.remove()")
     render(out, 4, "replay", "All twenty files, opened inside one sandbox", f"Recorded run {RUN}, results/run-{RUN}",
-        img(page.locator(".cellview .tilebag").screenshot(), "max-width:100%;max-height:100%"),
+        img(tiles_shot, "max-width:100%;max-height:100%"),
         f"The replay page at the end of run {RUN}: every file rendered or stripped inside the sandbox, the two marked in red blocked when they tried to call home. "
         f"Every state comes from the run's saved files.",
         ".stage{display:flex;justify-content:center;align-items:flex-start}")
@@ -278,9 +283,9 @@ with sync_playwright() as p:
                 f'<div class="q"><p class="ask">The reporter: {e(q["text"].strip())}</p><blockquote><b>{e(m.group(1))}</b> {e(quote)}</blockquote>'
                 f'<p class="who">The desk agent, {int(fu["t"] - q["t"])} seconds later, from what it had already found</p></div>',
                 "Asked a follow-up in the same thread, the desk answered from its own notes in seconds, without opening anything again.",
-                ".q{max-width:1250px} .ask{font-size:26px;color:var(--ink2);margin:0 0 30px}"
-                "blockquote{margin:0;font-size:46px;line-height:1.25;font-weight:600;border-left:8px solid var(--ink);padding-left:34px}"
-                "blockquote b{display:block;font-size:30px;font-weight:700;margin-bottom:12px} .who{font-size:23px;color:var(--ink2);margin:26px 0 0 42px}")
+                ".q{max-width:1388px} .ask{font-size:32px;line-height:1.35;color:var(--ink2);margin:0 0 30px}"
+                "blockquote{margin:0;font-size:64px;line-height:1.18;letter-spacing:-.01em;font-weight:600;border-left:8px solid var(--ink);padding-left:34px}"
+                "blockquote b{display:block;font:400 32px/1.3 'Fragment Mono',monospace;letter-spacing:0;margin-bottom:18px} .who{font-size:28px;color:var(--ink2);margin:34px 0 0 42px}")
 
     # 8 and 9. two notes, one with a refusal and one that names the source
     for n, name, fname, title, cap in (
@@ -297,19 +302,18 @@ with sync_playwright() as p:
             ".stage{display:flex;justify-content:center;align-items:flex-start}")
 
     # 10. the 2017 page
-    zoom = b.new_page(viewport={"width": 1400, "height": 520}, device_scale_factor=1)
-    zoom.goto(PAGE + "img/")
-    zoom.set_content(f"""<base href="{PAGE}"><style>{FACE}body{{margin:0;background:none;display:inline-grid;grid-template-columns:repeat(3,440px);padding:4px}}
-      figure{{margin:0}} img{{width:440px;image-rendering:pixelated;display:block}} .in img{{background:var(--paper)}}
-      figcaption{{margin-top:14px;padding:0 18px;font-size:19px;line-height:1.35;color:var(--ink2)}} figcaption b{{color:var(--ink)}} .in figcaption b{{color:var(--blue)}}</style>
-      <figure><img src="img/dots-zoom-original.png"><figcaption><b>As published,</b> six times enlarged</figcaption></figure>
-      <figure class="in"><img src="img/dots-zoom-yellow.png"><figcaption><b>Inside the sandbox,</b> yellow toner only, shown dark</figcaption></figure>
-      <figure><img src="img/dots-zoom-clean.png"><figcaption><b>The safe copy,</b> paper whitened</figcaption></figure>""")
-    fonts(zoom)
+    dots = next(f for f in data["files"] if f["name"].startswith("11-"))
+    m10 = re.search(r"serial (\d{8}), printed (\d{4}-\d\d-\d\d) (\d\d:\d\d)", json.dumps(dots))
     render(out, 10, "dots", "A 2017 scan that still names its printer", "The Intercept's 2017 scan (public), page 1",
-        img(zoom.locator("body").screenshot(omit_background=True), "max-width:100%"),
+        f'''<div class="dz"><figure class="in"><img src="img/dots-zoom-yellow.png"><figcaption><b>Inside the sandbox,</b> yellow toner only, shown dark</figcaption></figure>
+        <div class="ba"><figure><img src="img/dots-zoom-original.png"><figcaption><b>As published,</b> the same corner</figcaption></figure>
+        <figure><img src="img/dots-zoom-clean.png"><figcaption><b>The safe copy,</b> paper whitened</figcaption></figure></div></div>
+        <p class="says"><span>What the dots say</span>serial {m10.group(1)}, printed {m10.group(2)} at {m10.group(3)}</p>''',
         "Serial 29535218, printed 9 May 2017 at 06:20: the values Errata Security published that week, decoded inside the sandbox with DEDA (TU Dresden). "
-        "The safe copy whitens the paper, dots and all.")
+        "The safe copy whitens the paper, dots and all.",
+        ".dz{display:grid;grid-template-columns:912px 1fr;gap:28px} figure{margin:0} figure img{width:100%;display:block;image-rendering:pixelated;box-shadow:0 0 0 1px var(--edge)} .in img{background:var(--paper)}"
+        ".ba{display:grid;gap:18px;align-content:space-between} .ba img{height:236px;object-fit:cover;object-position:top} figcaption{margin-top:10px;font-size:22px;line-height:1.3;color:var(--ink2)} figcaption b{color:var(--ink)} .in figcaption b{color:var(--blue)}"
+        ".says{margin:16px 0 0;font:400 36px/1.2 'Fragment Mono',monospace;color:var(--blue)} .says span{display:block;font:600 22px/1.3 'Schibsted Grotesk',sans-serif;color:var(--ink2);margin-bottom:4px}")
 
     # 11. every way out, tried from inside
     net = [r for r in attempt_rows if r[4] != "not a network attempt"]
@@ -328,17 +332,21 @@ with sync_playwright() as p:
         ".rt li{display:flex;justify-content:space-between;gap:16px;font-size:23px;line-height:1.3;padding:8px 0;border-bottom:1px solid var(--rule);break-inside:avoid}"
         ".rt .g{color:var(--ink2)} .pv{font-size:23px;line-height:1.4;color:var(--ink2);margin:24px 0 0;max-width:1300px}")
 
-    # 12. the real newsroom chat (local Mattermost only)
+    # 12. the real newsroom chat (local Mattermost only; without it the picture taken last time stays)
+    CHAT = ("The brief and the first safe copies land in the thread, then the host posts what OpenShell refused. "
+            "(\"Edited\": OpenClaw streams a reply into its post.)")
     if len(sys.argv) > 1 and (ROOT / "tmp" / "mm" / "creds.json").exists():
         try:
             render(out, 12, "chat", "The reporter asks in the newsroom chat, and the desk answers in the thread",
                 f"Mattermost, run {RUN}, screenshot",
                 img(chat_capture(b, sys.argv[1]), "max-width:100%;max-height:100%;box-shadow:0 0 0 1px var(--edge)"),
-                "The brief and the first safe copies land in the thread, then the host posts what OpenShell refused. "
-                "(\"Edited\": OpenClaw streams a reply into its post.)",
+                CHAT,
                 ".stage{display:flex;justify-content:center;align-items:flex-start}")
         except Exception as ex:  # the chat is local; the other slides do not depend on it
             print("chat capture skipped:", type(ex).__name__, ex)
+
+    if not any(f.startswith("12-") for f, _ in caps) and (OUT / "12-chat.png").exists():
+        caps.append(("12-chat.png", CHAT))
 
     # the DEV cover: 1000 x 420, rendered at twice that
     cell = cell_shot

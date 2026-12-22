@@ -11,6 +11,8 @@ printed 9 May 2017 at 6:20. Unburnt reads the same values from the same scan, in
 sandbox, and removes them from the copy it returns: on a page with dots, the paper is whitened,
 dots, halos and all.
 
+![Trackers that called home: 0 of 10 inside OpenShell in all 25 runs, 2 of 10 with the sandbox off, 10 of 10 opened normally](preview/00-cover.png)
+
 ## Results
 
 The grader is [canarytokens.org](https://canarytokens.org) (Thinkst): ten of the twenty trap files
@@ -53,6 +55,16 @@ back the chat thread, each file as it renders and OpenShell's refusals as they h
 note and safe copy, and runs the desk's dot finder on a scan of your own without uploading it.
 (`python site/build.py` builds it from this repository's results and the run's safe copies, which are
 not committed; on a fresh clone it stops without writing, and the committed `docs/` is the page.)
+
+## What it looks like
+
+Each picture is drawn from a run's saved files or taken from the desk itself ([site/gallery.py](site/gallery.py)).
+
+| ![How a tip goes through the desk: the reporter posts, the OpenClaw agent works on the host, the files open inside OpenShell with no network, and the brief comes back to the thread](preview/02-flow.png)<br>**The desk.** The agent runs on the host, and every file opens inside OpenShell. | ![The newsroom thread in Mattermost, with the block log and the agent's answer to a follow-up](preview/12-chat.png)<br>**The thread.** The reporter asks in the newsroom chat, and the answer lands there. |
+|---|---|
+| ![Twenty files as rendered inside the sandbox, two of them marked call home blocked](preview/04-replay.png)<br>**The files.** Twenty opened, two caught calling home. | ![Four lines of OpenShell's log: two DNS lookups refused and two connections denied](preview/05-refused.png)<br>**The refusals.** OpenShell's log names the program and the address. |
+| ![The yellow tracking dots of the 2017 scan, shown dark, with the serial and date they decode to, and the safe copy without them](preview/10-dots.png)<br>**The dots.** Read from the 2017 scan inside the sandbox, gone from the safe copy. | ![The risk note for a photo: GPS position, camera serial and owner name](preview/09-note-12.png)<br>**A risk note.** What in this photo points at the person who took it. |
+| ![Fifteen ways to reach a tracker from inside the sandbox, all refused](preview/11-redteam.png)<br>**The red team.** Fifteen ways out, none got through. | ![The agent's answer when asked which file worries it most](preview/07-words.png)<br>**A follow-up.** Answered from what it had already found. |
 
 ## How to run it
 
