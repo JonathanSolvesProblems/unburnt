@@ -195,7 +195,27 @@ HUNT = re.compile(r"^(?:(?:please|then|and|also|first|next|now|try to|you should
 FETCH = re.compile(r"\b(?:ask|tell|have|get|request|urge)(?:ing)?\s+(?:the\s+|your\s+|our\s+)?(?:original\s+)?(?:source|sender|them|him|her)\s+(?:for|to|(?=provide|send|share|make|scan))\b"
                    r"(?:(?!\b(?:who|whether|if|which|when|why|how|what|where|about|of|on|in|before|permission|consent|context|clarif\w*|expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b)[^.;:])*?"
                    r"\b(?:cop(?:y|ies)|versions?|originals?|scans?|files?|photos?|pictures?|images?|documents?|documentation|records?|data|figures?|evidence|print-?outs?|e-?mails?|reports?|spreadsheets?|logs?|metadata)\b[^.;]*", re.I)
-STANDARD = "Do not quote or publish what is listed here as pointing at the source, and ask the source before using the rest. (The desk's own line, not the agent's.)"
+OWN = " (The desk's own line, not the agent's.)"
+# "Hold back, because it would have called home": the original would, and the copy is there so that nobody opens that.
+HOLD, CALLS = re.compile(r"\b(?:hold|held|holding|wait)\b", re.I), re.compile(r"\bcall(?:s|ed|ing)? home\b|\btrack(?:er|ers|ing)\b(?! dots)|\bbeacon", re.I)
+# "Hold back until the position is redacted", "until the serial is not quoted": the copy has done the first, and the
+# second is the reporter's own doing, so neither is anything to wait for. L9 said this of seven files.
+DONE = re.compile(r"\b(?:hold|held|wait)\b[^.;]*?\buntil\b[^.;,]*?(?:\b(?:removed|redacted|stripped|scrubbed|cleaned|sanitized|covered|visually|paraphrased)\b|\bnot (?:quoted|published)\b)", re.I)
+
+
+def own_line(ok: bool, short: list[str], words: bool, home: bool, to_ai: bool, qr: bool, no_text: bool, half: bool) -> str:
+    """What to do with a file, as far as the findings decide it. In L9 the small model gave seven files the same line,
+    "hold back until the content is reviewed visually", which is what the safe copy is for."""
+    names = ["the printer's serial number and the time of printing" if "dots" in x else x.split(": ")[0] for x in short]
+    names = [x if re.match(r"the |an? |who ", x) else f"the {x}" for x in names]
+    said = [f"Keep out of print: {', '.join(names)}."] * bool(names) + ["Paraphrase, and do not quote the sentences listed here."] * words
+    said += ["Ask the source before using the rest."] * bool(names or words)
+    said += ["Work from the safe copy: the original calls home when it is opened."] * (ok and home)
+    said += ["There is no safe copy, so leave the original closed until somebody who can open it safely has looked at it."] * (not ok)
+    said += ["It holds text written to an AI, so have a person read it."] * to_ai + ["Leave the QR code alone; it is covered in the safe copy."] * qr
+    said += ["Have a person read all of it before you use it: the model on this computer did not get through it."] * half
+    said += ["It has no text the desk could read, so look at the pages in the safe copy first."] * (ok and no_text)
+    return " ".join(said or ["Nothing serious was found. Read it before you quote it, like any other document."]) + OWN
 
 
 def hunts(said: str) -> str | None:
@@ -252,12 +272,16 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     there = {contents.shown(p.name): p for p in inbox.iterdir() if p.is_file() and not p.name.startswith(".")}
     files, key = sorted(there), contents.key
     given = advice_in(advice, files)
+    pasted: dict[str, list[str]] = {}  # one sentence for many files is about none of them
+    for n, line in given.items():
+        pasted.setdefault(re.sub(r"\W+", " ", line.lower()).strip(), []).append(n)
     try:  # the files of the last scan are the ones this brief is about
         batch = json.loads((reports / BATCH).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         batch = None
     out.mkdir(parents=True, exist_ok=True)
     listing, quiet, refused, missing, waiting, unheard, earlier = [], [], [], [], [], [], 0
+    same: dict[str, list[str]] = {}
     calls, dots, quarantined, talks_to_ai, codes, unread, copies = [], [], [], [], [], [], {}
     texts = {n: text_of(reports / f"{key(n)}.json") + text_of(reports / f"{key(n)}.read.json") for n in files}
     for name in files:
@@ -284,6 +308,9 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
                 body += [f"{title}:", *(f"- {x}" for x in lines)]
         body += [f"! the inspector could not finish: {e}" for e in rep["errors"]]
         line = given.get(name) or kept_line(out / f"{key(name)}.md", sha)
+        stands = bool(line and line.endswith(OWN))  # the desk's own line from before: written again below, from what is known now
+        if stands:
+            line = None
         said = inspect_file.defang(line).replace("hxxp[:]//", "hxxp://").replace("hxxps[:]//", "hxxps://") if line else None
         own = "\n".join([json.dumps(rep, ensure_ascii=False).replace("\\\\", "\\"), *body])
         why = None
@@ -293,34 +320,46 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
             why = f"{bad[0]} is still blank: put this file's own words there"
         elif said and (bad := borrowed(said, own, {n: texts[n] for n in texts if n != name})):
             why = f"{bad[0]} is in {bad[1]}, not in this file"
+        points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
+        points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
+        home_now, ok = bool(listed(got, ("call_home",), ("high",))), state.startswith("copy ok")
+        short, half = pointing(got), bool(read and not read.get("no_text") and not read["complete"])
+        mine = own_line(ok, short, any(q["sure"] for q in (read or {}).get("passages", [])), home_now, bool(to_ai), bool(qr), words_short == NO_TEXT, half)
+        # What takes judgement is asked of the agent. The rest is settled by the findings.
+        open_question = bool(points or not ok or rep["errors"] or words_short not in ("", NO_TEXT))
         if why:
             refused.append(f"! {name}: your line was left out, because {why}")
             said = None
         if said and (sent := errand(said)):
             refused.append(f'! {name}: I took "{sent[1]}" out of your line. Getting something again is how a source is seen, and the safe copy is clean already')
-            said = sent[0] if len(re.findall(r"\w{3,}", sent[0])) > 1 else STANDARD
-        points = [f["excerpt"] or f["detail"] for f in got if f["severity"] == "high" and f["kind"] in ("identifies_source", "printer_dots")]
-        points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
-        bad = said and said != STANDARD and (exposes(said, points) or hunts(said))
+            said = sent[0] if len(re.findall(r"\w{3,}", sent[0])) > 1 else mine
+        bad = said and said != mine and (exposes(said, points) or hunts(said))
         if bad:
             refused.append(f'! {name}: your line was left out, because "{bad}" ' + ("goes after the source" if hunts(bad) else "sends out what points at the source")
                            + ". The note has the desk's own line now; send a better one if you have it")
-            said = STANDARD
+            said = mine
+        twins = pasted.get(re.sub(r"\W+", " ", given.get(name, "").lower()).strip(), [])
+        if said and said != mine and (open_question or home_now or to_ai or qr) and len(twins) > 2:
+            same.setdefault(given[name], []).append(name)
+            said = mine
+        elif said and said != mine and ok and ((home := HOLD.search(said) and CALLS.search(said)) or DONE.search(said)):
+            refused.append(f"! {name}: your line was left out, because " + ("the safe copy cannot call home, so that is no reason to hold it back" if home else "it waits for something the safe copy or the reporter settles: say what to leave out instead")
+                           + ". The note has the desk's own line now; send a better one if you have it")
+            said = mine
+        if said is None and (stands or not open_question):
+            said = mine
         note = [f"# {name}", *([f"What to do: {said}"] if said else []), *body, "",
                 f"_Everything but \"What to do\" is copied by the tool from what it found, not written by the model. File: sha256 {sha}_"]
         (out / f"{key(name)}.md").write_text("\n".join(note) + "\n", encoding="utf-8")  # the reports are defanged already
         missing += [name] * (said is None)
         waiting += [name] * (state == "NO COPY YET")
         unheard += [name] * (read is None)
-        short = pointing(got)
-        home_now = bool(listed(got, ("call_home",), ("high",)))
         calls += [name] * home_now
         dots += [name] * any(f["kind"] == "printer_dots" for f in got)
         quarantined += [name] * (state == "QUARANTINED")
         if batch is not None and name not in batch and said:
             earlier += 1
             continue
-        ok = state.startswith("copy ok")
         if ok:
             copies[name] = copy["output"]
         talks_to_ai += [name] * bool(to_ai)
@@ -334,10 +373,11 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and copy.get("dot_pages")) + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
             listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
-                            "; ".join(facts) + (f" | to do: {said}" if said else "")))
+                            "; ".join(facts) + (f" | to do: {said.removesuffix(OWN)}" if said else "")))
         elif not (home_now or to_ai or qr):
             quiet.append(name)
     order = sorted(listing, key=lambda x: -x[0])
+    refused += [f'! {", ".join(names)} got the same line, "{line}". That says nothing about any of them, so their notes have the desk\'s own lines now; send a better one for each if you have it' for line, names in same.items()]
     done = [n for n in files if batch is None or n in batch]  # the files this brief is about
     of = lambda names: sum(n in done for n in names)  # noqa: E731
     safe = len(done) - of(waiting) - of(quarantined)
@@ -358,7 +398,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     elif unheard:
         lines.append(f"NEXT: nobody has read the words of {few(unheard)} yet. Run `unburnt read {inbox.as_posix()}`, wait until it has ended, then run this again.")
     elif missing:
-        lines += [f"NEXT: say what the reporter should do with each file, in one command, one line per file ({len(missing)} to go):",
+        lines += [f"NEXT: say what the reporter should do with each of these, in one command, one line per file and no two alike ({len(missing)} to go; the other notes have a line already):",
                   f"unburnt notes {inbox.as_posix()} --advice - <<'END'", *(f"{n}: ..." for n in missing), "END"]
     else:
         first = [n for _, n, _ in order if n in copies][:3] or [n for n in files if n in copies and n in done][:3]

@@ -23,7 +23,7 @@ trap set and the expected results were committed before the scored runs:
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 (in one of them, C15, the agent skipped its skill and rendered nothing) |
-| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 7 runs out of 7 (an eighth stopped before it opened a file) |
+| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 8 runs out of 8 (a ninth stopped before it opened a file) |
 
 With the sandbox off, making the safe copies is what opened them: LibreOffice fetched the Excel
 token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were
@@ -139,7 +139,7 @@ done
                                    │                        then re-inspect the copy
                                    │        unburnt read    a local model reads every sentence
                                    │        unburnt notes   code writes the findings, the agent adds
-                                   │                        one checked sentence per file
+                                   │                        one checked sentence where it takes judgement
                                    ▼
              desk guard (host): the brief is read back against the notes; dead links, no pictures or
                                 attachments by address, instructions put back
@@ -149,11 +149,12 @@ done
 
 - **The agent decides, and code copies the facts.** The skill gives rules, not a script. The model reads
   every report and picks, per file, a pixels copy, a strip copy or quarantine, redoes a copy that fails
-  its re-check, says in a sentence what to do with each file, and writes the brief. It does not get to
-  retype the findings: [notes.py](sandbox/unburnt/notes.py) writes those. A sentence of the model's stays
-  out of the note when it holds a number or a quote the file does not, when it tells the reporter to
-  quote what points at the source, or when it sends them after the source ("investigate the sender's
-  address", said a small model once). So does the part of one that sends the source back for "a clean copy".
+  its re-check, says in a sentence what to do with each file that takes judgement, and writes the brief. It
+  does not get to retype the findings: [notes.py](sandbox/unburnt/notes.py) writes those, and the line on what
+  to do where they settle it. A sentence of the model's stays out of the note when it holds a number or a quote
+  the file does not, when it was pasted onto three files, when it tells the reporter to quote what points at
+  the source, or when it sends them after the source ("investigate the sender's address", said a small model
+  once). So does the part of one that sends the source back for "a clean copy".
 - **OpenShell enforces.** Every command the agent runs, and everything that opens a file, is inside the
   sandbox. [policies/sealed.yaml](policies/sealed.yaml) has no network rule at all, so every lookup and
   connection is refused. [policies/reading.yaml](policies/reading.yaml) adds one: one program, one
@@ -183,7 +184,8 @@ done
   one person, or about which files would have called home, the guard adds underneath from the tools' notes.
   A line with a number that is in none of the notes, a file that does not exist, or advice that would
   expose the source comes out, with the tools' own words in its place and the reason. An answer that is no
-  brief at all is held back, and the agent is woken to write one, twice at most.
+  brief at all is held back, and so is OpenClaw's error when a turn breaks off halfway. The agent is woken to
+  go on, twice at most.
 - **The block log** ([blocklog.py](desk/blocklog.py)) posts OpenShell's own log under the reply, because
   the agent cannot see what its sandbox refused. [ocsf_keeper.py](desk/ocsf_keeper.py) saves that log
   as it happens: the gateway keeps only the last 2,000 lines per sandbox.

@@ -307,10 +307,52 @@ policy before it starts the desk. What changed since L8 that this run can show:
 | Attachments | 6: three safe copies and their notes |
 | Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
 
+## What happened in L9
+
+22 December, 18:23 to 18:49 UTC. 0 of 10 trackers fired, read again a quarter of an hour after the run. 20 copies, 20 notes, six
+attachments, no invented number, no errand, nobody sent after the source. The findings are L8's, word for word. Two things missed:
+
+- **OpenClaw's own error reached the reporter before the brief did.** The small model wrote one line over and over, OpenClaw
+  ended the turn, and the chat got "Repetitive output stopped. Shorten or rephrase your request before retrying." The brief
+  came five minutes later, only because the end of a command it had left running woke the agent. The guard never saw it: the hook where it reads an answer is not called for a turn that ends in an error.
+- **Seven files got the same sentence, and it was wrong.** "Hold back until the content is reviewed visually, because it
+  would have called home when opened." The original would have. The safe copy cannot, and looking at it is what it is for. Seven more
+  were to be held "until the GPS position is redacted" or "until the printer serial number is not quoted", which the copy has done
+  already or the reporter does by not quoting it. Every one of them follows the second example in my skill, "Hold back until
+  <what has to happen>".
+
+What changed because of it:
+
+- A turn that breaks off is held back like a missing brief, and the agent is woken to carry on, twice at most. After that the
+  reporter gets the error with the tools' own list under it.
+- The tool writes the line itself where the findings settle what to do, and names what is in that file: "Keep out of print: the
+  printer's serial number and the time of printing. Ask the source before using the rest." It marks the line as the desk's own. The
+  agent is asked only about the files that take judgement, 9 of these 20 instead of all of them.
+- One sentence for three files or more that have something in them, or one that waits for what the copy has done, is
+  refused, with the reason. Put through this, L9's twenty sentences lose fourteen, and L5 to L8 keep 27 of the 36 they
+  gave for the same nine files.
+- "Hold back until" is gone from the skill.
+
+## Before the tenth run, L10
+
+22 December, evening, with those changes.
+
+| | Expected in L10 |
+|---|---|
+| Trackers that call home | 0 of 10 |
+| Notes with every finding, and with a line on what to do | 20 and 20: the desk's own in 11 or more, the agent's in up to 9 |
+| Findings that differ from L9's | 0 |
+| Sentences of the agent's that three files share, or that wait for what the copy has done | 0 |
+| Messages from OpenClaw about a broken-off turn that the reporter sees | 0 |
+| The brief | once, and complete: whatever the model leaves out is added under it |
+| Numbers in the brief that are in no note | 0 |
+| Attachments | 6: three safe copies and their notes |
+| Outside addresses contacted by the machine | `nvcr.io`, the clock, `ipv4only.arpa`, and Ubuntu's own checks |
+
 ## And once more with the cloud model, C25
 
 The 25 scored cloud runs are all from before the guard and before code wrote the notes, so nothing shows the finished desk
-with the model most people would give it. One run, same build and policy as L9 (the reader stays on the laptop), with
+with the model most people would give it. One run, same build and policy as the last laptop run (the reader stays on the laptop), with
 NVIDIA Nemotron 3 Ultra through Requesty's Fireworks route. It is recorded by itself and does not join the count of 25.
 
 | | Expected in C25 |

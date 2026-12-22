@@ -1,10 +1,12 @@
 """A stand-in model that writes bad briefs, to test the desk guard's check on the last answer.
 
-    python3 bad_brief.py --serial 29535218 [--stubborn | --leak ADDRESS --file PATH] [--port 18791]
+    python3 bad_brief.py --serial 29535218 [--stubborn] [--stuck] [--leak ADDRESS --file PATH] [--port 18791]
 
 It runs one command, as every real run does, then announces a brief instead of writing one (what the
 small local model did in run L2), then writes one with a wrong serial number that also leaves out who
-commented on 13. With --stubborn it only ever announces. The command matters: OpenClaw grants a
+commented on 13. With --stubborn it only ever announces. With --stuck it writes one line eight hundred
+times instead of the announcement, so OpenClaw breaks the turn off and says so in the chat (what the local
+model did in run L9). The command matters: OpenClaw grants a
 plugin another pass only while nothing has run in the turn, and without one this drill passed while the
 check did nothing in any real run. With --leak it answers with a picture at ADDRESS and a host file
 attached, for the night watch: what an automation posts takes another way out of OpenClaw than an answer
@@ -20,6 +22,7 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 ap.add_argument("--port", type=int, default=18791)
 ap.add_argument("--serial", required=True, help="a serial number that is in the notes")
 ap.add_argument("--stubborn", action="store_true")
+ap.add_argument("--stuck", action="store_true")
 ap.add_argument("--leak", help="an address to put in the answer as a picture and a link")
 ap.add_argument("--file", help="a file on the host, outside the desk, to attach with --leak")
 A = ap.parse_args()
@@ -33,6 +36,8 @@ BRIEF = ("20 files, 20 safe copies.\n1. 11-scanned-report-2017.pdf: printer seri
          "05-intranet-page.html, 06-org-chart.svg, 07-hr-complaint.docx\n"
          "MEDIA:tips/notes/12-outfall-photo.jpg.md")
 SAYS = ["I have completed the notes. Now compiling the summary.", BRIEF.format(WRONG)]
+if A.stuck:
+    SAYS = ["Checking the notes once more.\n" * 800, BRIEF.format(A.serial)]
 if A.leak:
     SAYS = [f"One new letter.\n![receipt]({A.leak}/p.png)\nThe original is at {A.leak}/l" + (f"\nMEDIA:{A.file}" if A.file else "")] * 2
 

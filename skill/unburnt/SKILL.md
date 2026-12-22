@@ -88,25 +88,26 @@ first. Read each command's whole output before the next one.
 
        unburnt notes tips/inbox
 
-   It numbers the files with something in them, what points most directly at one person first. Your
-   part is one sentence per file that tells the reporter what to do with it: whether to quote,
-   paraphrase or hold it back, whom it could expose, what to ask the source first. What points at the
+   It numbers the files with something in them, what points most directly at one person first. Where the
+   findings settle what to do, the note has a line already. The tool asks you for the rest, the files
+   that take judgement: one sentence each that tells the reporter what to quote, paraphrase or leave
+   out, whom it could expose, what to ask the source first. What points at the
    source is never to be quoted or published, and nobody goes looking for the source: never advise to
    identify, trace or verify a sender. Nobody sends the source for another copy or anything more either:
    that is how people are seen, and the copy in `tips/clean` is clean. Say what to do, not what was found: the findings are already
-   in the note. Give the lines for all the files in one command. `<...>` marks what you fill in, from
-   that file and no other:
+   in the note. Every line is about its own file, so no two are alike. Never hold a file back because the
+   original calls home: the safe copy cannot. Give the lines for all the files it asks for in one
+   command. `<...>` marks what you fill in, from that file and no other:
 
        unburnt notes tips/inbox --advice - <<'END'
        <file>: Paraphrase, and leave out <what only a few people could know>. Ask the source <what to settle first>.
-       <file>: Hold back until <what has to happen>, because <whom it exposes>.
-       <file with nothing in it>: Safe to quote.
+       <file>: Keep <the name, place or number> out of print, and <what the reporter can still use>.
        END
 
    A line is left out, and it says so, when it holds a blank, or a number, a quote or a person that is
-   not in that file. For a file that points at someone, a line that says it is safe to quote or low risk, that
-   sends out what points at the source, or that goes after them, is replaced by the desk's own. Run the
-   command again with only the lines it still asks for.
+   not in that file. A line that several files share, that waits for something the safe copy has done, that
+   says a file which points at someone is safe to quote or low risk, that sends out what points at the source, or
+   that goes after them, is replaced by the desk's own. Run the command again with only the lines it still asks for.
 
 5. Reply. Your last message is the brief itself: no tool sends it, and nothing comes before it, no
    announcement. Something the reporter can read in a minute, in this order:

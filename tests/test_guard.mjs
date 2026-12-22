@@ -339,7 +339,7 @@ test("an answer in the chat goes through both hooks and is mended once", async (
   const out = send(wrong);
   assert.equal(await post(out), out);
   turn("Now compiling the summary.");
-  assert.equal(await post("The model did not answer."), "The model did not answer.");
+  assert.equal(await post("Good morning."), "Good morning.");
 });
 const LINES = ["4 files, 3 safe copies.", "1. 12-photo.jpg: taken at 45.4215, -75.6972. Leave the place out.", "2. 11-scan.pdf: printer serial 29535218. Do not print the serial.",
   "07-hr.docx: would have called home. Paraphrase it.", "b1.txt: no safe copy, quarantined.", "", "MEDIA:tips/clean/01.pdf"].join("\n");
@@ -409,13 +409,40 @@ test("an agent that cannot be woken still gets its brief out, with the mistake n
   turn(wrong);
   assert.match(send(wrong), /could not get this brief right: 29535219/);
 });
-test("when the second try ends in an error, the reporter gets the tools' list", async () => {
-  const { turn, send } = await plugged(writtenUp()), wrong = "Now compiling the summary.";
+const BROKE = "Repetitive output stopped. Shorten or rephrase your request before retrying.";
+test("a turn that breaks off is taken up again twice, then the reporter gets the tools' list", async () => {
+  const ws = writtenUp(), { turn, send, post, woken } = await plugged(ws), error = { isError: true }, wrong = "Now compiling the summary.";
+  fs.writeFileSync(path.join(ws, "tips/reports/digest.txt"), "4 files: 3 safe copies ready\nNEXT: the brief");
   turn(wrong);
   assert.equal(send(wrong), null);
-  const out = send("The model did not answer.", { runId: "other", payload: { isError: true } });
-  assert.match(out, /^The model did not answer\./);
-  assert.match(out, /I held back the agent's answer/);
+  assert.equal(send(BROKE, { runId: "x1", payload: error }), null);
+  assert.equal(send(BROKE, { runId: "x1", payload: error }), null, "the same error twice is one turn");
+  assert.equal(send("The model did not answer.", { runId: "x2", payload: error }), null);
+  assert.equal(woken.length, 3);
+  assert.match(woken[1].said, /^Desk check: your last turn broke off before you had answered \("Repetitive output stopped\..*carry on with the skill/);
+  const out = send(BROKE, { runId: "x3", payload: error });
+  assert.match(out, /^Repetitive output stopped\..*\n\n_Desk guard: the agent broke off before it had finished\. Its notes and safe copies.*\n4 files: 3 safe copies ready$/s);
+  assert.equal(await post(out), out, "and the second hook leaves that as it is");
+  turn(BRIEF);
+  assert.equal(send(BRIEF), BRIEF, "a brief that comes after all is a brief");
+});
+test("what is not a turn that broke off goes out as it is", async () => {
+  const { turn, send, post, woken } = await plugged(writtenUp()), error = { isError: true };
+  turn(BRIEF);
+  assert.equal(send("\u26a0\ufe0f Exec failed: exit 1", { payload: error }), "\u26a0\ufe0f Exec failed: exit 1", "a tool's error, in a turn that did answer");
+  assert.equal(send(BRIEF), BRIEF);
+  assert.equal(send("\u2699\ufe0f Agent was aborted.", { runId: "y", payload: error }), "\u2699\ufe0f Agent was aborted.", "the reporter stopped it");
+  assert.equal(send("The model wrote: Repetitive output stopped.", { runId: "z" }), "The model wrote: Repetitive output stopped.");
+  assert.equal(woken.length, 0);
+  const night = await post(BROKE, { key: "agent:desk:cron:7:run:1" });
+  assert.match(night, /^Repetitive output stopped.*\n\n_Desk guard: the agent broke off before it had finished\._$/s, "nothing wakes the night watch, and this brief had gone out");
+  assert.equal(woken.length, 0);
+});
+test("a tool's error does not take the note that was meant for the brief", async () => {
+  const { turn, send } = await plugged(writtenUp()), short = BRIEF.replace(/ b1.*/, "");
+  turn(short);
+  assert.equal(send("\u26a0\ufe0f Exec failed", { payload: { isError: true } }), "\u26a0\ufe0f Exec failed");
+  assert.match(send(short), /the agent left this out/);
 });
 test("a brief that failed in one conversation does not mark another's reply", async () => {
   const { turn, send } = await plugged(writtenUp(), { wakes: false }), night = "agent:desk:cron:1", chat = "agent:desk:mattermost:2";

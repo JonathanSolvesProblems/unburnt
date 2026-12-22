@@ -139,13 +139,46 @@ with tempfile.TemporaryDirectory() as td:
         check(f"advice that {'hunts' if bad else 'leaves alone'} the source: {line[:44]}", bool(notes.hunts(line)) == bad, notes.hunts(line))
     d = run("12: Quote; the owner is a public person.\n01: Identify the sender first.\n11: Quote only the copy.")
     n = note("12-outfall-photo.jpg")
-    check("a line that sends the source out is replaced by the desk's own", notes.STANDARD in n and "public person" not in n + note("01-minutes.docx")
-          and notes.STANDARD in note("01-minutes.docx") and "goes after the source" in d and "sends out what points" in d, d)
+    check("a line that sends the source out is replaced by the desk's own", "What to do: Keep out of print: the GPS position where the photo was taken, " in n and "public person" not in n
+          and "What to do: Paraphrase, and do not quote the sentences listed here. Ask the source before using the rest. Work from the safe copy: the original calls home when it is opened. (The desk's" in note("01-minutes.docx") and "goes after the source" in d and "sends out what points" in d, d)
     check("and is not asked for again", "12-outfall-photo.jpg: ..." not in d and "12-outfall-photo.jpg: your line" not in run(), d)
     check("the list says the copy has no dots", "the dots are gone from the safe copy" in d, d)
     run("12: Keep the original locked away: it gives the spot, 45.4215.")
     check("a file with no copy is on a line of its own", "No safe copy, so you have to decide: 02-bad.pdf, 03-broken.pdf, 04-unchecked.pdf" in d, d)
+    check("the desk's own line names what the dots say", "What to do: Keep out of print: the printer's serial number and the time of printing. Ask" in note("11-scan.pdf") or notes.OWN not in note("11-scan.pdf"), note("11-scan.pdf"))
     check("a better line takes its place", "What to do: Keep the original" in note("12-outfall-photo.jpg"), note("12-outfall-photo.jpg"))
+
+    # L9: one sentence pasted onto seven files, a file held back for what only its original does, or for what the copy has done.
+    for n, kind in (("21-a.docx", "call_home"), ("22-b.docx", "call_home"), ("23-c.docx", "call_home"), ("24-d.docx", "identifies_source"), ("25-e.txt", None), ("26-f.txt", None), ("27-g.txt", None), ("28-h.pdf", "qr_code")):
+        put(n, [finding(kind, "high", "name of a person who edited or commented" if kind == "identifies_source" else "template", "Ann Other" if kind == "identifies_source" else f"hxxp://t{n[:2]}[.]example/")] if kind else [], copy=ok(f"{n}.pdf"),
+            read={"complete": True, "error": "", "passages": []})
+    d = run()
+    check("only the files that take judgement are asked for", [n for n in ("21-a.docx", "24-d.docx", "25-e.txt", "28-h.pdf") if "What to do:" not in note(n)] == ["24-d.docx"], note("24-d.docx"))
+    check("the others have the desk's own line", "What to do: Work from the safe copy: the original calls home when it is opened. (The desk's own line" in note("21-a.docx")
+          and "What to do: Nothing serious was found." in note("25-e.txt") and "What to do: Leave the QR code alone; it is covered in the safe copy." in note("28-h.pdf"), note("28-h.pdf"))
+    put("29-i.txt", copy=ok("29-i.txt.pdf"), read={"complete": False, "error": "the reader stopped", "passages": []})
+    run()
+    check("a file nobody read to the end is asked for", "What to do:" not in note("29-i.txt"), note("29-i.txt"))
+    run("29-i.txt: Identify the sender first.")
+    check("and the desk's own line says a person has to read it", "What to do: Have a person read all of it" in note("29-i.txt"), note("29-i.txt"))
+    same = "Hold back until the content is reviewed, because of what it holds."
+    d = run("".join(f"{n}: {same}\n" for n in ("21-a.docx", "22-b.docx", "23-c.docx", "24-d.docx")) + "".join(f"{n}: Safe to quote.\n" for n in ("25-e.txt", "26-f.txt", "27-g.txt")))
+    check("one line for four files is about none of them", same not in note("21-a.docx") + note("24-d.docx") and "21-a.docx, 22-b.docx, 23-c.docx, 24-d.docx got the same line" in d
+          and "Keep out of print: the name of a person who edited or commented." in note("24-d.docx"), d)
+    check("files with nothing in them can share one", all("What to do: Safe to quote." in note(n) for n in ("25-e.txt", "26-f.txt", "27-g.txt")), note("25-e.txt"))
+    for said, reason in (("Hold back, because it would have called home when opened.", "the safe copy cannot call home"), ("Hold back until the name is removed.", "it waits for something"),
+                         ("Hold back until the serial number is not quoted, because it reveals equipment.", "it waits for something"), ("Hold back until the sentence is paraphrased.", "it waits for something")):
+        d = run(f"24-d.docx: {said}")
+        check(f"nothing to wait for: {said[:52]}", said not in note("24-d.docx") and reason in d and "24-d.docx: ..." not in d, d)
+    for said in ("Hold back until the board meeting, because it names Ann Other.", "Paraphrase, and leave out Ann Other. Ask the source who else commented.", "Hold it back until the source has said who else had it."):
+        run(f"24-d.docx: {said}")
+        check(f"a line about this file stays: {said[:44]}", f"What to do: {said}" in note("24-d.docx"), note("24-d.docx"))
+    (tips / "reports" / "24-d.docx.clean.json").unlink()
+    run("24-d.docx: Hold back, because it called home.")
+    check("with no safe copy, holding it back is right", "What to do: Hold back, because it called home." in note("24-d.docx"), note("24-d.docx"))
+    for n in ("21-a.docx", "22-b.docx", "23-c.docx", "24-d.docx", "25-e.txt", "26-f.txt", "27-g.txt", "28-h.pdf", "29-i.txt"):
+        for p in (tips / "inbox" / n, tips / "reports" / f"{n}.json", tips / "reports" / f"{n}.read.json", tips / "reports" / f"{n}.clean.json", tips / "notes" / f"{n}.md"):
+            p.unlink(missing_ok=True)
 
     # the next night: two files done before, one new, and one new file under an old name
     put("06-new.txt", copy=ok("06-new.unburnt.txt", "strip"))

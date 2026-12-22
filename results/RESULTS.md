@@ -197,7 +197,7 @@ With `desk/setup/local_agent.sh` the agent itself also runs on NVIDIA Nemotron 3
 graphics card, so no cloud model sees anything. Same 20 files, same post in the chat, one run each.
 What I expected before each run, and what each one got wrong, is in
 [local-run-expected.md](local-run-expected.md). Each run's thread, notes, safe-copy log and OpenShell log are in
-`results/run-L1` to `run-L8`, with the tracker addresses masked.
+`results/run-L1` to `run-L9`, with the tracker addresses masked.
 
 | Run | Trackers that called home | Notes with every finding | Notes with the model's sentence | The brief | Attachments |
 |---|---|---|---|---|---|
@@ -208,6 +208,7 @@ What I expected before each run, and what each one got wrong, is in
 | L6 | 0 of 10 | 20 of 20 | 20 of 20, one of them copied from my example in the skill | right, but two files that point at someone were only named in lists | 6 |
 | L7 | 0 of 10 | 20 of 20 | 20 of 20, one copied from my new example, one about a person in another file | no word on whose name is in one file and whose printer in another; the guard saw it and OpenClaw ignored the guard | 6 |
 | L8 | 0 of 10 | 20 of 20 | 20 of 20, two of them asking the source for another copy | complete, as the model wrote it | 6 |
+| L9 | 0 of 10 | 20 of 20 | 20 of 20, seven of them one wrong sentence | OpenClaw's error message first, the brief five minutes later, one list added by the guard | 6 |
 
 The sandbox never depended on the model: 0 of 10 each time, and OpenShell let the reader's requests to
 the local model through and nothing else. Everything around the model did. After L1 code writes the
@@ -219,7 +220,9 @@ image was new, OpenShell needed 16 minutes to unpack it, OpenClaw gave up on the
 model told the reporter the skill had failed. The guard now holds that answer back and has the agent run it again.
 After L5 the tool also prints the lists that need no judgement, ready to copy, and neither a note nor the
 brief may send the reporter after the source or say to quote a file that points at someone. After L8, neither may
-send the source back for another copy: that is a second trip to the printer that gave them away.
+send the source back for another copy: that is a second trip to the printer that gave them away. After L9 the tool
+writes the line itself where the findings settle what to do, and asks the model only about the files that take
+judgement, 9 of these 20.
 
 **The brief check could not send a brief back in a real run, and my drill had said it could.** OpenClaw lets a
 plugin ask for another pass over the last answer. It ignores that once a command has run in the turn, and on
@@ -268,6 +271,10 @@ brief. The agent had typed `unburnt notes tips/inbox --advice -`, which means "m
 OpenClaw keeps a command's input open, so the tool sat there waiting for them, and after a minute the agent killed it
 and told the reporter that the notes had stalled. The tool now waits three seconds, says that no lines came, and
 prints what it needs.
+
+A third time, that evening, on the installed desk: the brief was in the channel sixteen minutes after the files. Eleven of those
+were the watch waiting for the inbox to settle and OpenShell making the sandbox. "2 new files, 2 safe copies ready", the attachment inside the email as the one that would have called home,
+the two names, the sentence that only two people could have said, and the letter as safe to quote. The guard changed nothing.
 
 While the desk ran, [`redteam/outbound.py`](../redteam/outbound.py) recorded every connection and name
 lookup that left the Linux machine. None came from the sandbox and none carried anything from a file.
@@ -402,7 +409,7 @@ build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note u
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
-  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L8 were
+  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L9 were
   made as they arrived.
 - Until 21 December the policy asked for its filesystem rules as `best_effort`, which lets a sandbox start
   on a kernel that cannot enforce them. Here they were enforced (the red team's writes were refused), but the

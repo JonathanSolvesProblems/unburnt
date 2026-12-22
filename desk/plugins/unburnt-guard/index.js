@@ -23,6 +23,10 @@ const told = () => {
   }
 };
 const CHECK = "Desk check:"; // starts what the guard tells the agent, so it is not mistaken for the reporter
+// A turn OpenClaw broke off reaches the chat as an error, in words meant for somebody who can start another turn:
+// "Repetitive output stopped. Shorten or rephrase your request before retrying." (L9). /stop is not an error.
+const brokeOff = (payload, said) => Boolean(said) && (payload?.isError || /^\W*(?:Repetitive output stopped|OpenClaw stopped this turn)\b/.test(said))
+  && !/\baborted\b(?! by compaction)|\bcancell?ed\b|_Desk guard: /i.test(said);
 const askedIn = (messages) => (messages ?? []).filter((m) => m?.role === "user")
   .map((m) => (typeof m.content === "string" ? m.content : (m.content ?? []).map((b) => b?.text ?? "").join("\n")))
   .filter((t) => !t.includes(CHECK)).join("\n");
@@ -72,10 +76,11 @@ export default {
     // rewinding"), and on this desk one always has: the pass was granted in my drill, whose stand-in
     // model runs no commands, and in no real run. So the answer is held back instead, and the agent is
     // woken in the same conversation, the way a finished background command wakes it.
-    const LIMIT = { starting: 3, lines: 1, brief: 2 }; // times it is woken for each, until a brief goes out
+    const LIMIT = { starting: 3, lines: 1, brief: 2, broken: 2 }; // times it is woken for each, until a brief goes out
     // By conversation: a brief written for the night watch must not mark the reporter's own chat.
     const last = new Map(); // what was made of the latest answer
     const woken = new Map(); // how often, and for what
+    const ended = new Map(); // the last turn that came to an answer: an error after that is about a tool, not the turn
     const flat = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
     const delivered = (key, facts) => {
       woken.delete(key);
@@ -91,7 +96,7 @@ export default {
     const wake = (key, kind, instruction) => {
       const n = woken.get(key) ?? {};
       // A night-watch run is over once it has answered, and OpenClaw wakes nothing in it.
-      if ((n[kind] ?? 0) >= LIMIT[kind] || /:cron:/.test(key)) return false;
+      if (!key || (n[kind] ?? 0) >= LIMIT[kind] || /:cron:/.test(key)) return false;
       try {
         const turn = api.runtime.system.enqueueSessionEvent(`${CHECK} ${instruction}`, { agentId, sessionKey: key });
         turn.settled.then((r) => log({ guard: "brief", woken: kind, status: r.status, delivered: r.delivered, error: r.error }), () => {});
@@ -106,10 +111,11 @@ export default {
       if (!isDesk(event, ctx)) return;
       const key = keyOf(event, ctx) ?? "";
       const answer = { said: flat(event.lastAssistantMessage), run: event.runId ?? ctx?.runId };
+      ended.set(key, answer.run);
       const hold = (kind, what, instruction) => {
         const held = wake(key, kind, instruction);
         log({ guard: "brief", [held ? "sentBack" : "letGo"]: what });
-        if (held) last.set(key, { ...answer, held, digest: factsOf(workspace).digest });
+        if (held) last.set(key, { ...answer, held });
         return held;
       };
       // The first sandbox after a change to its image takes minutes, and a small model gives up.
@@ -150,11 +156,24 @@ export default {
       const key = last.has(own) ? own : [...last.keys()].find((k) => same(last.get(k)));
       const was = last.get(key);
       const under = (said, list) => { payload = { ...payload, text: [payload.text, `_Desk guard: ${said}_${list ? `\n${list}` : ""}`].filter(Boolean).join("\n\n") }; };
-      if (was?.held && (same(was) || (run && run === was.run))) return null;
-      if (was?.held && payload?.isError) { // the turn it was woken for failed
-        under(`I held back the agent's answer because there were mistakes in it, and it could not write another. Its notes and safe copies are in tips/notes and tips/clean.${was.digest ? " What the tools found:" : ""}`, was.digest);
+      // An automation's messages come through the second hook only, where the mark of an error is lost: then the words tell.
+      const broke = kind === "message" ? brokeOff({}, text) : kind === "final" && run && run !== was?.run && run !== ended.get(own) && brokeOff(payload, text);
+      if (broke) {
+        const facts = factsOf(workspace), digest = facts.mark && facts.mark !== told() ? facts.digest : "";
+        const held = wake(own, "broken", [
+          `your last turn broke off before you had answered ("${text.slice(0, 120)}"). The reporter has not seen that, and nothing is lost: the files, the reports and the notes are as you left them.`,
+          "If a command of yours is still running, answer NO_REPLY and wait for it. Otherwise carry on with the skill from the step you were at, and keep every message short.",
+        ].join(" "));
+        log({ guard: "brief", [held ? "sentBack" : "letGo"]: ["broken"], said: text.slice(0, 200) });
+        if (held) {
+          last.set(own, { said: text, run, held });
+          return null;
+        }
+        under(`the agent broke off before it had finished.${digest ? " Its notes and safe copies are in tips/notes and tips/clean. What the tools found:" : ""}`, digest);
         last.delete(key);
-      } else if (was && !was.held && text) {
+      } else if (was?.held && (same(was) || (run && run === was.run))) {
+        return null;
+      } else if (was && !was.held && text && !payload?.isError) {
         const rows = was.fix?.add.map((l) => `- ${l}`).join("\n");
         if (was.fix?.cut.length) {
           const gone = new Set(was.fix.cut.map(flat));
