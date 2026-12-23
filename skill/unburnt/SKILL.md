@@ -65,7 +65,7 @@ first. Read each command's whole output before the next one.
 
    - **strip**: only when the file has no high finding at all and the reporter needs the
      original format (a spreadsheet to sort, a text to quote), or for a photo whose only
-     problem is its metadata. Keeps the layout, removes metadata.
+     problem is its metadata. A spreadsheet comes back as a new workbook with the cells it shows.
 
          unburnt clean --mode strip --out tips/clean tips/inbox/<file> tips/inbox/<file> ...
 

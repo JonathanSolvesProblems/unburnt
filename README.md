@@ -139,7 +139,7 @@ pip install idna numpy opencv-python pillow pymupdf
 for t in defang dots reader ordinary inbox_watch; do python tests/test_$t.py; done
 node --test tests/test_guard.mjs                 # the guard and the brief check
 python3 tests/test_blocklog.py                   # Linux or WSL
-for t in notes contents outlook evasions marks clues; do  # files inside files, hidden addresses and marks, names and dates,
+for t in notes contents outlook evasions marks clues names; do  # files inside files, hidden addresses and marks, names and dates,
   docker run --rm --network none -v "$PWD:/repo" -w /repo --entrypoint /opt/unburnt/bin/python3 \
     unburnt-sandbox:dev tests/test_$t.py         # with the sandbox's own tools
 done
@@ -154,7 +154,7 @@ done
                                    │      OpenShell sandbox: no network, or one route to a local model
                                    │        unburnt scan    inspect each file
                                    │        unburnt clean   pixels: render, mask dots and QR, rebuild
-                                   │                        strip: MAT2, only when nothing is active
+                                   │                        strip: same format, only when nothing is active
                                    │                        then re-inspect the copy
                                    │        unburnt read    a local model reads every sentence
                                    │        unburnt notes   code writes the findings, the agent adds
@@ -171,6 +171,8 @@ done
   file that takes judgement, decides what the reporter hears first, and answers what they ask next. It does
   not get to retype the findings: [notes.py](sandbox/unburnt/notes.py) writes those, and the line on what to
   do where they settle it, and lays out a brief from both that the model sends as it stands or says better.
+  Text, pictures and PDFs can keep their format, and a spreadsheet comes back as a new workbook with the cells it
+  shows. Word files, slides, web pages and emails always become pixels, whatever the model picked.
   A strip copy that fails its re-check is made again as pixels, and one that fails that too is quarantined,
   by code. A sentence of the model's stays out of the note when it holds a number or a quote the file does
   not, when it was pasted onto three files, when it tells the reporter to quote what points at the source,
@@ -238,7 +240,8 @@ done
   tracker built for one target could use a reference these renderers treat differently; the
   sandbox still stops it from reaching out, but the note might not name it.
 - **Pixels copies lose text.** A pixels copy is an image of each page: safe to open and to publish,
-  not searchable. Strip copies keep text but are only made when nothing active was found.
+  not searchable. Strip copies keep text but are only made when nothing active was found, and a sheet's copy
+  holds values: no formulas, comments or charts.
 - **The small model on a laptop can lose its place.** No tracker got out in any of those runs, but in two of
   them (L2 and L11) the reporter got no usable brief, and one more never opened a file. The guard now holds
   such an answer back and tells the agent which step it skipped. After three tries the answer goes out with a line saying nothing checked it.

@@ -481,6 +481,25 @@ clean. The agent has chosen that kind of copy for PDFs in recorded runs (`b3` an
 
 [`tests/test_clues.py`](../tests/test_clues.py) holds the cases of the last two reviews.
 
+**A seventh review found names in the copies I had called clean.** The agent can ask for a copy in the file's own format, with the metadata taken
+out. The reviewer hid a name in a workbook's record of the OneDrive folder it was saved in, and in the one of who shared it. The desk reported
+neither, said "Nothing serious found", and handed back a copy with the name in it. Copies made of pixels were clean. The skill already said that Office
+files get pixels, but in 26 recorded runs the agent asked for the other kind for a Word file, and nothing stopped it. Now:
+
+- Code decides which files may keep their format: plain text, pictures, and PDFs without words nobody can see. Word files, slides, web pages and
+  emails always become pixels.
+- A spreadsheet that has to be sorted is built again as a new workbook, from the cells that show. Hidden sheets, rows and columns, formulas and
+  everything else a workbook keeps do not come along, so there is no list of places to forget one from.
+- The desk now reports in the original: the folder a workbook was saved in, on a company's server or OneDrive too; who shared or refreshed it;
+  hidden rows and slides, and the sheets Excel's own menu does not list; words a Word file keeps that no page shows; who signed a PDF or a Word
+  file, from the certificate; white words on a white page; what a PDF said before its last change; the people in a calendar entry; the messages in a
+  mailbox.
+- 16 of 218 ordinary public PDFs turned out to have words in white on white. Most are a printing office's own stamp, with the
+  name of the file and its folder.
+
+[`tests/test_names.py`](../tests/test_names.py) holds these. In the scored runs none of this played a part: on the 20 files the new checks find
+nothing the old ones did not.
+
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this

@@ -16,6 +16,7 @@ import hashlib
 import html
 import io
 import lzma
+import mailbox
 import os
 import re
 import tarfile
@@ -95,7 +96,7 @@ def office_zip(p: Path) -> str | None:
 
 def kind(p: Path, mime: str) -> str | None:
     end = p.suffix.lower()
-    if end == ".zip":
+    if end == ".zip" or end == ".mbox" or mime == "application/mbox":
         return "archive"
     if is_outlook(p, mime):
         return "email"
@@ -123,6 +124,11 @@ def _packed(p: Path) -> str | None:
 
 
 def of_archive(p: Path) -> list[Piece]:
+    if not is_zip(p) and p.open("rb").read(5) == b"From ":  # a mailbox: one message after the other
+        box = mailbox.mbox(p, create=False)
+        if len(box) > MOST:
+            raise ValueError(f"more than {MOST} messages in one mailbox")
+        return [Piece(f"message {n + 1}.eml", box.get_bytes(k)) for n, k in enumerate(box.keys())]
     how = None if is_zip(p) else _packed(p)
     if how == "tar":
         out, total = [], 0

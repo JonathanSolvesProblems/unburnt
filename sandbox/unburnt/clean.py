@@ -466,6 +466,55 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
             "sha256": hashlib.sha256(out.read_bytes()).hexdigest()}
 
 
+# The kinds of file whose copy can stay in the format it came in, because what is left in it can be listed. A Word
+# file, a slide deck, a web page or an email has more places for a name than anybody has listed: in a review on 22
+# December, stripped workbooks kept the folder they were saved in, the name of who shared them and a hidden sheet.
+LETTERS = ("text/plain", "text/csv", "text/tab-separated-values", "text/markdown")
+CONTAINERS = ("libmat2.office", "libmat2.web", "libmat2.epub", "libmat2.archive")
+
+
+def cells(src: Path, out: Path) -> str:
+    """A spreadsheet that can still be sorted: a new workbook with what the old one shows, which is the cells of the
+    sheets, rows and columns that are not hidden, as values. Nothing else is taken over, so nothing else can leak."""
+    import openpyxl
+    from openpyxl.styles.numbers import is_date_format
+
+    old, sums = (openpyxl.load_workbook(src, data_only=how, keep_links=False) for how in (True, False))
+    new = openpyxl.Workbook()
+    new.remove(new.active)
+    new.properties.creator = None
+    for ws in old.worksheets:
+        if ws.sheet_state != "visible":
+            continue
+        if ws.sheet_format.zeroHeight:
+            raise RuntimeError("this workbook hides every row it does not name")
+        sheet, formulas = new.create_sheet(marks.without(ws.title)[0]), sums[ws.title]
+        shut = {n for d in ws.column_dimensions.values() if d.hidden or d.width == 0 for n in range(d.min or 0, (d.max or 0) + 1)}
+        for row in ws.iter_rows():
+            line = ws.row_dimensions[row[0].row]
+            if line.hidden or line.height == 0:
+                continue
+            for c in row:
+                if c.column in shut:
+                    continue
+                if c.value is None:
+                    if formulas.cell(c.row, c.column).data_type == "f":
+                        raise RuntimeError("a formula in this workbook was saved without its result")
+                    continue
+                to = sheet.cell(c.row, c.column, c.value)
+                if isinstance(c.value, str):
+                    to.value, to.data_type = marks.without(c.value)[0], "s"  # also when it starts with "=": it is text
+                elif not re.search(r"[^\W\d_]{3,}", " ".join(re.findall(r'"([^"]*)"', c.number_format))) or is_date_format(c.number_format):
+                    to.number_format = re.sub(r'"[^"]*"', lambda m: "" if re.search(r"[^\W\d_]{3,}", m[0]) else m[0], c.number_format)
+        for name, d in ws.column_dimensions.items():
+            if not d.hidden and d.width and name in sheet.column_dimensions:
+                sheet.column_dimensions[name].width = d.width
+    if not any(ws.max_row > 1 or ws["A1"].value is not None for ws in new.worksheets):
+        raise RuntimeError("this workbook shows no cells")
+    new.save(out)
+    return "a new workbook with the cells this one shows, as values; no formulas, comments, charts or hidden sheets, rows or columns"
+
+
 def strip(src: Path, out_dir: Path) -> dict:
     """MAT2's library, in this process. The mat2 command starts a process pool, which needs
     POSIX semaphores, and those live in /dev/shm, which the desk's policy does not make writable."""
@@ -478,9 +527,14 @@ def strip(src: Path, out_dir: Path) -> dict:
         shutil.copyfile(src, tmp)  # contents only: no timestamps or owner carried over
         activity("render_start", src, mode="strip")
         try:
-            parser, mime = parser_factory.get_parser(str(tmp))
-            if parser is None or mime in ("text/plain", "text/csv"):
-                if not (mime or "").startswith("text/"):
+            parser, mime = (None, None) if tmp.suffix.lower() in (".xlsx", ".xlsm") else parser_factory.get_parser(str(tmp))
+            if mime is None and tmp.suffix.lower() in (".xlsx", ".xlsm"):
+                out = out_dir / copy_name(src, ".xlsx")
+                how = cells(tmp, out)
+            elif parser is not None and (type(parser).__module__ in CONTAINERS or mime == "image/svg+xml"):
+                raise RuntimeError(f"a file of this kind has too many places for a name to be left in ({mime})")
+            elif parser is None or mime in LETTERS:
+                if mime not in LETTERS:
                     raise RuntimeError(f"mat2 has no cleaner for this file type ({mime})")
                 text = inspect_file.decoded(tmp.read_bytes())
                 text, gone = marks.without(text)

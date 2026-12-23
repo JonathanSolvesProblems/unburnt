@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import bisect
+import contextlib
 import email
 import email.policy
 import hashlib
@@ -34,8 +35,10 @@ UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*(?:@SSL)?(?:@\d+)?\\[^\s\"'<
 # In raw bytes, compressed streams throw up "\\F\..." by chance: there, a host of two or more
 # characters and a share name of printable ASCII.
 UNC_RAW_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9.-]{1,252}(?:@SSL)?(?:@\d+)?\\[A-Za-z0-9$._-][\x21-\x7e]*", re.I)
-# A folder named after an account. /home/ is also a page on many web sites, and Public is everybody's.
-PATH_USER_RE = re.compile(r"(?:[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/]|(?:(?<=file://)|(?<![\w.:/%-]))/(?:home|Users)/)"
+# A folder named after an account: on the computer itself, on the drive or the server a company keeps them on, and in
+# OneDrive. /home/ is also a page on many web sites, and Public is everybody's.
+PATH_USER_RE = re.compile(r"(?:[A-Za-z]:[\\/](?:Users|Documents and Settings|Homes?|Profiles?)[\\/]|\\\\[\w.-]+\\(?:users?|homes?|homedirs?|profiles?|userdata)\$?\\|"
+                          r"https?://[\w-]+\.sharepoint\.com/(?::\w:/\w/)?personal/|(?:(?<=file://)|(?<![\w.:/%-]))/(?:home|Users)/)"
                           r"(?!(?:Public|Default(?: User)?|All Users|Shared|username|user)\b)(?:[^\\/\r\n\t\"'<>|:*?]{1,40}(?=[\\/])|[^\\/\s\"'<>|:*?]+)", re.I)
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -579,6 +582,23 @@ def sharepoint(r: Report, where: str, people: str) -> None:
             person(r, where, "the name of a person SharePoint recorded with this file", who)
 
 
+def signers(r: Report, where: str, der: bytes, how: str) -> None:
+    """Who signed a file, as the certificate in the signature says it. The companies that vouch for a signer are in
+    there too, each as the issuer of the next: the signer is the one who vouches for nobody."""
+    certs = [der]
+    if how == "pkcs7":
+        certs = re.findall(rb"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", run(["openssl", "pkcs7", "-print_certs", "-inform", "DER"], 30, input=der).stdout, re.S)[:8]
+    subjects, issuers = [], []
+    for cert in certs:
+        said = run(["openssl", "x509", "-inform", "PEM" if how == "pkcs7" else "DER", "-noout", "-subject", "-issuer", "-nameopt", "sep_multiline,utf8,-esc_msb"], 30, input=cert).stdout.decode("utf-8", "replace")
+        whose, _, by = said.partition("issuer=")
+        subjects.append(whose.removeprefix("subject="))
+        issuers.append(by)
+    for who in [x for x in subjects if x not in issuers] or subjects[:1]:
+        for label, value in re.findall(r"^\s*(CN|emailAddress)\s*=\s*(.+?)\s*$", who, re.M):
+            person(r, where, "the name of the person who signed it" if label == "CN" else "email address of the person who signed it", value)
+
+
 CORE = {"creator": AUTHOR, "lastModifiedBy": SAVER, "description": "words written into the file's properties", "category": "the category it was filed under", "keywords": "keywords it was filed under",
         "subject": "the subject in its properties", "created": "when the file was made", "modified": "when the file was last saved", "lastPrinted": "when it was last printed"}
 
@@ -702,7 +722,14 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
                         r.add("hidden_content", "medium", n, "text in a 0.5 to 1.5 point font", "")
                     if gone := " ".join(html.unescape(" ".join("".join(re.findall(DELETED, part)) for part in x.split("</w:p>"))).split()):
                         r.add("hidden_content", "medium", n, "deleted text that Track Changes kept; the safe copy shows it struck through", clip(gone, 300))
+                if re.search(r"\babsPath\b", x) and (at := re.search(r'<(?:\w+:)?absPath\b[^>]*\burl="([^"]+)"', x)) and not PATH_USER_RE.search(folder := unquote(html.unescape(at[1]))):
+                    r.add("identifies_source", "medium", n, "the folder this workbook was last saved in", clip(folder, 160))
+                for who in dict.fromkeys(re.findall(r'\b(?:userName|refreshedBy)="([^"]+)"', x) + (re.findall(r'<(?:\w+:)?userInfo\b[^>]*\bname="([^"]+)"', x) if n.startswith("xl/revisions/") else [])):
+                    person(r, n, "name of a person who shared, refreshed or edited this workbook", who)
                 if n == "word/settings.xml":
+                    kept = [f"{html.unescape(k)}: {html.unescape(v)}" for k, v in re.findall(r'<w:docVar w:name="([^"]*)" w:val="([^"]*)"', x) if re.search(r"[^\W\d_]{3}", v) and len(v) < 400]
+                    if kept:  # what a form, a template or an add-in wrote down
+                        r.add("hidden_content", "medium", n, "words kept in the file that no page shows", clip("; ".join(kept), 300))
                     rsids = re.findall(r'w:rsid\w* w:val="([0-9A-Fa-f]{8})"', x)
                     root = re.search(r'w:rsidRoot w:val="([0-9A-Fa-f]{8})"', x)
                     if rsids:
@@ -710,9 +737,17 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
                               f"{len(set(rsids))} revision-session IDs; files that share them were edited in the same sessions "
                               "or descend from the same original file or template",
                               f"rsidRoot {root.group(1)}" if root else "")
-                if "hidden" in x and n.startswith("xl/workbook"):
-                    for s in re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*state="(?:hidden|veryHidden)"', x):
-                        r.add("hidden_content", "medium", n, "hidden worksheet", clip(s, 80))
+                if n.startswith("xl/workbook"):
+                    for tag in re.findall(r"<(?:\w+:)?sheet\b[^>]*>", x):
+                        if state := re.search(r'\bstate="(hidden|veryHidden)"', tag):
+                            name = re.search(r'\bname="([^"]*)"', tag)
+                            r.add("hidden_content", "medium", n, "hidden worksheet" + ", which Excel's own menu does not list" * (state[1] == "veryHidden")
+                                  + "; the safe copy leaves it out", clip(html.unescape(name[1]) if name else "", 80))
+                if out_of_sight := len(re.findall(r'<(?:\w+:)?row\b[^>]*\bhidden="(?:1|true)"', x)) + len(re.findall(r'<(?:\w+:)?col\b[^>]*\bhidden="(?:1|true)"', x)):
+                    if re.match(r"xl/worksheets/[^/]+\.xml$", n):
+                        r.add("hidden_content", "low", n, "rows or columns hidden from view; the safe copy leaves them out", str(out_of_sight))
+                if re.search(r'<p:sld\b[^>]*\bshow="(?:0|false)"', x):
+                    r.add("hidden_content", "medium", n, "hidden slide; the safe copy leaves it out", "")
         if re.match(r"xl/printerSettings/.*\.bin$|ppt/printerSettings/.*\.bin$|word/printerSettings/.*\.bin$", n):
             b = part(i)
             dev = b[:64].decode("utf-16-le", "ignore").split("\x00")[0].strip()
@@ -750,6 +785,10 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
             pictures.append((n, data))
         if n.endswith("vbaProject.bin"):
             r.add("call_home", "high", n, "macros (VBA) present", "")
+        if re.match(r"_xmlsignatures/.+\.xml$", n, re.I):
+            for cert in re.findall(r"<(?:\w+:)?X509Certificate>([^<]+)<", xml_text(part(i))):
+                with contextlib.suppress(ValueError):
+                    signers(r, n, base64.b64decode(cert), "x509")
     pictures_inside(r, pictures)
     if damaged := list(dict.fromkeys(damaged)):
         r.errors.append(f"damaged, could not be read: {', '.join(damaged[:3])}" + (f" and {len(damaged) - 3} more parts" if damaged[3:] else ""))
@@ -945,6 +984,78 @@ def under_a_box(page) -> str:
     return " ".join(said.split()) if len(re.findall(r"[^\W_]", said)) > 2 else ""
 
 
+def unseen(page) -> str:
+    """The words on a PDF page that nobody can see: letters in white, or as good as white, where the page is white
+    too. A white heading on a dark bar is read from what the page shows around it."""
+    import pymupdf
+
+    def faint(span: dict) -> bool:
+        ink = span["color"] or (0,)
+        return span["size"] < 1.2 or span.get("opacity", 1) < 0.06 or (max(ink) < 0.07 if len(ink) == 4 else min(ink) > 0.93)  # four: cyan, magenta, yellow, black
+
+    pale = [(c[0], c[3]) for span in page.get_texttrace() if span["type"] != 3 and faint(span) for c in span["chars"]]
+    if not 3 < len(pale) < 20_000:
+        return ""
+    pix, k, said, line = page.get_pixmap(dpi=110, colorspace="gray"), 110 / 72, "", None
+    for letter, (x0, y0, x1, y1) in pale:
+        a, b, c, d = pymupdf.Rect(x0, y0, x1, y1) * page.rotation_matrix * k
+        if d <= 0 or c <= 0 or b >= pix.height or a >= pix.width:  # beside the page: a printer's marks
+            continue
+        seen = [v for y in range(max(0, int(b)), min(pix.height, int(d) + 1)) for v in pix.samples_mv[y * pix.stride + max(0, int(a)): y * pix.stride + min(pix.width, int(c) + 1)]]
+        if chr(letter).isspace() or seen and max(seen) - min(seen) < 12:
+            said += (" " if line is not None and abs(y0 - line) > 2 else "") + chr(letter)
+            line = y0
+    letters = len(re.findall(r"[^\W_]", said))  # letters in a font that nothing can read are no words
+    return " ".join(said.split()) if letters > 3 and letters > len(re.sub(r"\s", "", said)) / 2 else ""
+
+
+def before(r: Report, p: Path) -> None:
+    """A PDF that was changed and saved again can keep what it was: the change is written after it. So the versions
+    that are still in there are opened too, and what they said that the page no longer says is reported."""
+    import pymupdf
+    data = p.read_bytes()
+    ends = [m.end() for m in re.finditer(rb"startxref\s+(\d+)\s+%%EOF", data) if int(m[1])]
+    if len(ends) < 2:
+        return
+
+    def lines(doc) -> list[str]:
+        return [" ".join(ln.split()) for n in range(min(len(doc), 60)) for ln in doc[n].get_text().splitlines() if ln.strip()]
+
+    with pymupdf.open(p) as doc:
+        now = " ".join(lines(doc)) if not doc.needs_pass else ""
+    for end in ends[:-1][-3:]:
+        try:
+            with pymupdf.open(stream=data[:end], filetype="pdf") as doc:
+                gone = [ln for ln in lines(doc) if ln not in now and set(re.findall(r"[^\W_]{2,}", ln)) - set(re.findall(r"[^\W_]{2,}", now))]
+        except Exception:  # noqa: BLE001  no whole version ends there
+            continue
+        if gone:
+            r.add("hidden_content", "high", "an earlier version", "words from before the last change, still in the file though no page shows them", clip(" / ".join(dict.fromkeys(gone)), 200))
+            return
+
+
+def pdf_signers(r: Report, raw: str) -> None:
+    """raw: the file's objects as text (qpdf --qdf). A signature holds a name, and the signer's certificate."""
+    def text(s: str) -> bytes:
+        if s.startswith("<"):
+            return bytes.fromhex(re.sub(r"[^0-9A-Fa-f]", "", s) + "0" * (len(re.sub(r"[^0-9A-Fa-f]", "", s)) % 2))
+        plain = {"n": "\n", "r": "\r", "t": "\t", "b": "\b", "f": "\f"}
+        return re.sub(r"\\([0-7]{1,3}|.)", lambda m: chr(int(m[1], 8) & 255) if m[1][0] in "01234567" else plain.get(m[1], m[1]), s[1:-1], flags=re.S).encode("latin-1", "ignore")
+
+    string = r"(<[0-9A-Fa-f\s]*>|\((?:\\.|[^\\()])*\))"
+    for m in re.finditer(r"(?:^|\n)\d+ \d+ obj\n((?:(?!\nendobj).)*?/ByteRange.*?)\nendobj", raw, re.S):
+        for key, what in (("Name", "the name of the person who signed it"), ("ContactInfo", "how to reach the person who signed it"), ("Location", "where it was signed")):
+            if v := re.search(rf"/{key}\s*{string}", m[1], re.S):
+                b = text(v[1])
+                said = b[2:].decode("utf-16-be", "replace") if b[:2] == b"\xfe\xff" else b.decode("utf-8", "replace")
+                if key == "Name":
+                    person(r, "digital signature", what, said)
+                elif said.strip():
+                    r.add("identifies_source", "medium", "digital signature", what, clip(said, 120))
+        if v := re.search(rf"/Contents\s*{string}", m[1], re.S):
+            signers(r, "digital signature", text(v[1]), "pkcs7")
+
+
 def pdf_people(r: Report, p: Path, depth: int) -> None:
     """What pdftotext does not print: comments and who wrote them, form fields, and files packed inside."""
     import pymupdf  # in the sandbox venv
@@ -952,11 +1063,14 @@ def pdf_people(r: Report, p: Path, depth: int) -> None:
         if doc.needs_pass:
             r.errors.append("the PDF needs a password")
             return
-        said, until, covered = [], time.time() + 30, []
+        said, until, covered, white = [], time.time() + 30, [], []
         for page in doc:
             if time.time() < until and len(covered) < 8 and (words := under_a_box(page)):
                 covered.append(words)
                 r.add("hidden_content", "high", f"page {page.number + 1}", COVERED, clip(words, 200))
+            if time.time() < until and len(white) < 8 and (words := unseen(page)):
+                white.append(words)
+                r.add("hidden_content", "medium", f"page {page.number + 1}", "words on the page that nobody can see: white on white, or too small", clip(words, 200))
             for a in page.annots() or ():
                 who, words = (a.info.get("title") or "").strip(), (a.info.get("content") or "").strip()
                 if who:
@@ -1071,6 +1185,8 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     text = unwrap(run(["pdftotext", "-layout", str(p), "-"], 120).stdout.decode("utf-8", "replace"))
     scan_text_for_ai(r, text, "page text")
     pdf_people(r, p, depth)
+    before(r, p)
+    pdf_signers(r, raw)
     # Document ID in the trailer ties copies of the same file together.
     tid = re.search(r"/ID\s*\[\s*<([0-9A-Fa-f]+)>", raw)
     if tid:
@@ -1167,7 +1283,7 @@ def qr_read(img: Path) -> tuple[str, str]:
     """What a page's codes say, and what went wrong. A page the decoder never read is a page not checked."""
     said = ""
     try:
-        with tempfile.TemporaryDirectory(dir=img.parent) as td:
+        with tempfile.TemporaryDirectory() as td:  # not next to the picture: that folder can be read-only
             for look in (img, flipped(img, Path(td) / "flipped.pgm")):
                 res = run(["zbarimg", "-q", "--raw", str(look)], 60)
                 if res.returncode not in (0, 4):  # 0: codes found, 4: none found; anything else is a failure
@@ -1554,6 +1670,8 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
                         scan_refs(r, t, "raw bytes", "medium", "address in the file")
                     if words:
                         scan_text_for_ai(r, text, "text")
+                        for who, at in re.findall(r"^(?:ORGANIZER|ATTENDEE)\b(?:[^:\n]*?;CN=\"?([^;:\"\n]+)\"?)?[^:\n]*:(?:mailto:)?(\S+)", re.sub(r"\r?\n[ \t]", "", text), re.M | re.I) if text.lstrip("\ufeff").startswith("BEGIN:VCALENDAR") else ():
+                            person(r, "calendar entry", "a person invited, or who invited them", "; ".join(filter(None, (who.strip(), at if "@" in at else ""))))
                     elif suffix in OLD_NAMES or suffix in contents.OOXML_NAMES or m.startswith(OOXML) or "encrypted" in m:
                         r.errors.append(f"not an Office file I can open: damaged, or locked with a password ({m})")
                     else:  # "nothing found" would be a false all clear

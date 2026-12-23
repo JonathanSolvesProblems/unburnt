@@ -106,10 +106,10 @@ for t, want in EXACT:
 import time  # noqa: E402
 for t in ["a." * 50000 + "b" * 100, "a-" * 50000, "a--" * 30000 + ".com", "1." * 50000, "a.b@" * 30000,
           "1" * 6000 + ".1.1.1", "0x" + "f" * 6000 + ".1", "ⓔ." * 40000 + "com"]:
-    t0 = time.time()
+    t0 = time.process_time()  # its own work, not what else the computer is doing
     defang(t)
-    ok = time.time() - t0 < 2
+    ok = time.process_time() - t0 < 2
     fails += not ok
-    print(f"{'ok  ' if ok else 'FAIL'} {len(t)} characters in {time.time() - t0:.3f} s")
+    print(f"{'ok  ' if ok else 'FAIL'} {len(t)} characters in {time.process_time() - t0:.3f} s")
 print("failures:", fails)
 sys.exit(1 if fails else 0)

@@ -297,10 +297,17 @@ def one_copy(a, src: Path, mode: str) -> int:
         print(json.dumps({"mode": mode, "error": inspect_file.defang(str(e))}))
         out_dir = Path(a.out) if a.out else src.parent.parent / "clean"
         with contextlib.suppress(OSError):
-            for end in (".pdf", src.suffix):  # a copy nobody finished checking is not a safe copy
+            for end in (".pdf", ".xlsx", src.suffix):  # a copy nobody finished checking is not a safe copy
                 (out_dir / clean.copy_name(src, end)).unlink(missing_ok=True)
         copied(src, out_dir, mode=mode, error=str(e)[:200])
         return 2
+
+
+def stays(f: inspect_file.Finding) -> bool:
+    """What a stripped copy must not have, however small. It keeps its pictures, so dots that are only suspected in
+    them count, and all of a camera's data; and it keeps its words, so none may be there that the page does not show."""
+    return (f.kind in ("printer_dots", "hidden_content") or f.detail.startswith("embedded photo") and f.severity == "medium"
+            or f.kind == "call_home" and f.severity == "medium" and not f.detail.startswith("address in the file"))
 
 
 def copy_of(a, src: Path, mode: str) -> int:
@@ -319,8 +326,7 @@ def copy_of(a, src: Path, mode: str) -> int:
         print(json.dumps(inspect_file.defang_tree(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
-    # A stripped copy keeps its pictures, so dots that are only suspected in them count too, and all of a camera's data.
-    left = [f for f in v.findings if f.severity == "high" or mode == "strip" and (f.kind == "printer_dots" or f.detail.startswith("embedded photo") and f.severity == "medium")]
+    left = [f for f in v.findings if f.severity == "high" or mode == "strip" and stays(f)]
     name = Path(res["output"]).name
     copied(src, out_dir, mode=mode, output=str(res["output"]), high_left=None if v.errors else len(left),
            dot_pages=res.get("pages_with_printer_dots_removed") or 0, dot_pictures=res.get("pictures_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)

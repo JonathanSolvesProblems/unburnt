@@ -409,6 +409,11 @@ function finder() {
     if (!f) return;
     img = new Image();
     img.onload = () => { $("#finder-run").textContent = "Find dots in your image"; $("#finder-cap").textContent = "Your image, checked on this page. Nothing is uploaded."; run(); };
+    img.onerror = () => {
+      cv.width = cv.height = 0;
+      $("#finder-cap").textContent = "That file isn't an image this browser can open, so nothing was checked. A PNG or JPEG of the page works.";
+      $("#finder-res").innerHTML = "";
+    };
     img.src = URL.createObjectURL(f);
   };
 }
