@@ -1,13 +1,13 @@
 Captions, one per image, in upload order. Nothing else goes in the caption field.
 
 01-cell.png
-An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, 10 of the 10 trackers called home; by the same agent with the sandbox off, 2. Through Unburnt, none did, in all 36 runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.
+An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. On a laptop, opened normally or doing what the file asks, 10 of the 10 trackers called home; with the same agent and the sandbox off, 2. Through Unburnt, none did, in all 25 runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.
 
 02-flow.png
 The reporter asks in the newsroom chat. The OpenClaw agent runs on the host and sends every file to tools inside an OpenShell sandbox with no network. Safe copies and notes come back to the thread, and the host posts OpenShell's own log of what it refused.
 
 03-score.png
-Each tracker is a live canarytokens.org token, and its own history records every hit. Opened normally: 10 of 10. Sandbox off: 2. Inside OpenShell: 0, in every one of 36 Unburnt runs.
+Each tracker is a live canarytokens.org token, and its own history records every hit. On a laptop, opened or obeyed: 10 of 10. Sandbox off: 2. Inside OpenShell: 0, in every one of 25 Unburnt runs.
 
 04-replay.png
 The replay page at the end of run C24: every file rendered or stripped inside the sandbox, the two marked in red blocked when they tried to call home. Every state comes from the run's saved files.

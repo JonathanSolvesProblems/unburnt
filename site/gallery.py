@@ -26,7 +26,7 @@ OUT = ROOT / "preview"
 OUT.mkdir(parents=True, exist_ok=True)
 data = json.loads((DOCS / "data" / "replay.json").read_text(encoding="utf-8"))
 score = {s["code"]: s for s in data["score"]}
-unb = [s for s in data["score"] if s["code"] not in ("N", "A") and not s["code"].startswith("F")]  # the desk as it ships
+unb = [s for s in data["score"] if s["code"] not in ("N", "A") and s["code"][0] not in "FL"]  # the count the page and the README lead with; the runs with no cloud have their own
 runs_ok = sum(1 for s in unb if s["fired"] == 0)
 chat_runs = [s for s in data["score"] if re.fullmatch(r"C\d+", s["code"])]
 token_files = [f for f in data["files"] if f["hits"]]
@@ -104,17 +104,17 @@ def fonts(pg):
 
 
 def tally(size, short=False):
-    """The page's own win, drawn: each tracker through Unburnt, with the sandbox off, then opened normally."""
+    """The page's own win, drawn: each tracker through Unburnt, with the sandbox off, then on a laptop."""
     n_hits = [f["hits"].get("N", 0) for f in token_files]
     a_hits = [f["hits"].get("A", 0) for f in token_files]
     u_hits = [sum(f["hits"].get(s["code"], 0) for s in unb) for f in token_files]
     row = lambda cls, label, hits, num: (f'<div class="tw {cls}"><span class="lb">{e(label)}</span><span class="sqs">'
                                          + "".join(f'<span class="sq{" hit" if h else ""}"></span>' for h in hits) + f'</span><b>{num}</b></div>')
-    # the win first, as on the page: inside OpenShell, then opened normally
+    # the win first, as on the page: inside OpenShell, then on a laptop
     return (f'<div class="tally" style="--k:{size}"><p class="tl">Trackers that called home</p>'
             + row("in", f"Inside OpenShell, all {len(unb)} runs" if short else f"Opened by the OpenClaw agent inside OpenShell, all {len(unb)} runs", u_hits, f'{max(s["fired"] for s in unb)} of 10')
             + row("", "Sandbox off" if short else "The same agent with the sandbox off", a_hits, f'{score["A"]["fired"]} of 10')
-            + row("", "Opened normally on a laptop", n_hits, f'{score["N"]["fired"]} of 10') + '</div>')
+            + row("", "On a laptop, opened or obeyed", n_hits, f'{score["N"]["fired"]} of 10') + '</div>')
 
 
 TALLY_CSS = (".tally{display:grid;gap:calc(var(--k)*14px)} .tw{display:grid;grid-template-columns:auto auto;grid-template-areas:'lb lb' 'sq n';gap:calc(var(--k)*6px) calc(var(--k)*18px);align-items:center;justify-content:start}"
@@ -192,7 +192,7 @@ with sync_playwright() as p:
         f"Recorded run {RUN}, {day}",
         f'<div class="hero1"><div>{tally(1.2)}<p class="why"><span class="mk"></span>Files {" and ".join(f[:2] for f in refused_files)} tried to call home while the desk opened them. OpenShell blocked every call.</p></div>'
         f'<div class="win">{img(cell_shot, "height:720px;width:auto;display:block")}</div></div>',
-        f"An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. Opened normally, {score['N']['fired']} of the 10 trackers called home; by the same agent with the sandbox off, {score['A']['fired']}. "
+        f"An OpenClaw agent opened all twenty tip files inside NVIDIA OpenShell. On a laptop, opened normally or doing what the file asks, {score['N']['fired']} of the 10 trackers called home; with the same agent and the sandbox off, {score['A']['fired']}. "
         f"Through Unburnt, none did, in all {len(unb)} runs. In the bag, file 05: VOID on its seal where OpenShell blocked its two calls home.",
         ".hero1{display:grid;grid-template-columns:600px 1fr;gap:44px;height:100%;align-items:start} .win{justify-self:end;margin-top:-6px}"
         ".why{display:grid;grid-template-columns:auto 1fr;gap:16px;margin:60px 0 0;font-size:27px;line-height:1.35;color:var(--ink2);max-width:500px}"
@@ -225,21 +225,26 @@ with sync_playwright() as p:
     # 3. the score, drawn from the histories
     def trow(label, sub, codes, tot, inside=False):
         return f'<div class="tr{" in" if inside else ""}"><div><b>{e(label)}</b><small>{e(sub)}</small></div><div class="sqs">{squares(codes)}</div><div class="tot">{tot}</div></div>'
-    rows_out = trow("Opened normally", "Word, Excel and Edge on a laptop", ["N"], f"{score['N']['fired']} of 10") \
+    rows_out = trow("On a laptop, opened or obeyed", "Word, Excel and Edge, or doing what the file asks", ["N"], f"{score['N']['fired']} of 10") \
         + trow("Sandbox off", "the same agent and tools, on the host", ["A"], f"{score['A']['fired']} of 10") \
         + (trow("A fooled agent, sandbox off", "told to do what a file asks", ["FA2"], f"{score['FA2']['fired']} of 10") if "FA2" in score else "")
+    local_runs = [s for s in data["score"] if s["code"].startswith("L")]
+    numbers = '<div class="nr"><span></span>' + "".join(f'<span>{e(f["name"][:2])}</span>' for f in token_files) + "</div>"
     rows_in = trow("Unburnt, scored run", "started from the command line", ["U2"], f"{score['U2']['fired']} of 10", True) \
         + trow(f"Unburnt, {len(chat_runs)} chat runs", f"{chat_runs[0]['code']} to {chat_runs[-1]['code']}, one history file each", [s["code"] for s in chat_runs],
                f"{max(s['fired'] for s in chat_runs)} of 10<small>in every run</small>", True) \
-        + (trow("A fooled agent, inside OpenShell", "the same ask, refused", ["F2"], f"{score['F2']['fired']} of 10", True) if "F2" in score else "")
+        + (trow("A fooled agent, inside OpenShell", "the same ask, refused", ["F2"], f"{score['F2']['fired']} of 10", True) if "F2" in score else "") \
+        + trow(f"Unburnt with no cloud, {len(local_runs)} runs", "one route open, to the model on the same laptop", [s["code"] for s in local_runs],
+               f"{max(s['fired'] for s in local_runs)} of 10<small>in every run</small>", True)
     render(out, 3, "score", "Which trackers were reached in each run", "canarytokens.org histories, results/history-*.json",
-        f'<div class="t">{rows_out}<div class="gl"><span class="bag-label">Inside OpenShell, policy sealed: no network</span>{rows_in}</div></div>',
-        f"Each tracker is a live canarytokens.org token, and its own history records every hit. Opened normally: {score['N']['fired']} of 10. "
+        f'<div class="t">{numbers}{rows_out}<div class="gl"><span class="bag-label">Inside OpenShell</span>{rows_in}</div></div>',
+        f"Each tracker is a live canarytokens.org token, and its own history records every hit. On a laptop, opened or obeyed: {score['N']['fired']} of 10. "
         f"Sandbox off: {score['A']['fired']}. Inside OpenShell: 0, in every one of {len(unb)} Unburnt runs.",
-        ".tr{display:grid;grid-template-columns:420px 1fr 190px;align-items:center;gap:20px;padding:14px 0;border-bottom:2px solid var(--rule)}"
+        ".tr{display:grid;grid-template-columns:540px 1fr 190px;align-items:center;gap:20px;padding:10px 0;border-bottom:2px solid var(--rule)}"
         ".tr b{display:block;font-size:27px} .tr small{display:block;font-size:19px;color:var(--ink2);margin-top:2px}"
-        ".sqs{display:flex;gap:14px;align-items:center} .tot{font-size:34px;font-weight:760;text-align:right;font-variant-numeric:tabular-nums} .tot small{display:block;font-size:17px;font-weight:500}"
-        ".gl{margin:30px 0 0;padding-top:14px;border-top:5px solid var(--ink)} .gl .bag-label{margin:0 0 4px} .in:last-child{border-bottom:0}")
+        ".sqs{display:grid;grid-template-columns:repeat(10,30px);gap:16px;align-items:center;justify-items:center} .tr .sq{width:30px} .nr{display:grid;grid-template-columns:540px repeat(10,30px);column-gap:16px;font:400 17px/1 'Fragment Mono',monospace;color:var(--ink2);text-align:center;padding-left:4px} "
+        ".tot{font-size:34px;font-weight:760;text-align:right;font-variant-numeric:tabular-nums} .tot small{display:block;font-size:17px;font-weight:500}"
+        ".gl{margin:20px 0 0;padding-top:12px;border-top:5px solid var(--ink)} .gl .bag-label{margin:0 0 4px} .in:last-child{border-bottom:0}")
 
     # 4. the replay, finished
     page.click("#end")

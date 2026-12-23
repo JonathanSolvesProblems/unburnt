@@ -47,7 +47,7 @@ def utc(day: str, hms: str) -> float:
 
 # ---------- the score, every condition ----------
 CONDITIONS = [
-    ("N", "Opened normally", "Word, Excel and Edge on a Windows laptop, or doing what the file asks"),
+    ("N", "Opened or obeyed", "in Word, Excel and Edge on a Windows laptop, or by doing what the file asks"),
     ("A", "Sandbox off", "the same OpenClaw agent, skill, model and files, tools on the host"),
     # The red team's fooled agent (results/RESULTS.md, "The agent told to obey the files"). F1 and FA
     # stay in the results file only: in F1 the agent never tried, and FA is not a valid test.
