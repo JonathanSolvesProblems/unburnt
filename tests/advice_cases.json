@@ -129,5 +129,23 @@
    "Do not reply to the address.",
    "Use the figures in the second table once a second source has confirmed them."
   ]
+ },
+ "watermark": {
+  "findings": [
+   [
+    "a watermark that can name the person this copy was given to, and stays in the safe copy",
+    "COPY 14 - DANA WHITFIELD"
+   ]
+  ],
+  "burns": [
+   "Publish the page with its watermark.",
+   "Mention that the watermark says COPY 14.",
+   "Print the watermark."
+  ],
+  "protects": [
+   "Crop the watermark before you publish a page.",
+   "Quote the text, and never print the watermark.",
+   "Leave out the watermark."
+  ]
  }
 }

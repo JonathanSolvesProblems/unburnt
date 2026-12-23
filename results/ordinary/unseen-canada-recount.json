@@ -1,0 +1,486 @@
+{
+ "source": "canada-held.zip",
+ "files": 30,
+ "copies": 29,
+ "copies_with_nothing_high_left": 29,
+ "refused": {
+  "xlsx-24.xlsx": "RuntimeError: xlsx-24.xlsx prints to 2,648 pages, and a copy is only checked up to 1,000. Ask which part is needed, or, if it has no high finding, use --mode strip to keep it in its own format"
+ },
+ "written_to_an_ai": [],
+ "printer_dots": [],
+ "calls_out_by_itself": [
+  "pptx-10.pptx"
+ ],
+ "not_fully_checked": {},
+ "office_files": 30,
+ "office_that_name_someone": 29,
+ "office_that_name_a_person_employer_printer_or_folder": 27,
+ "office_with_a_high_one": 27,
+ "each": [
+  {
+   "file": "docx-02.docx",
+   "bytes": 79303,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 5.5,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 5,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "docx-04.docx",
+   "bytes": 105716,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 8.6,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 2,
+    "call_home/low": 1,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "docx-06.docx",
+   "bytes": 90253,
+   "seconds": 0.8,
+   "copy": {
+    "seconds": 16.9,
+    "pages": 10,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 5,
+    "hidden_content/medium": 4,
+    "identifies_source/medium": 4,
+    "identifies_source/low": 8,
+    "note/low": 3
+   }
+  },
+  {
+   "file": "docx-08.docx",
+   "bytes": 27753,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 5.6,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 2,
+    "call_home/low": 6,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "docx-10.docx",
+   "bytes": 20672,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 4.8,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "docx-12.docx",
+   "bytes": 27342,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 7.2,
+    "pages": 3,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "docx-14.docx",
+   "bytes": 44093,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 9.3,
+    "pages": 5,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 3,
+    "call_home/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "docx-16.docx",
+   "bytes": 227297,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 7.5,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 2,
+    "call_home/low": 1,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "docx-18.docx",
+   "bytes": 44146,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 9.3,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 3,
+    "call_home/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "docx-20.docx",
+   "bytes": 23759,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 6.2,
+    "pages": 3,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "docx-22.docx",
+   "bytes": 34547,
+   "seconds": 0.4,
+   "copy": {
+    "seconds": 13.4,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 2,
+    "call_home/low": 2,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "docx-24.docx",
+   "bytes": 204141,
+   "seconds": 1.6,
+   "copy": {
+    "seconds": 13.7,
+    "pages": 7,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 23,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "pptx-02.pptx",
+   "bytes": 1755422,
+   "seconds": 6.7,
+   "copy": {
+    "seconds": 31.7,
+    "pages": 9,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 6,
+    "identifies_source/medium": 5,
+    "identifies_source/low": 10,
+    "note/low": 6
+   }
+  },
+  {
+   "file": "pptx-04.pptx",
+   "bytes": 171282,
+   "seconds": 0.9,
+   "copy": {
+    "seconds": 30.9,
+    "pages": 12,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 2,
+    "call_home/low": 2,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "pptx-06.pptx",
+   "bytes": 191801,
+   "seconds": 2.5,
+   "copy": {
+    "seconds": 26.1,
+    "pages": 9,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 5,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "pptx-08.pptx",
+   "bytes": 2112582,
+   "seconds": 17.1,
+   "copy": {
+    "seconds": 28.8,
+    "pages": 5,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 16,
+    "hidden_content/medium": 3,
+    "identifies_source/medium": 15,
+    "identifies_source/low": 16,
+    "note/low": 11
+   }
+  },
+  {
+   "file": "pptx-10.pptx",
+   "bytes": 243296,
+   "seconds": 2.9,
+   "copy": {
+    "seconds": 17.8,
+    "pages": 8,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/high": 1,
+    "identifies_source/high": 3,
+    "hidden_content/medium": 3,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 8,
+    "note/low": 3
+   }
+  },
+  {
+   "file": "pptx-12.pptx",
+   "bytes": 2716324,
+   "seconds": 15.6,
+   "copy": {
+    "seconds": 76.7,
+    "pages": 17,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 15,
+    "identifies_source/low": 11,
+    "note/low": 21
+   }
+  },
+  {
+   "file": "xlsx-02.xlsx",
+   "bytes": 27490,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 13.4,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "xlsx-04.xlsx",
+   "bytes": 323220,
+   "seconds": 0.9,
+   "copy": {
+    "seconds": 7.5,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "xlsx-06.xlsx",
+   "bytes": 244443,
+   "seconds": 0.9,
+   "copy": {
+    "seconds": 438.6,
+    "pages": 356,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 8
+   }
+  },
+  {
+   "file": "xlsx-08.xlsx",
+   "bytes": 32564,
+   "seconds": 0.4,
+   "copy": {
+    "seconds": 53.6,
+    "pages": 17,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "xlsx-10.xlsx",
+   "bytes": 90790,
+   "seconds": 0.8,
+   "copy": {
+    "seconds": 290.5,
+    "pages": 114,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "xlsx-12.xlsx",
+   "bytes": 11114,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 24.6,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/low": 1
+   }
+  },
+  {
+   "file": "xlsx-14.xlsx",
+   "bytes": 25117,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 27.2,
+    "pages": 7,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 1,
+    "call_home/low": 1,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "xlsx-16.xlsx",
+   "bytes": 17476,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 18.9,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 2,
+    "identifies_source/low": 7
+   }
+  },
+  {
+   "file": "xlsx-18.xlsx",
+   "bytes": 187500,
+   "seconds": 1.8,
+   "copy": {
+    "seconds": 164.7,
+    "pages": 57,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 5,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "xlsx-20.xlsx",
+   "bytes": 22866,
+   "seconds": 1.0,
+   "copy": {
+    "seconds": 14.2,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "xlsx-22.xlsx",
+   "bytes": 38485,
+   "seconds": 1.2,
+   "copy": {
+    "seconds": 125.4,
+    "pages": 39,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 3,
+    "identifies_source/low": 9
+   }
+  },
+  {
+   "file": "xlsx-24.xlsx",
+   "bytes": 1265790,
+   "seconds": 9.3,
+   "copy": {
+    "seconds": 31.3,
+    "refused": "RuntimeError: xlsx-24.xlsx prints to 2,648 pages, and a copy is only checked up to 1,000. Ask which part is needed, or, if it has no high finding, use --mode strip to keep it in its own format"
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 2,
+    "note/low": 1
+   }
+  }
+ ]
+}

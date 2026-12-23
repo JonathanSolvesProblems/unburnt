@@ -82,6 +82,11 @@ Changed since, with a test for each, so the numbers above are the frozen code's 
 The same 137 files again on the code of 22 December, after everything above and a third review: 133 of 135 copies, none
 with a high finding left, and no file's note lost a finding that was about somebody.
 
+**The number for modern files was too low, and the fault was the desk's.** Up to that evening the inspector could not read who wrote a `.docx`, `.xlsx`
+or `.pptx`, or who saved it last ([how I found out](RESULTS.md#ordinary-files)). With that fixed, the same 30 files, inspected and copied again, give
+**27 of 30**, and not 14. I went through all 27 by eye: 26 name a person or somebody's account, and one an employer and a printer. The other three hold neither. 29 of the 30
+have a safe copy with nothing high left; the last prints to 2,648 pages and is refused. Per file: [the recount](ordinary/unseen-canada-recount.json).
+
 The counts per file: [thread 0](ordinary/development-thread0.json) and
 [the odd Canadian files](ordinary/development-canada.json) from development,
 [thread 1](ordinary/unseen-thread1.json) and [the even ones](ordinary/unseen-canada.json) unseen.

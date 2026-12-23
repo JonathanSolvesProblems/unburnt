@@ -69,7 +69,20 @@ def _pids_with(marker: bytes) -> set[int]:
 
 
 def soffice(src: Path, work: Path, to: str = "pdf") -> Path:
-    """Convert with LibreOffice, noting its process IDs as it runs: OpenShell's log names the
+    """Convert with LibreOffice, and once more if it died without a word: now and then it crashes on a file that it
+    opened 56 times out of 56 when I tried it again."""
+    out = work / f"{src.stem}.{to}"
+    for profile in ("lo-profile", "lo-profile-2"):
+        in_time = _soffice(src, work, to, work / profile)
+        if out.exists():
+            return out
+        if not in_time:
+            break
+    raise RuntimeError(f"LibreOffice could not open {src.name}")
+
+
+def _soffice(src: Path, work: Path, to: str, profile: Path) -> bool:
+    """One try, False when it ran out of time. It notes LibreOffice's process IDs as it runs: OpenShell's log names the
     process it refused by ID, and its time stamps can trail the attempt by a second or more under
     load (C19), long enough to fall inside the next file's render.
     When the render ends, however it ends (done, 240-second timeout, an error, or this process
@@ -77,7 +90,6 @@ def soffice(src: Path, work: Path, to: str = "pdf") -> Path:
     the launcher script: a hung soffice.bin must not keep rendering, and trying the network, into
     the next file's window. LibreOffice stays in this process's group, so a signal to the group
     reaches it too."""
-    profile = work / "lo-profile"
     env = dict(os.environ, HOME=str(work))
     marker = str(profile).encode()
 
@@ -129,10 +141,7 @@ def soffice(src: Path, work: Path, to: str = "pdf") -> Path:
             signal.signal(sig, h)
         if held:
             signal.raise_signal(held[0])
-    out = work / f"{src.stem}.{to}"
-    if not out.exists():
-        raise RuntimeError(f"LibreOffice could not open {src.name}")
-    return out
+    return time.time() < end
 
 
 NO_PAGES = {"application/octet-stream", "application/x-dosexec", "application/x-executable", "application/x-sharedlib",

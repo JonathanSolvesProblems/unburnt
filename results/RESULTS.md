@@ -322,8 +322,8 @@ The twenty trap files are mine. To see what the desk makes of files nobody plant
 and the safe copy on 276 real public documents from government sites, half to find faults and half to score once, with
 the code and the expectation committed first. On the 137 it had never seen: no false message to an AI, one false alarm
 on printer dots, and a safe copy for 133 of the 135 that have pages (two print to more than 2,000 pages and were held
-back). 42 of the 44 older Office files name a person, an employer, a printer or a folder on somebody's computer, and 14
-of the 30 modern ones. The method, every miss and what changed afterwards: [ordinary-files.md](ordinary-files.md).
+back). 42 of the 44 older Office files name a person, an employer, a printer or a folder on somebody's computer, and 27
+of the 30 modern ones (14 when I first scored them, with a desk that could not read who wrote a `.docx`). The method, every miss and what changed afterwards: [ordinary-files.md](ordinary-files.md).
 
 ## Attacking my own inspector
 
@@ -463,7 +463,23 @@ something that points at one person. The other findings:
   common openings in five more languages.
 - "Nothing serious found" was said of files whose note held a name or a date. The brief has a line of its own for those.
 
-[`tests/test_clues.py`](../tests/test_clues.py) holds these cases.
+**A sixth review put trap 12's photo in a PDF, and the desk said "Nothing serious found".** A PDF takes a JPEG in as it is, with the
+position, the owner and the serial number the camera wrote in it. The inspector looked at pictures in a PDF for printer dots and QR codes and never for
+that. A copy with only the metadata taken out still had all of it, and passed its check, since the check had the same blind spot. Copies made of pixels were
+clean. The agent has chosen that kind of copy for PDFs in recorded runs (`b3` and `b6`, which hold no such photo). Now:
+
+- The photos in a PDF are read like photos that came by themselves, and so is a record a layout program keeps next to one. A copy that still has
+  a camera's data in it is thrown away and made again from pixels.
+- A Word watermark with words of its own ("COPY 14 - DANA WHITFIELD") names the reader it was given to. It was not reported, and it stays on
+  the page of the safe copy. It is reported now, with that warning. "Draft" and "Confidential" are not.
+- The words in a workbook's header and footer, and in the description of a picture, reach the reader and the check for messages to an AI.
+- LibreOffice crashed once on an ordinary web page that it opened 56 times out of 56 afterwards. A file it crashes on gets a second try.
+- On 360 ordinary public PDFs the new check found something high in two: a camera's serial number and somebody's account name.
+- A limit it measured: once the 2017 page is saved again as an ordinary JPEG (which keeps a quarter of the colour), its dots are too smeared
+  to be reported, on its own or inside a document. With the colour kept whole they are.
+- The base image is named by its hash, so that the sandbox somebody builds is the one I ran.
+
+[`tests/test_clues.py`](../tests/test_clues.py) holds the cases of the last two reviews.
 
 ## Limits
 

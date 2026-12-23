@@ -319,8 +319,8 @@ def copy_of(a, src: Path, mode: str) -> int:
         print(json.dumps(inspect_file.defang_tree(res)))
     # Prove it: inspect the copy the same way the original was inspected.
     v = inspect_file.inspect(res["output"])
-    # A stripped copy keeps its pictures, so dots that are only suspected in them count too.
-    left = [f for f in v.findings if f.severity == "high" or mode == "strip" and f.kind == "printer_dots"]
+    # A stripped copy keeps its pictures, so dots that are only suspected in them count too, and all of a camera's data.
+    left = [f for f in v.findings if f.severity == "high" or mode == "strip" and (f.kind == "printer_dots" or f.detail.startswith("embedded photo") and f.severity == "medium")]
     name = Path(res["output"]).name
     copied(src, out_dir, mode=mode, output=str(res["output"]), high_left=None if v.errors else len(left),
            dot_pages=res.get("pages_with_printer_dots_removed") or 0, dot_pictures=res.get("pictures_with_printer_dots_removed") or 0, qr_covered=res.get("qr_codes_masked") or 0)
@@ -330,7 +330,7 @@ def copy_of(a, src: Path, mode: str) -> int:
         print(f"verify {name}: could not finish checking the copy ({len(left)} high findings so far):\n"
               + inspect_file.defang("\n".join(f"! {e}" for e in v.errors)))
         return 1
-    print(f"verify {name}: {len(left)} high findings remain"
+    print(f"verify {name}: {len(left)} " + ("high findings remain" if all(f.severity == "high" for f in left) else "findings remain that a safe copy must not have")
           + ("" if not left else ", so it was not kept:\n" + inspect_file.defang("\n".join(f"- {f.kind} @ {f.where}: {f.detail} {f.excerpt}" for f in left))))
     return 0 if not left else 1
 

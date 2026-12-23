@@ -289,6 +289,7 @@ CALLED = [(re.compile(r"\bGPS\b|location", re.I), re.compile(r"\b(?:GPS|location
           (re.compile(r"dots?\b|serial", re.I), re.compile(r"\bserials?\b|\bprint(?:ing|er)['\u2019]?s? (?:time|date|id|identity|number|details?|model|name)\b|\b(?:time|date) (?:of printing|it was printed)\b", re.I)),
           (re.compile(r"printer the sender|name of the printer", re.I), re.compile(r"\bprinter['\u2019]?s? name\b|\bname of the printer\b", re.I)),
           (re.compile(r"message says|\bfrom\b|\bsent\b", re.I), re.compile(r"\bsenders?\b|\baddress(?:es)?\b|\bidentity\b|\be-?mail address\b|\bwho (?:sent|wrote)\b|\bemployee\b", re.I)),
+          (re.compile(r"watermark", re.I), re.compile(r"\bwatermarks?\b", re.I)),
           (re.compile(r"owner|person|author|photographer|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account", re.I), re.compile(rf"\bnames?\b|\b{WHO}\b|\baccounts?\b", re.I))]
 PERSON = re.compile(r"\bfrom\b|owner|person|author|photographer|edited|commented|creator|account|saved", re.I)
 

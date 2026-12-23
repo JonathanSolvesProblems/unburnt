@@ -222,6 +222,7 @@ const CALLED = [
   [/dots?\b|serial/i, /\bserials?\b|\bprint(?:ing|er)['\u2019]?s? (?:time|date|id|identity|number|details?|model|name)\b|\b(?:time|date) (?:of printing|it was printed)\b/gi],
   [/printer the sender|name of the printer/i, /\bprinter['\u2019]?s? name\b|\bname of the printer\b/gi],
   [/message says|\bfrom\b|\bsent\b/i, /\bsenders?\b|\baddress(?:es)?\b|\bidentity\b|\be-?mail address\b|\bwho (?:sent|wrote)\b|\bemployee\b/gi],
+  [/watermark/i, /\bwatermarks?\b/gi],
   [/owner|person|author|photographer|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account/i, /\bnames?\b|\b(?:owner|author|photographer|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?\b|\baccounts?\b/gi],
 ];
 const PERSON = /\bfrom\b|owner|person|author|photographer|edited|commented|creator|account|saved/i;

@@ -47,7 +47,7 @@ sender's printer name.
 | Leaking from *outside* the sandbox: a picture or an attachment address in the agent's reply, a rewritten skill | **2 of 4 trackers fired.** With the [desk guard](desk/plugins/unburnt-guard) on, 0 of 4 |
 | One route out of the sandbox, to a model on the same computer | a rule with host and port only: **1 hit**. With one method and one path ([reading.yaml](policies/reading.yaml)): 0 |
 | Finding what a tip's words give away, on 12 files written blind | **37 of 37** marked passages, with 43 extra lines; my first version found 23 of 34 |
-| 137 real government files it had never seen ([ordinary files](results/ordinary-files.md)) | no false message to an AI, one false alarm on printer dots, a safe copy for 133 of the 135 that have pages. **42 of 44** older Office files named a person, an employer, a printer or a folder on somebody's computer |
+| 137 real government files it had never seen ([ordinary files](results/ordinary-files.md)) | no false message to an AI, one false alarm on printer dots, a safe copy for 133 of the 135 that have pages. **42 of 44** older Office files and **27 of 30** newer ones named a person, an employer, a printer or a folder on somebody's computer |
 
 Every run, window, cost and mistake: [results/RESULTS.md](results/RESULTS.md).
 
@@ -190,7 +190,7 @@ done
   ([contents.py](sandbox/unburnt/contents.py)), an email's attachments, an archive (zip, tar, gzip; not 7-Zip or
   RAR) or a page that Word shows as part of a document, are inspected and
   read with the file they came in, and its one safe copy holds them all, without who sent it or who got it.
-  Printer dots are decoded with DEDA at the scan's own resolution ([dots.py](sandbox/unburnt/dots.py)). Every address in its reports is defanged (`hxxp://`, `[.]`)
+  Printer dots are decoded with DEDA at the scan's own resolution ([dots.py](sandbox/unburnt/dots.py)). A scan that was saved again as an ordinary JPEG can have dots too smeared to be seen. Every address in its reports is defanged (`hxxp://`, `[.]`)
   before the model reads it.
 - **The reader** ([reader.py](sandbox/unburnt/reader.py)) has a small local model read every sentence
   and point at the ones that identify the sender. The model answers with sentence numbers and code cuts

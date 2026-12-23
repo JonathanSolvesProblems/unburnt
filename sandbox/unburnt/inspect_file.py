@@ -463,15 +463,28 @@ COVERED = "words still in the file under a box that was drawn over them"
 DELETED = r"<w:delText(?:\s[^>]*)?>([^<]*)<"  # what somebody took out with Track Changes on: it stays in the file, and prints struck through
 
 
+WATERMARK = r"""<\w+:textpath\b[^>]*?\bstring\s*=\s*(["'])(.*?)\1"""
+# A watermark that every copy has. Any other one can be there to tell one reader's copy from the next.
+EVERY_COPY = re.compile(r"\W*(?:(?:draft|confidential|copy|do not|not|to|be|sample|urgent|asap|as soon as possible|original|internal|use|only|for|official|unclassified|secret|top|protected|restricted|"
+                        r"private|final|void|example|specimen|review|comment|discussion|purposes?|distribut\w*|circulat\w*|preliminary|embargoed|privileged|and|evaluation|duplicate|reference|information|"
+                        r"brouillon|confidentiel|copie|ne pas copier|protégé|ébauche|entwurf|vertraulich|kopie|borrador|confidencial|copia|bozza|rascunho|[abc])\W*)+", re.I)
+# What a picture is said to show, for people who cannot see it. It is not on the page, and an AI reads it.
+SHOWS = r"""<(?:\w+:)?(?:docPr|cNvPr|shape|imagedata)\b[^>]*?\s(?:descr|alt)\s*=\s*(["'])(.*?)\1"""
+SHOWS_NOTHING = re.compile(r"\s*|(?:picture|image|photo|graphic|chart|shape|logo|diagram|text box|title|table)\s*\d*", re.I)
+
+
 def paragraphs(x: str) -> str:
     """The words of a Word or PowerPoint part, one line per paragraph. A word can be cut across runs,
     so runs are joined with nothing between them."""
+    aside = [re.sub(r"(?:\.?\s*(?:Automatically generated|Description automatically generated|AI-generated content may be incorrect)\.?)+$", "", " ".join(html.unescape(said).split()), flags=re.I)
+             for pat in (WATERMARK, SHOWS) for _, said in re.findall(pat, x, re.S)]
     x = re.sub(r"<(?:w|a):(?:tab|br|cr)\b[^>]*/>", "<w:t> </w:t>", x)
     lines = []
     for part in re.split(r"</(?:w|a):p>", x):
         lines.append("".join(re.findall(r"<(?:w|a):t(?:\s[^>]*)?>([^<]*)<", part)).strip())
         lines.append("".join(re.findall(DELETED, part)).strip())  # on a line of its own, so that both can be read
-    return html.unescape("\n".join(ln for ln in lines if ln))
+    lines = html.unescape("\n".join(ln for ln in lines if ln)).split("\n")
+    return "\n".join(ln for ln in [*lines, *dict.fromkeys(a for a in aside if not SHOWS_NOTHING.fullmatch(a))] if ln)
 
 
 T = r"<(?:\w+:)?t(?:\s[^>]*)?>([^<]*)<"
@@ -495,7 +508,11 @@ def rows(x: str, shared: list[str]) -> str:
                     cells.append(v[1])
         if any(c.strip() for c in cells):
             out.append(", ".join(c.strip() for c in cells if c.strip()))
-    return html.unescape("\n".join(out))
+    edges = []
+    for said in re.findall(r"<(?:\w+:)?(?:odd|even|first)(?:Header|Footer)>([^<]+)<", x):  # printed on every page
+        for place in re.split(r"&[LCR]", html.unescape(said).replace("&&", "\0")):  # left, centre and right; && is a plain &
+            edges.append(" ".join(re.sub(r'&(?:"[^"]*"|K(?:[0-9A-Fa-f]{6}|\d\d[+-]\d{3})|\d+|[A-Z])', " ", place).replace("\0", "&").split()))
+    return "\n".join([*html.unescape("\n".join(out)).split("\n"), *dict.fromkeys(filter(None, edges))]).strip("\n")
 
 
 def usual(name: str) -> str:
@@ -584,7 +601,7 @@ def office_properties(r: Report, n: str, x: str) -> None:
         elif tag == "Manager":
             person(r, n, "the name of the author's manager", said)
         elif tag == "Company" and not NOBODYS_NAME.fullmatch(said):
-            r.add("identifies_source", "medium", n, "the company Word was registered to", clip(said, 120))
+            r.add("identifies_source", "medium", n, "the company Office was registered to", clip(said, 120))
         elif tag == "Template" and not NOBODYS_TEMPLATE.fullmatch(said):
             r.add("identifies_source", "high" if PATH_USER_RE.search(said) else "medium", n, "template this file was made from", clip(said, 160))
 
@@ -672,6 +689,9 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
                 for a in sorted({html.unescape(a) for a in sum(who, [])}):
                     if a.strip() and not a.startswith("tc=") and not NOBODYS_NAME.fullmatch(a.strip()):  # tc=: Excel's own marker for a threaded comment
                         r.add("identifies_source", "high", n, "name of a person who edited or commented", clip(a, 120))
+                for mark in dict.fromkeys(" ".join(html.unescape(m[1]).split()) for m in re.findall(WATERMARK, x, re.S)):
+                    if mark and not EVERY_COPY.fullmatch(mark):
+                        r.add("identifies_source", "high", n, "a watermark that can name the person this copy was given to, and stays in the safe copy", clip(mark, 120))
                 # Only parts that hold the text people read; style definitions are not content.
                 if re.match(r"word/(?:document\d*|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$", n):
                     if re.search(r"<w:vanish/>|<w:vanish w:val=\"(?:1|true)\"", x):
@@ -792,7 +812,7 @@ def inspect_office_xml(r: Report, data: bytes, work: Path, depth: int) -> None:
                     r.add("call_home", "low" if click else "high", "xml", f"address in {name} " + ("(only on click)" if click else "(may load when the document opens)"), clip(as_read(value), 200))
         for what, who in sorted(set(re.findall(r"<o:(Author|LastAuthor|Manager|Company)>([^<]+)<", x))):
             if what == "Company":
-                r.add("identifies_source", "medium", "xml", "the company Word was registered to", clip(html.unescape(who), 120))
+                r.add("identifies_source", "medium", "xml", "the company Office was registered to", clip(html.unescape(who), 120))
             else:
                 person(r, "xml", {"Author": AUTHOR, "LastAuthor": SAVER, "Manager": "the name of the author's manager"}[what], who)
         scan_text_for_ai(r, paragraphs(x), "xml")
@@ -1055,6 +1075,7 @@ def inspect_pdf(r: Report, p: Path, workdir: Path, depth: int = 0) -> None:
     tid = re.search(r"/ID\s*\[\s*<([0-9A-Fa-f]+)>", raw)
     if tid:
         r.add("identifies_source", "low", "pdf trailer", "document ID (matches other copies of this exact file)", tid.group(1)[:32])
+    pictures_inside(r, pdf_pictures(p, r.errors), pixels=False)  # what the page shows of them is looked at below
     # Raster pages: colour scans, printer dots, QR codes.
     lst = run(["pdfimages", "-list", str(p)], 60).stdout.decode()
     r.pictures = sum(ln.split()[2] == "image" for ln in lst.splitlines()[2:] if len(ln.split()) > 2)
@@ -1185,9 +1206,47 @@ def is_picture(data: bytes) -> bool:
     return bool(PICTURE.match(data[:16]))
 
 
-def pictures_inside(r: Report, found: list[tuple[str, bytes]]) -> None:
+def pdf_pictures(p: Path, errors: list[str]) -> list[tuple[str, bytes]]:
+    """The photos in a PDF that still hold what a camera or a program wrote into them, and what is kept next to one.
+    A PDF takes a JPEG in as it is, with the camera's position and serial number in it."""
+    import pymupdf
+
+    def told(jpeg: bytes) -> bool:
+        at = 2
+        while jpeg[:2] == b"\xff\xd8" and at + 4 <= len(jpeg) and jpeg[at] == 0xFF and jpeg[at + 1] != 0xDA:
+            if jpeg[at + 1] in (0xE1, 0xED, 0xFE):  # Exif and XMP, Photoshop's block, a comment
+                return True
+            at += 2 + int.from_bytes(jpeg[at + 2:at + 4], "big") if jpeg[at + 1] != 0xFF else 1
+        return False
+
+    found = []
+    try:
+        with pymupdf.open(p) as doc:
+            if doc.needs_pass:
+                return []
+            pages = {}
+            for n in range(min(doc.page_count, 3000)):
+                for one in doc.get_page_images(n):
+                    pages.setdefault(one[0], n + 1)
+            for x in range(1, doc.xref_length()):
+                if not doc.xref_is_stream(x) or doc.xref_get_key(x, "Subtype")[1] != "/Image":
+                    continue
+                name = f"picture on page {pages[x]}" if x in pages else f"picture {x}"
+                if re.search(r"DCT|JPX", doc.xref_get_key(x, "Filter")[1]):
+                    data = doc.extract_image(x).get("image", b"")
+                    if told(data) or data[:2] != b"\xff\xd8" and re.search(rb"Exif|<x:xmpmeta", data):
+                        found.append((name, data))
+                if (to := re.match(r"(\d+) \d+ R", doc.xref_get_key(x, "Metadata")[1])) and (xmp := doc.xref_stream(int(to[1]))):
+                    found.append((f"the record kept with the {name}", xmp))
+    except Exception as e:  # noqa: BLE001  a check that did not finish is said, not hidden
+        errors.append(f"the photos in this PDF could not be checked for camera data ({clip(str(e), 80)})")
+    return found
+
+
+def pictures_inside(r: Report, found: list[tuple[str, bytes]], pixels: bool = True) -> None:
     """The pictures in a document, each looked at like a picture that came by itself. A scanned page pasted into Word
-    keeps its printer's dots there, whole, and so do its camera's data and a code that a phone would open."""
+    keeps its printer's dots there, whole, and so do its camera's data and a code that a phone would open.
+    pixels=False: only the data."""
     from PIL import Image
 
     def look(one: tuple[str, Path]) -> Report:
@@ -1198,6 +1257,8 @@ def pictures_inside(r: Report, found: list[tuple[str, bytes]]) -> None:
         sub.findings = [f for f in sub.findings if not f.detail.startswith("ICC")]
         for f in sub.findings:
             f.detail = f"embedded photo: {f.detail}"
+        if not pixels:
+            return sub
         try:
             with Image.open(p) as im:
                 (w, h), said, kind = im.size, im.info.get("dpi", (0,))[0], im.format

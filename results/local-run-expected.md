@@ -460,7 +460,8 @@ still down, so its last check could fail and end the script without a word, with
 22 December, evening in Ontario, with the build that will be the last one unless this run shows a fault. New since L12: the three changes
 above, each file worked on in its own process, pictures inside documents, hidden characters, and the check that compares advice with what was
 found. Same 20 files and same post. After a fifth review, and still before the run: the author and the other fields that
-[RESULTS](RESULTS.md) lists, so I changed the row on findings and added the one on the brief.
+[RESULTS](RESULTS.md) lists, so I changed the row on findings and added the one on the brief. After a sixth, still before the run, nothing
+in the table: on these 20 files its fixes find nothing new.
 
 | | Expected in L13 |
 |---|---|

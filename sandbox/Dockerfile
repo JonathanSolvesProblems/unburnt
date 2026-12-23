@@ -1,6 +1,6 @@
 # The sandbox Unburnt opens documents in. Built on the OpenShell community base image, then
 # exported as a root filesystem tar for OpenShell's VM driver (no Docker needed at run time).
-FROM ghcr.io/nvidia/openshell-community/sandboxes/base:latest
+FROM ghcr.io/nvidia/openshell-community/sandboxes/base:latest@sha256:aeef1c63f00e2913ea002ccb3aaf925f338b5c5d70e63576f0d95c16a138044e
 
 USER root
 ENV DEBIAN_FRONTEND=noninteractive
