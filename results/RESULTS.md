@@ -269,6 +269,8 @@ L13 found a third way to say nothing. The scan took four minutes that evening, t
 ended its turn with an empty answer. OpenClaw tells the reporter so in an ordinary message, not an error, so the guard let it
 through: "No answer was returned. Ask again if you still need one." When the scan ended, OpenClaw woke the agent and it finished the
 job, but the reporter had no way to know. The guard holds that message back now, and has the agent wait for its command or go on.
+Drilled in the real chat the same night, with the stand-in model answering nothing (`--silent`): the agent was woken, and the reporter
+saw one post, the brief, with the one fact it lacked added under it.
 
 **The night watch went past the guard altogether.** Running the same drill on files that arrive at night
 showed it: OpenClaw calls the hook I used (`reply_payload_sending`) for an answer in the chat and not for
