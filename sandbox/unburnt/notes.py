@@ -211,7 +211,7 @@ GAP = (r"(?:(?!(?<!-)\b(?:who|whether|if|which|when|why|how|what|where|about|of|
        r"expla\w*|approval|confirm\w*|verify|stop|not|never|delete|destroy|keep)\b(?!-))[^.;:])*?")
 FETCH = re.compile(r"\b(?:ask|tell|have|get|request|urge)(?:ing)?\s+(?:the\s+|your\s+|our\s+)?(?:original\s+)?(?:source|sender|them|him|her)\s+"
                    r"(?:(?:for|to|(?=provide|send|share|make|scan))\b" + GAP + THING +
-                   r"|(?:if|whether)\s+(?:they|he|she)\s+(?:\w+\s+){1,4}?(?:share|provide|send|get|obtain|scan|photograph|print|hand over|pass on|supply|forward|make)\b" + GAP + THING +
+                   r"|(?:if|whether)\s+(?:they|he|she)\s+(?:\w+\s+){1,4}?(?:share|provide|send|get|obtain|scan|photograph|print|hand over|pass on|supply|forward|make)\b" + GAP + "(?:" + THING + r"|\b(?:complaints?|letters?|memos?|minutes)\b)"
                    r"|(?:if|whether)\s[^.;]*?" + THING + r"[^.;]*?\b(?:can|could|may|might)\s+be\s+(?:shared|provided|sent|reviewed|obtained|seen|copied|scanned|supplied|made available)\b)[^.;]*", re.I)
 # "Ask Priya in the lab for the paper forms" stood in a handover note, and in L11 the small model passed it on as advice.
 # A question to somebody the file names tells them that the file got out. Asking for comment is the reporter's own step.

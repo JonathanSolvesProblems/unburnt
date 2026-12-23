@@ -27,6 +27,8 @@ const CHECK = "Desk check:"; // starts what the guard tells the agent, so it is 
 // "Repetitive output stopped. Shorten or rephrase your request before retrying." (L9). /stop is not an error.
 const brokeOff = (payload, said) => Boolean(said) && (payload?.isError || /^\W*(?:Repetitive output stopped|OpenClaw stopped this turn)\b/.test(said))
   && !/\baborted\b(?! by compaction)|\bcancell?ed\b|_Desk guard: /i.test(said);
+// And a turn that ended with nothing said, which OpenClaw reports as an ordinary message (L13, while the scan was still running).
+const saidNothing = (said) => /^\W*(?:No answer was returned\. Ask again|The model reached its output token limit before generating an answer)\b/.test(said) && !/_Desk guard: /.test(said);
 const askedIn = (messages) => (messages ?? []).filter((m) => m?.role === "user")
   .map((m) => (typeof m.content === "string" ? m.content : (m.content ?? []).map((b) => b?.text ?? "").join("\n")))
   .filter((t) => !t.includes(CHECK)).join("\n");
@@ -164,7 +166,8 @@ export default {
       const was = last.get(key);
       const under = (said, list) => { payload = { ...payload, text: [payload.text, `_Desk guard: ${said}_${list ? `\n${list}` : ""}`].filter(Boolean).join("\n\n") }; };
       // An automation's messages come through the second hook only, where the mark of an error is lost: then the words tell.
-      const broke = kind === "message" ? brokeOff({}, text) : kind === "final" && run && run !== was?.run && run !== ended.get(own) && brokeOff(payload, text);
+      const broke = saidNothing(text) ? !(was?.held && run && run === was.run)
+        : kind === "message" ? brokeOff({}, text) : kind === "final" && run && run !== was?.run && run !== ended.get(own) && brokeOff(payload, text);
       if (broke) {
         const facts = factsOf(workspace), digest = facts.mark && facts.mark !== told() ? facts.digest : "";
         const held = wake(own, "broken", [

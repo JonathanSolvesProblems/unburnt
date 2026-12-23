@@ -23,7 +23,8 @@ DOCS = ROOT / "docs"
 RES = ROOT / "results"
 REPO = "https://github.com/JonathanSolvesProblems/unburnt"
 
-runs = sorted((p.name[4:] for p in RES.glob("run-C*")), key=lambda s: int(s[1:]))
+# C25 is the finished desk with the cloud model, recorded by itself: results/local-run-expected.md said so before the run.
+runs = sorted((p.name[4:] for p in RES.glob("run-C*") if p.name != "run-C25"), key=lambda s: int(s[1:]))
 LABEL = sys.argv[1] if len(sys.argv) > 1 else runs[-1]
 RUN = RES / f"run-{LABEL}"
 

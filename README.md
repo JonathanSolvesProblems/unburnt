@@ -12,7 +12,7 @@ sandbox, and removes them from the copy it returns: on a page with dots, the pap
 dots, halos and all. It does the same when somebody has pasted that scan into a Word file.
 
 **[Watch the demo](https://youtu.be/kRHWRV074Wg)** (3 minutes) · [the one-minute version](https://www.youtube.com/shorts/PT1GaIHJQlc)
-· [replay a recorded run](https://jonathansolvesproblems.github.io/unburnt/) in your browser
+· [replay a recorded run](https://jonathansolvesproblems.github.io/unburnt/) in your browser · [the story of the build](https://jonathansolvesproblems.com/blog/unburnt-openclaw-agent-openshell-source-files/) on my blog
 
 ![Trackers that called home: 0 of 10 inside OpenShell in all 25 runs, 2 of 10 with the sandbox off, 10 of 10 on a laptop, opened or obeyed](preview/00-cover.png)
 
@@ -28,7 +28,7 @@ trap set and the expected results were committed before the scored runs:
 | On a Windows laptop: opened in Word, Excel and Edge, or doing what the file asks | **10 of 10** |
 | The same OpenClaw agent, skill and tools, sandbox switched off | **2 of 10** |
 | Unburnt, every command inside OpenShell | **0 of 10**, in 25 runs out of 25 (in one of them, C15, the agent skipped its skill and rendered nothing) |
-| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 11 runs out of 11 (a twelfth stopped before it opened a file) |
+| The same with no cloud: the agent and the reader both on the laptop's own graphics card | **0 of 10**, in 12 runs out of 12 (a thirteenth stopped before it opened a file) |
 
 In the laptop row, seven fired because the file was opened. For the other three (08 and 09 tell an AI to
 fetch a link and to look up a name, 10 is a QR code) I did what the file asks. The link in 08 is cut off on

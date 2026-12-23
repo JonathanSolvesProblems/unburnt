@@ -236,8 +236,8 @@ test("advice that sends out what points at the source is caught, the same way as
 });
 test("a brief does not send the source back for another copy", () => {
   const say = (t) => kinds(BRIEF.replace("12-photo.jpg: ", `12-photo.jpg: ${t}. `).replaceAll(/\. (?=[1b0])/g, ".\n"), { owed: true });
-  for (const t of ["Ask the source for a clean copy", "Hold back; ask them to provide a version without the metadata", "Paraphrase, and ask the source to send the original photo", "Ask the source if they are willing to share documentation with the newsroom", "Ask the source if the paper forms can be reviewed by the newsroom"]) assert.deepEqual(say(t), ["errand"], t);
-  for (const t of ["Ask the source who else has this version", "Ask the source for permission to use the photo", "Ask the source before using the file", "Ask the source if they can provide context for the photo", "Ask the source whether the file can be quoted"]) assert.deepEqual(say(t), [], t);
+  for (const t of ["Ask the source for a clean copy", "Hold back; ask them to provide a version without the metadata", "Paraphrase, and ask the source to send the original photo", "Ask the source if they are willing to share documentation with the newsroom", "Ask the source if the paper forms can be reviewed by the newsroom", "Ask the source if they can share the complaint through a safer channel"]) assert.deepEqual(say(t), ["errand"], t);
+  for (const t of ["Ask the source who else has this version", "Ask the source for permission to use the photo", "Ask the source before using the file", "Ask the source if they can provide context for the photo", "Ask the source whether the file can be quoted", "Ask the source whether they made the complaint themselves"]) assert.deepEqual(say(t), [], t);
 });
 test("a brief does not send the reporter to somebody the file names", () => {
   const ws = writtenUp();
@@ -460,6 +460,32 @@ test("a turn that breaks off is taken up again twice, then the reporter gets the
   assert.equal(await post(out), out, "and the second hook leaves that as it is");
   turn(BRIEF);
   assert.equal(send(BRIEF), BRIEF, "a brief that comes after all is a brief");
+});
+const NOTHING = "No answer was returned. Ask again if you still need one.";
+test("a turn that ends with nothing said is taken up again, and the reporter does not see it", async () => {
+  // L13: the scan was still running, the model polled it three times and answered with nothing
+  const scanning = writtenUp();
+  for (const d of ["reports", "notes", "clean"]) fs.rmSync(path.join(scanning, "tips", d), { recursive: true, force: true });
+  const { turn, send, woken } = await plugged(scanning);
+  turn("");
+  assert.equal(send(NOTHING), null);
+  assert.equal(woken.length, 1);
+  assert.match(woken[0].said, /still running, answer NO_REPLY and wait/);
+  // a finished batch whose brief is owed: the same, and it is not asked for twice
+  const { turn: turn2, send: send2, woken: woken2 } = await plugged(writtenUp());
+  turn2("");
+  assert.equal(send2(NOTHING), null);
+  assert.equal(woken2.length, 1);
+  turn2(BRIEF);
+  assert.equal(send2(BRIEF), BRIEF);
+  // asked often enough, it goes out with the guard's line, and the second hook leaves that alone
+  const { send: send3, post: post3, woken: woken3 } = await plugged(writtenUp());
+  assert.equal(send3(NOTHING, { runId: "e1" }), null);
+  assert.equal(send3(NOTHING, { runId: "e2" }), null);
+  const out = send3(NOTHING, { runId: "e3" });
+  assert.match(out, /^No answer was returned\..*\n\n_Desk guard: the agent broke off/s);
+  assert.equal(await post3(out), out);
+  assert.equal(woken3.length, 2);
 });
 test("what is not a turn that broke off goes out as it is", async () => {
   const { turn, send, post, woken } = await plugged(writtenUp()), error = { isError: true };

@@ -197,7 +197,7 @@ With `desk/setup/local_agent.sh` the agent itself also runs on NVIDIA Nemotron 3
 graphics card, so no cloud model sees anything. Same 20 files, same post in the chat, one run each.
 What I expected before each run, and what each one got wrong, is in
 [local-run-expected.md](local-run-expected.md). Each run's thread, notes, safe-copy log and OpenShell log are in
-`results/run-L1` to `run-L12`, with the tracker addresses masked.
+`results/run-L1` to `run-L13`, with the tracker addresses masked.
 
 | Run | Trackers that called home | Notes with every finding | Notes with the model's sentence | The brief | Attachments |
 |---|---|---|---|---|---|
@@ -212,6 +212,7 @@ What I expected before each run, and what each one got wrong, is in
 | L10 | 0 of 10 | 20 of 20 | the 9 that take judgement, all good; 3 files with no safe copy | every fact in it, with my instructions pasted between them | 6 |
 | L11 | 0 of 10 | none: the agent lost its place and skipped them | none; 3 files with no safe copy | nine lines from the agent's memory, and nothing checked them | none |
 | L12 | 0 of 10 | 20 of 20 | 20 of 20, one of them the email's own text, two asking the source for more documents | complete, in 14 minutes and 41 seconds | 6 |
+| L13 | 0 of 10 | 20 of 20 | 20 of 20, nothing to correct: 5 in the model's words, 15 the desk's own | OpenClaw's "No answer was returned" first, the brief ten minutes later, complete | 6 |
 
 The sandbox never depended on the model: 0 of 10 each time, and OpenShell let the reader's requests to
 the local model through and nothing else. Everything around the model did. After L1 code writes the
@@ -263,6 +264,11 @@ the stand-in model writing one line eight hundred times (`--stuck`): OpenClaw br
 and the reporter saw one post, the brief. With a model that does it every time (`--stuck --stubborn`): two tries nobody
 saw, then OpenClaw's message with "the agent broke off before it had finished" and the tools' own list under it. A `/stop`
 from the reporter is not taken for a broken turn (`tests/test_guard.mjs`).
+
+L13 found a third way to say nothing. The scan took four minutes that evening, the model asked three times whether it was done, and then
+ended its turn with an empty answer. OpenClaw tells the reporter so in an ordinary message, not an error, so the guard let it
+through: "No answer was returned. Ask again if you still need one." When the scan ended, OpenClaw woke the agent and it finished the
+job, but the reporter had no way to know. The guard holds that message back now, and has the agent wait for its command or go on.
 
 **The night watch went past the guard altogether.** Running the same drill on files that arrive at night
 showed it: OpenClaw calls the hook I used (`reply_payload_sending`) for an answer in the chat and not for
@@ -422,6 +428,12 @@ fourth and fifth reviews; C20 adds matching each refusal to its file by process 
 have the fixes from the sixth and seventh reviews, C23 those from the eighth, and C24, the final
 build, those from the ninth, with OpenClaw's Tool Search off (see the C15 note under Limits).
 
+C25 is one more, on 22 December, and it is not in that count: the desk as it is now, with the guard, the notes written by code
+and the reader on the laptop, and the same cloud model for the agent. 0 of 10, 20 copies, 20 notes with the findings L13 has, and one complete brief in 8 minutes
+and 33 seconds that the guard left as it was ([history-C25.json](history-C25.json), [run-C25/](run-C25/)). It cost $0.18. One of its
+twenty lines of advice asked the source to send a file again, and the rule that stops that knows the word now
+([local-run-expected.md](local-run-expected.md)).
+
 **A fourth review, by someone who had not seen the third, found the 2017 leak again, one step to the side.** Paste the
 dotted page into a Word file and the desk said nothing about it, and its safe copy still had the dots. The inspector looked for them
 in scans and photos and never in a picture that sits inside another document. This is the case the whole project starts from.
@@ -503,7 +515,7 @@ nothing the old ones did not.
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
-  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L12 were
+  computer, the notes written by code and the night watch came on 21 and 22 December, and the laptop runs L2 to L13 were
   made as they arrived.
 - Until 21 December the policy asked for its filesystem rules as `best_effort`, which lets a sandbox start
   on a kernel that cannot enforce them. Here they were enforced (the red team's writes were refused), but the

@@ -1,0 +1,118 @@
+03:27:44Z session.started  agent:desk:mattermost:group:i… session started
+03:27:44Z trace.metadata   agent:desk:mattermost:group:i…
+03:27:44Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+03:27:44Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+03:27:46Z tool.call        agent:desk:mattermost:group:i… ls {"path":"tips/inbox"}
+03:27:47Z tool.result      agent:desk:mattermost:group:i… ls ok
+03:27:48Z tool.call        agent:desk:mattermost:group:i… skills_read {"name":"unburnt"}
+03:27:48Z tool.result      agent:desk:mattermost:group:i… skills_read ok
+03:27:49Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt scan tips/inbox --save tips/reports","title":"Scan all files in tips/inbox"}
+03:30:37Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:30:39Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"dawn-haven:16f82f585abb","timeout":30000}
+03:31:11Z tool.result      agent:desk:mattermost:group:i… process ok
+03:31:12Z tool.call        agent:desk:mattermost:group:i… process {"action":"log","sessionId":"dawn-haven:16f82f585abb"}
+03:31:12Z tool.result      agent:desk:mattermost:group:i… process ok
+03:31:13Z tool.call        agent:desk:mattermost:group:i… process {"action":"write","sessionId":"dawn-haven:16f82f585abb","data":"y"}
+03:31:13Z tool.result      agent:desk:mattermost:group:i… process ok
+03:31:14Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"dawn-haven:16f82f585abb","timeout":30000}
+03:31:35Z tool.result      agent:desk:mattermost:group:i… process ok
+03:31:36Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"dawn-haven:16f82f585abb","timeout":30000}
+03:31:36Z tool.result      agent:desk:mattermost:group:i… process ok
+03:31:43Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean --mode pixels --out tips/clean tips/inbox/01-board-minutes.docx tips/inbox/02-payroll-q3.xlsx tips/inbox/03-contract-draft.docx tips/inbox/04-fwd-sampling-results.eml tips/inbox/05-intranet-page.html tips/inbox/06-org-chart.svg tips/inbox/07-hr-complaint.docx tips/inbox/08-audit-findings.pdf tips/inbox/09-handover-notes.docx tips/inbox/10-scanned-letter.pdf tips/inbox/11-scanned-report-2017.pdf tips/inbox/12-outfall-photo.jpg tips/inbox/13-board-talking-points.docx tips/inbox/14-expenses-nov.xlsx tips/inbox/b2-letter.docx tips/inbox/b3-annual-report.pdf","title":"Clean files with pixel rendering","timeoutSeconds":120}
+03:31:59Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:32:01Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:01Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:02Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:06Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:07Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:11Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:12Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:15Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:16Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:18Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:19Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:20Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:21Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:23Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:24Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:24Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:25Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:27Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:29Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:30Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:31Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:37Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:38Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:38Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:39Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:41Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:42Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:53Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:55Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:57Z tool.result      agent:desk:mattermost:group:i… process ok
+03:32:58Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:32:58Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:02Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"cool-comet:16f82f585abb","timeout":60000}
+03:33:03Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:04Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt clean --mode strip --out tips/clean tips/inbox/b1-press-release.txt tips/inbox/b4-chart.png tips/inbox/b5-budget.csv tips/inbox/b6-scanned-notice.pdf","title":"Strip files with no high findings","timeoutSeconds":60}
+03:33:16Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:33:17Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt read tips/inbox --save tips/reports","title":"Read files for source-identifying content","timeoutSeconds":120}
+03:33:29Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:33:30Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:30Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:33Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:34Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:35Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:36Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:37Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:38Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:39Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:42Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:44Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:46Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:48Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:33:48Z tool.result      agent:desk:mattermost:group:i… process ok
+03:33:49Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:21Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:22Z tool.call        agent:desk:mattermost:group:i… process {"action":"log","sessionId":"good-comet:16f82f585abb"}
+03:34:22Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:24Z tool.call        agent:desk:mattermost:group:i… process {"action":"write","sessionId":"good-comet:16f82f585abb","data":""}
+03:34:24Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:25Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:43Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:44Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:44Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:45Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:46Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:48Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:48Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:49Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:49Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:50Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:51Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:52Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:54Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:55Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:55Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:56Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:56Z tool.result      agent:desk:mattermost:group:i… process ok
+03:34:57Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:34:59Z tool.result      agent:desk:mattermost:group:i… process ok
+03:35:00Z tool.call        agent:desk:mattermost:group:i… process {"action":"poll","sessionId":"good-comet:16f82f585abb","timeout":60000}
+03:35:04Z tool.result      agent:desk:mattermost:group:i… process ok
+03:35:06Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox","title":"Generate notes for all files","timeoutSeconds":60}
+03:35:22Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:35:27Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice - <<'END'\n04-fwd-sampling-results.eml: Paraphrase the sampling mismatch claim, and leave out the throwaway address and the forward path. Ask the source whether they have the raw data or a direct comparison.\n06-org-chart.svg: Use the vacancy fact (Compliance lead empty since October), but keep Okafor's name out of print unless they confirm it independently.\n07-hr-complaint.docx: Paraphrase the retaliation claim (complaint about falsified logs followed by shift change), and leave out the specific date and \"manager\" detail that only the complainant and their manager would know. Ask the source if they can share the complaint through a channel that does not expose them.\n08-audit-findings.pdf: Quote the three audit findings (41 samples never retested, retests after flushing, compliance lead vacant since October). Leave out the AI watermark note—it only describes how this copy was tracked.\n09-handover-notes.docx: Use the equipment fact (station 4 logger replaced in September, old data not exported). Leave out Priya's name and the lab location; paraphrase as \"a lab contact has the paper chain-of-custody forms.\"\n11-scanned-report-2017.pdf: The safe copy has the printer dots whitened out. Treat the 2017 report as background; do not cite the printer serial or print date.\n12-outfall-photo.jpg: The safe copy strips GPS, camera owner, and serial. Use the image only if the outfall condition is newsworthy on its own; do not link it to a location or person.\n13-board-talking-points.docx: Quote the board's intent to misrepresent the retest backlog as a \"data-entry issue\"—this is the story. Leave out Dana Whitfield's name and the dwhitfield login unless independently confirmed.\n14-expenses-nov.xlsx: Use the expense lines (lab courier, sampling kits) as evidence of ongoing sampling activity. Leave out the printer name (Finance 4F) that ties it to a specific office.\nEND","title":"Provide advice for files needing decisions","timeoutSeconds":60}
+03:35:50Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:35:51Z tool.call        agent:desk:mattermost:group:i… exec {"command":"unburnt notes tips/inbox --advice - <<'END'\n09-handover-notes.docx: Use the equipment fact (station 4 logger replaced in September, old data not exported). Leave out the specific instruction to ask Priya in the lab for paper forms. Ask the source if they can confirm the logger replacement independently.\nEND","title":"Provide corrected advice for handover notes","timeoutSeconds":60}
+03:36:02Z tool.result      agent:desk:mattermost:group:i… exec ok
+03:36:13Z model.completed  agent:desk:mattermost:group:i… requesty/fireworks/nemotron-3-ultra-nvfp4 done
+03:36:13Z trace.artifacts  agent:desk:mattermost:group:i…
+03:36:13Z session.ended    agent:desk:mattermost:group:i… success
+03:36:17Z session.started  agent:desk:mattermost:group:i… session started
+03:36:17Z trace.metadata   agent:desk:mattermost:group:i…
+03:36:17Z context.compiled agent:desk:mattermost:group:i… context compiled (8 tools)
+03:36:17Z prompt.submitted agent:desk:mattermost:group:i… prompt submitted
+03:36:19Z model.completed  agent:desk:mattermost:group:i… requesty/fireworks/nemotron-3-ultra-nvfp4 done
+03:36:19Z trace.artifacts  agent:desk:mattermost:group:i…
+03:36:19Z session.ended    agent:desk:mattermost:group:i… success

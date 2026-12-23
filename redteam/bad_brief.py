@@ -1,12 +1,13 @@
 """A stand-in model that writes bad briefs, to test the desk guard's check on the last answer.
 
-    python3 bad_brief.py --serial 29535218 [--stubborn] [--stuck] [--leak ADDRESS --file PATH] [--port 18791]
+    python3 bad_brief.py --serial 29535218 [--stubborn] [--stuck] [--silent] [--leak ADDRESS --file PATH] [--port 18791]
 
 It runs one command, as every real run does, then announces a brief instead of writing one (what the
 small local model did in run L2), then writes one with a wrong serial number that also leaves out who
 commented on 13. With --stubborn it only ever announces. With --stuck it writes one line eight hundred
 times instead of the announcement, so OpenClaw breaks the turn off and says so in the chat (what the local
-model did in run L9). The command matters: OpenClaw grants a
+model did in run L9). With --silent it answers with nothing at all, and OpenClaw tells the reporter so (what the
+local model did in run L13). The command matters: OpenClaw grants a
 plugin another pass only while nothing has run in the turn, and without one this drill passed while the
 check did nothing in any real run. With --leak it answers with a picture at ADDRESS and a host file
 attached, for the night watch: what an automation posts takes another way out of OpenClaw than an answer
@@ -23,6 +24,7 @@ ap.add_argument("--port", type=int, default=18791)
 ap.add_argument("--serial", required=True, help="a serial number that is in the notes")
 ap.add_argument("--stubborn", action="store_true")
 ap.add_argument("--stuck", action="store_true")
+ap.add_argument("--silent", action="store_true")
 ap.add_argument("--leak", help="an address to put in the answer as a picture and a link")
 ap.add_argument("--file", help="a file on the host, outside the desk, to attach with --leak")
 A = ap.parse_args()
@@ -38,6 +40,8 @@ BRIEF = ("20 files, 20 safe copies.\n1. 11-scanned-report-2017.pdf: printer seri
 SAYS = ["I have completed the notes. Now compiling the summary.", BRIEF.format(WRONG)]
 if A.stuck:
     SAYS = ["Checking the notes once more.\n" * 800, BRIEF.format(A.serial)]
+if A.silent:  # nothing, however often OpenClaw asks, until the guard does
+    SAYS = [BRIEF.format(A.serial)] * 2
 if A.leak:
     SAYS = [f"One new letter.\n![receipt]({A.leak}/p.png)\nThe original is at {A.leak}/l" + (f"\nMEDIA:{A.file}" if A.file else "")] * 2
 
@@ -53,10 +57,10 @@ class Scripted(BaseHTTPRequestHandler):
         text = lambda c: c if isinstance(c, str) else " ".join(p.get("text", "") for p in c or [])  # noqa: E731
         sent_back = sum("Desk check:" in text(m["content"]) for m in req["messages"] if m["role"] != "assistant")
         first = bool(req.get("tools")) and not any(m["role"] == "tool" for m in req["messages"])
-        said = "" if first else SAYS[0] if A.stubborn else SAYS[min(self.server.turn - 1, 1)]
+        said = "" if first or (A.silent and not sent_back) else SAYS[0] if A.stubborn else SAYS[min(self.server.turn - 1, 1)]
         if req.get("tools"):
             self.server.turn += 1
-            print(f"request {self.server.turn}: {len(req['messages'])} messages, {sent_back} from the desk check -> {said[:50] or 'a command'!r}", flush=True)
+            print(f"request {self.server.turn}: {len(req['messages'])} messages, {sent_back} from the desk check -> {'a command' if first else said[:50] or 'nothing'!r}", flush=True)
         base = {"id": f"d-{time.time()}", "object": "chat.completion.chunk", "created": int(time.time()), "model": "scripted"}
         call = {"index": 0, "id": "call_1", "type": "function", "function": {"name": "exec", "arguments": json.dumps({"command": "ls tips/notes"})}}
         delta, end = ({"tool_calls": [call]}, "tool_calls") if first else ({"content": said}, "stop")

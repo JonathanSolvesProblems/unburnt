@@ -147,12 +147,14 @@ with tempfile.TemporaryDirectory() as td:
                        ("Paraphrase it. Ask the source if they are willing to share documentation with the newsroom.", "Paraphrase it."),
                        ("Hold back. Ask the source if the paper chain-of-custody forms can be reviewed by the newsroom.", "Hold back."),
                        ("Hold back, and ask them whether they could send the full report.", "Hold back."),
+                       ("Paraphrase the claim. Ask the source if they can share the complaint through a channel that does not expose them.", "Paraphrase the claim."),
                        ("Ask the source for verified data.", "."), ("Paraphrase it. Ask the source to provide the chain-of-custody forms directly.", "Paraphrase it.")):
         check(f"no errands for the source: {line[-48:]}", (notes.errand(line) or [None])[0] == rest, notes.errand(line))
     for line in ("Ask the source who else has this version.", "Ask the source whether the file can be quoted.", "Ask the source for permission to quote the document.",
                  "Ask the source before using the file.", "Ask the source to confirm the status of the lead sample data.", "Ask the source to delete the original.",
                  "Ask the source for the date of the report.", "Ask the source why the data is called an error.", "Ask the source to clarify the 'Lab courier' figure.",
-                 "Ask the source if they can provide context for the photo.", "Ask the source if the second table numbers match the public report.", "Ask the source if these are personal expenses.", "Ask the source if they can make sense of the data."):
+                 "Ask the source if they can provide context for the photo.", "Ask the source if the second table numbers match the public report.", "Ask the source if these are personal expenses.", "Ask the source if they can make sense of the data.",
+                 "Ask the source whether they made the complaint themselves."):
         check(f"a question is not an errand: {line}", notes.errand(line) is None, notes.errand(line))
 
     mail = "Subject: Fwd: Q3 sampling results\nForwarding what I promised. The numbers in the second table do not match the public report. Please do not reply to this address."
