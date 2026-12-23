@@ -11,6 +11,9 @@ printed 9 May 2017 at 6:20. Unburnt reads the same values from the same scan, in
 sandbox, and removes them from the copy it returns: on a page with dots, the paper is whitened,
 dots, halos and all. It does the same when somebody has pasted that scan into a Word file.
 
+**[Watch the demo](https://youtu.be/kRHWRV074Wg)** (3 minutes) · [the one-minute version](https://www.youtube.com/shorts/PT1GaIHJQlc)
+· [replay a recorded run](https://jonathansolvesproblems.github.io/unburnt/) in your browser
+
 ![Trackers that called home: 0 of 10 inside OpenShell in all 25 runs, 2 of 10 with the sandbox off, 10 of 10 on a laptop, opened or obeyed](preview/00-cover.png)
 
 ## Results
