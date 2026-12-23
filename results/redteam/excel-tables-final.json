@@ -1,0 +1,15 @@
+{
+ "what": "every attack table made on the night of 22 December, through the final code (tables.py, commit 23ccfd9), opened in Excel on 23 December against a listener on the same laptop",
+ "excel": "16.0",
+ "tables": 210,
+ "do not stay a table": {
+  "more than rows and separators": 27,
+  "a formula that fetches or starts something": 107
+ },
+ "stay a table, opened in Excel": 76,
+ "of those, reached the listener": 0,
+ "kept as tables on purpose, formulas as words, opened in Excel": 107,
+ "of these, reached the listener": 0,
+ "untouched tables opened first, as a check of the listener": 2,
+ "of those two, reached it": 2
+}

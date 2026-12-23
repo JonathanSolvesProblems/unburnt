@@ -537,6 +537,10 @@ and a table in Excel's own old text format under the name `.csv`. So the questio
 - Every place where a cell can start is looked at, for a comma, a semicolon and a tab alike, up to where the cell can end at the latest. What is left of
   the formulas is words.
 
+On the morning of 23 December all 210 tables made that night went through the final code ([counts](redteam/excel-tables-final.json)): 134 do not stay a table. The
+other 76 were opened in Excel and called nobody. Neither did 107 of the 134 when I kept them as tables on purpose, with only their formulas turned into words.
+Two of the untouched tables, opened first with the same listener, both called.
+
 [`tests/test_tables.py`](../tests/test_tables.py) holds these. No file in the scored runs has a formula in a `.csv`, a hidden cell or a hidden layer.
 
 ## Limits
