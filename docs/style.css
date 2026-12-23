@@ -520,3 +520,7 @@ table.md th { font-weight: 650; color: var(--band-ink-2); }
   .sq { width: 12px; height: 2px; } .sq.hit { width: 17px; height: 17px; }
   .sg .tot { font-size: 1.125rem; letter-spacing: 0; padding-left: 6px; }
 }
+@media (max-width: 380px) {
+  .bgrid { --sq: 12px; column-gap: 4px; }
+  .pg .row { grid-template-columns: minmax(0, 1fr); row-gap: 18px; }
+}
