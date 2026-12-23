@@ -29,7 +29,7 @@ import cv2
 import pymupdf as fitz
 from PIL import Image, ImageOps, ImageSequence
 
-from . import contents, dots, inspect_file, marks
+from . import contents, dots, inspect_file, marks, tables
 
 try:  # iPhone photos
     from pillow_heif import register_heif_opener
@@ -545,19 +545,16 @@ def strip(src: Path, out_dir: Path) -> dict:
             elif parser is None or mime in LETTERS:
                 if mime not in LETTERS or tmp.suffix.lower() not in PLAIN:
                     raise RuntimeError(f"no cleaner that keeps this file type ({mime})")
-                raw = tmp.read_bytes()
-                text = inspect_file.decoded(raw)
-                if "\ufffd" in text and "\ufffd".encode() not in raw:  # an older Windows program wrote it
-                    text = raw.decode("cp1252", "replace")
-                if own := re.match(r'\ufeff?"?sep=([^,;\t|])', text, re.I):
-                    raise RuntimeError(f"this table names a separator of its own ({own[1]!r})")
-                text, gone = marks.without(text)
-                text, sums = inspect_file.as_words(text, tmp.suffix.lower() in inspect_file.TABLES)
-                if gone or sums:  # plain text has no metadata container to strip; marks in its letters and formulas it can have
-                    out.write_text(text, encoding="utf-8", newline="")
-                else:
-                    shutil.copyfile(tmp, out)
-                how = f"plain text ({mime}): no metadata container, contents copied" + f", {gone} hidden or look-alike characters taken out" * bool(gone) + (
+                raw, table = tmp.read_bytes(), tmp.suffix.lower() in tables.TABLES
+                text, gone = marks.without(tables.read(raw))
+                if why := tables.more_than_a_table(text):
+                    raise RuntimeError(f"this text does not keep its format: {why}")
+                if any(tables.calls(f) for f in tables.formulas(text, table)):
+                    raise RuntimeError("this table has a formula that fetches something or starts a program, so it does not stay a table")
+                text, sums = tables.as_words(text, table)
+                # Always written again, never copied: one spelling, with the mark that says so when a letter needs it.
+                out.write_bytes(text.encode("utf-8-sig" if not text.isascii() else "utf-8", "replace"))
+                how = f"plain text ({mime}): no metadata container, contents written again" + f", {gone} hidden or look-alike characters taken out" * bool(gone) + (
                     f", {sums} formula{'s' * (sums > 1)} turned into words, with an apostrophe in front" * bool(sums))
             else:
                 parser.lightweight_cleaning = True

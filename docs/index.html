@@ -184,10 +184,10 @@
       <div class="row" role="row">
         <div class="cell what" role="rowheader"><h3>A copy that keeps its format</h3><p>A .csv can hold a formula, and Excel computes it when the file opens. This one fetches an address. The copy is opened on a laptop, long after the sandbox has done its work.</p></div>
         <div class="cell" role="cell" data-l="Sandbox alone"><span class="by" aria-hidden="true"><i class="sq hit"></i><i class="sq hit"></i><i class="sq hit"></i><i class="sq hit"></i><i class="sq hit"></i><i class="sq hit"></i></span><b>6 of 6</b><small>My first copy of a .csv was the same text, and Excel fetched the address from every one.</small></div>
-        <div class="cell" role="cell" data-l="With the fix"><span class="by" aria-hidden="true"><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i></span><b>0 of 6</b><small>A <a data-src="tests/test_tables.py">formula in a copy</a> is words now, and the note says it was there and what it would have fetched.</small></div>
+        <div class="cell" role="cell" data-l="With the fix"><span class="by" aria-hidden="true"><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="sq"></i></span><b>0 of 6</b><small>A table that can <a data-src="sandbox/unburnt/tables.py">reach out</a> comes back as pixels, and the note says what it would have fetched. My first fix kept it a table, and 29 more tricks got past that.</small></div>
       </div>
     </div>
-    <p class="fine">Every try and every answer: <a data-src="results/redteam/host-side.json">host-side.json</a>, <a data-src="results/redteam/route/route.json">route.json</a> and <a data-src="results/redteam/excel-tables.json">excel-tables.json</a>. A filled square is an address that was reached. The third one came out of a review on the last night, so it has no prediction, and its address was a listener on my own laptop.</p>
+    <p class="fine">Every try and every answer: <a data-src="results/redteam/host-side.json">host-side.json</a>, <a data-src="results/redteam/route/route.json">route.json</a>, <a data-src="results/redteam/excel-tables.json">excel-tables.json</a> and <a data-src="results/redteam/excel-tables-second.json">the 29</a>. A filled square is an address that was reached. The third one came out of a review on the last night, so it has no prediction, and its address was a listener on my own laptop.</p>
   </div>
 </section>
 
@@ -213,9 +213,9 @@
     </div>
     <div>
       <h3>Office files that name somebody</h3>
-      <div class="fmt"><div><b>42 of 44</b><span>Older Office formats</span></div><div class="sheets" data-of="44" data-n="42" aria-hidden="true"></div><small>An old .doc can even list the last people who saved it, and in which folders.</small></div>
+      <div class="fmt"><div><b>41 of 44</b><span>Older Office formats</span></div><div class="sheets" data-of="44" data-n="41" aria-hidden="true"></div><small>An old .doc can even list the last people who saved it, and in which folders.</small></div>
       <div class="fmt"><div><b>27 of 30</b><span>Modern Office formats</span></div><div class="sheets" data-of="30" data-n="27" aria-hidden="true"></div><small>.docx, .xlsx and .pptx still carry authors, editors and printers.</small></div>
-      <p class="fine">A solid sheet is a file that names a person, an employer, a printer, an email address or a folder on somebody's computer, left in the file by accident and published. I first counted 14 of the 30 modern ones. The desk had been missing the author field in .docx, .xlsx and .pptx, so I fixed that and counted the same files again.</p>
+      <p class="fine">A solid sheet is a file that names a person, an employer, a printer, an email address or a folder on somebody's computer, left in the file by accident and published. I first counted 14 of the 30 modern ones. The desk had been missing the author field in .docx, .xlsx and .pptx, so I fixed that and counted the same files again. On the older ones I first counted 42, and one of those only said "Administrator".</p>
     </div>
   </div>
 </section>

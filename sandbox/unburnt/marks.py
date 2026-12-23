@@ -23,7 +23,7 @@ TWINS = {
     **dict(zip("\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0406\u0408\u0405\u0423", "ABEKMHOPCTXIJSY")),
     **dict(zip("\u03bf\u03bd\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7", "ovABEZHIKMNOPTYX")),
 }
-WORD = re.compile(rf"[^\W\d_{''.join(TWINS)}]*[{''.join(TWINS)}][^\W\d_]*")  # with at least one of them
+WORD = re.compile(rf"(?<![^\W\d_])[^\W\d_{''.join(TWINS)}]*[{''.join(TWINS)}][^\W\d_]*")  # with at least one of them
 
 
 def swapped(word: str) -> bool:

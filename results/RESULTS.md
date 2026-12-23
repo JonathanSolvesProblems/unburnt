@@ -330,7 +330,7 @@ The twenty trap files are mine. To see what the desk makes of files nobody plant
 and the safe copy on 276 real public documents from government sites, half to find faults and half to score once, with
 the code and the expectation committed first. On the 137 it had never seen: no false message to an AI, one false alarm
 on printer dots, and a safe copy for 133 of the 135 that have pages (two print to more than 2,000 pages and were held
-back). 42 of the 44 older Office files name a person, an employer, a printer or a folder on somebody's computer, and 27
+back). 41 of the 44 older Office files name a person, an employer, a printer or a folder on somebody's computer, and 27
 of the 30 modern ones (14 when I first scored them, with a desk that could not read who wrote a `.docx`). The method, every miss and what changed afterwards: [ordinary-files.md](ordinary-files.md).
 
 ## Attacking my own inspector
@@ -521,10 +521,21 @@ it was, and Excel fetched the address when it opened the copy. In my own test wi
 
 - A cell in a text table that Excel would compute is reported. One that fetches or starts a program is a tracker like any other, with commas,
   semicolons or tabs between the cells, and in UTF-16.
-- In the copy such a cell has an apostrophe in front, so it is read and never computed. A table that names a separator of its own becomes pixels.
+- In the copy a formula has an apostrophe in front, so it is read and never computed.
 - Only `.txt`, `.csv` and `.tsv` may keep their format as text. A Markdown page loads pictures by address, and a script is text too.
 - A cell in white on white, or in a format that shows nothing, was in the new workbook for all to read. It is reported now, and left out.
 - The note also says when a PDF has a layer that is switched off, or words outside the part of the page that is shown.
+
+**The first fix for it was not enough, and an attack on only that fix showed it.** It knew the tricks I had thought of. Of 114 tables made to get past
+it, 29 came back as a copy that still made Excel call the listener ([which ones](redteam/excel-tables-second.json)): a line break or a comma in the middle
+of the formula, zero bytes between the letters, UTF-16 with no mark, a separator named with a space in front of it, a formula in a `.txt` behind a number,
+and a table in Excel's own old text format under the name `.csv`. So the question is the other way round now ([`tables.py`](../sandbox/unburnt/tables.py)):
+
+- The text is read the way Excel reads it and written again in one plain spelling, never copied.
+- A table with a formula that fetches something or starts a program does not stay a table. It comes back as pixels, and so does a text that is more than
+  rows and separators.
+- Every place where a cell can start is looked at, for a comma, a semicolon and a tab alike, up to where the cell can end at the latest. What is left of
+  the formulas is words.
 
 [`tests/test_tables.py`](../tests/test_tables.py) holds these. No file in the scored runs has a formula in a `.csv`, a hidden cell or a hidden layer.
 

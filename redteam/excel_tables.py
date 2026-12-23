@@ -17,7 +17,7 @@ from pathlib import Path
 import win32com.client
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sandbox"))
-from unburnt import inspect_file  # noqa: E402
+from unburnt import tables  # noqa: E402
 
 asked: list[str] = []
 
@@ -49,7 +49,7 @@ try:
         for i, (what, cell) in enumerate(TABLES.items()):
             table = f"Name,Hours\nPump crew,212\nTotal,{cell}\n"
             row = {"formula": what}
-            for which, text in (("original", table), ("copy", inspect_file.as_words(table, True)[0])):
+            for which, text in (("original", table), ("copy", tables.as_words(table, True)[0])):
                 p = Path(td) / f"{i}-{which}.csv"
                 p.write_text(text, encoding="utf-8", newline="")
                 before = len(asked)
@@ -57,7 +57,7 @@ try:
                 time.sleep(1.5)
                 book.Close(False)
                 row[which] = len(asked) - before
-            row["found by the scan"] = bool(inspect_file.GOES_OUT.search(inspect_file.formulas(table, True)[0]))
+            row["found by the scan"] = any(tables.calls(f) for f in tables.formulas(table, True))
             rows.append(row)
             print(row)
     version = excel.Version

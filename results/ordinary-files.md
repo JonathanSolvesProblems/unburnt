@@ -82,6 +82,10 @@ Changed since, with a test for each, so the numbers above are the frozen code's 
 The same 137 files again on the code of 22 December, after everything above and a third review: 133 of 135 copies, none
 with a high finding left, and no file's note lost a finding that was about somebody.
 
+And once more on the code of the last night, after eight reviews: 133 of 135 again, none with a high finding left, no false alarm on printer dots, and
+**41 of 44** older files, not 42. One of the 42 was last saved by "Administrator", and the desk no longer calls that a person. The modern ones did not
+move. Per file: [the recount](ordinary/unseen-thread1-recount.json).
+
 **The number for modern files was too low, and the fault was the desk's.** Up to that evening the inspector could not read who wrote a `.docx`, `.xlsx`
 or `.pptx`, or who saved it last ([how I found out](RESULTS.md#ordinary-files)). With that fixed, the same 30 files, inspected and copied again, give
 **27 of 30**, and not 14. I went through all 27 by eye: 26 name a person or somebody's account, and one an employer and a printer. The other three hold neither. 29 of the 30

@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import contents, dots, marks, old_office
+from . import contents, dots, marks, old_office, tables
 
 URL_RE = re.compile(r"(?:https?|ftp)://[^\s\"'<>)\]}\\]+", re.I)
 UNC_RE = re.compile(r"\\\\[A-Za-z0-9][A-Za-z0-9._-]*(?:@SSL)?(?:@\d+)?\\[^\s\"'<>]*", re.I)  # \\host@SSL@443\share is WebDAV
@@ -192,40 +192,18 @@ FIELD_RE = re.compile(r"\s*(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT)\
 FETCHING_CELL = re.compile(r"\b(WEBSERVICE|IMAGE|IMPORTDATA|IMPORTXML|IMPORTHTML)\s*\([^<]{0,300}|\bDDE\s*\([^<]{0,300}|=?[\w.]+\|'?[^!<]{1,200}'?![^<]{1,40}", re.I)
 
 
-# A text table has formulas too: Excel computes a cell that starts with =, +, - or @ when it opens a .csv, whatever the
-# comma, semicolon or tab in front of it. A minus with a number behind it is a number, and ="007" is a way to keep the
-# noughts. In an ordinary .txt, a line that starts with a dash is a list, so there it takes a function or a program.
-CELL_START = r"(?:^|(?<=[,;\t|\r]))(?P<before>[ \xa0\"]*)"
-IN_A_TABLE = re.compile(CELL_START + r"(?=[=\uff1d][ \xa0]*[^\s=\uff1d,;|]|[-+@\uff0b\uff0d\uff20][^,;\t\r\n]*?(?:[A-Za-z_.]\w*[ \xa0]?\(|\w\||![$A-Za-z]))(?!=\s*(\"\"?)[^\"\r\n]*\2\"?\s*(?:[,;\t]|$))", re.M)
-IN_A_TEXT = re.compile(CELL_START + r"(?=[=+@\uff1d\uff0b\uff20][ \xa0=+@-]*(?:[A-Za-z_.][\w.]*\(|\w+\|))", re.M)
-TABLES = (".csv", ".tsv", ".tab")
-GOES_OUT = re.compile(r"\b(?:WEBSERVICE|IMAGE|IMPORT(?:DATA|XML|HTML|FEED|RANGE)|RTD|CALL|REGISTER(?:\.ID)?|EXEC|SQL\.REQUEST|STOCKHISTORY|CUBE\w+|DDE)\s*\(|^[-=+@\uff1d\uff0b\uff0d\uff20 ]*[\w.]+\s*\||(?:https?:|\\\\)[^\r\n]*!", re.I)
-
-
-def formulas(text: str, table: bool) -> list[str]:
-    """The cells of a text table, or the lines of a text, that a spreadsheet program would compute."""
-    out = []
-    for m in (IN_A_TABLE if table else IN_A_TEXT).finditer(text):
-        rest = text[m.end():m.end() + 2000]
-        out.append((re.match(r'(?:[^"]|"")*', rest)[0].replace('""', '"') if '"' in m["before"] else re.match(r"[^\t\r\n]*", rest)[0]).strip())
-    return out
-
-
-def acts_as_table(r: Report, text: str, suffix: str) -> None:
+def acts_as_table(r: Report, data: bytes, suffix: str) -> None:
     """Text that a double click hands to a spreadsheet program or a browser, which then does more than show it."""
+    text = tables.read(data)
     shortcut = re.match(r"\s*\[InternetShortcut\]|\s*WEB\s*[\r\n]", text) and suffix in (".url", ".website", ".iqy")
     for u in dict.fromkeys(URL_RE.findall(text)) if shortcut else ():
         r.add("call_home", "high", "the whole file", "opening this file opens this address", clip(u, 200))
-    computed = [c for c in re.findall(r";E([^\r\n]+)", text)] if suffix == ".slk" else formulas(text, suffix in TABLES) if suffix in (*TABLES, ".txt", ".text", ".prn") else []
-    for f in dict.fromkeys(f for f in computed if GOES_OUT.search(f)):
+    old = suffix == ".slk" or suffix in tables.TEXTS and "old text format" in tables.more_than_a_table(text)
+    computed = ["=" + c for c in re.findall(r";E([^\r\n]+)", text, re.I)] if old else tables.formulas(text, suffix in tables.TABLES) if suffix in tables.TEXTS else []
+    for f in dict.fromkeys(f for f in computed if tables.calls(f)):
         r.add("call_home", "high", "a cell", "formula that fetches from outside the file, or starts a program, when a spreadsheet program opens this", clip(f, 220))
-    if harmless := [f for f in computed if not GOES_OUT.search(f)]:
+    if harmless := [f for f in computed if not tables.calls(f)]:
         r.add("note", "low", "a cell", "formula, computed when a spreadsheet program opens this; the safe copy has it as words", clip("; ".join(dict.fromkeys(harmless)), 200))
-
-
-def as_words(text: str, table: bool) -> tuple[str, int]:
-    """The same text with an apostrophe in front of each of those, so that it is read and never computed."""
-    return (IN_A_TABLE if table else IN_A_TEXT).subn(lambda m: m["before"] + "'", text)
 
 
 def field_codes(x: str) -> list[str]:
@@ -1095,15 +1073,18 @@ def unseen(page) -> str:
     return " ".join(said.split()) if letters > 3 and letters > len(re.sub(r"\s", "", said)) / 2 else ""
 
 
-def off_the_page(page) -> str:
-    """The words of a cropped page that the crop leaves out: they are still in the file."""
+def off_the_page(whole, n: int) -> str:
+    """The words of a cropped page that the crop leaves out: they are still in the file. `whole` is the same file opened
+    once more, because here the page gets its full size back, and the other checks need it as it is shown."""
     import pymupdf
-    crop = page.cropbox
-    page.set_cropbox(page.mediabox)
-    try:
-        out = [w for w in page.get_text("words") if not pymupdf.Rect(w[:4]).intersects(crop + (-1, -1, 1, 1))]
-    finally:
-        page.set_cropbox(crop)
+    page = whole[n]
+    crop, full, unit = page.cropbox, page.mediabox, whole.xref_get_key(page.xref, "UserUnit")
+    if (crop & pymupdf.Rect(full.x0, 0, full.x1, full.height)).is_empty:
+        return ""  # a crop beside the page crops nothing
+    whole.xref_set_key(page.xref, "CropBox", "[%g %g %g %g]" % tuple(full))
+    page, by = whole.reload_page(page), float(unit[1]) if unit[0] in ("int", "real") else 1.0
+    shown = pymupdf.Rect(crop.x0 - full.x0, crop.y0, crop.x1 - full.x0, crop.y1) * by
+    out = [w for w in page.get_text("words") if not pymupdf.Rect(w[:4]).intersects(shown + (-1, -1, 1, 1))]
     said = " ".join(w[4] for w in out)
     return said if len(re.findall(r"[^\W\d_]", said)) > 3 else ""
 
@@ -1158,7 +1139,7 @@ def pdf_signers(r: Report, raw: str) -> None:
 def pdf_people(r: Report, p: Path, depth: int) -> None:
     """What pdftotext does not print: comments and who wrote them, form fields, and files packed inside."""
     import pymupdf  # in the sandbox venv
-    with pymupdf.open(p) as doc:
+    with pymupdf.open(p) as doc, pymupdf.open(p) as whole:
         if doc.needs_pass:
             r.errors.append("the PDF needs a password")
             return
@@ -1167,7 +1148,7 @@ def pdf_people(r: Report, p: Path, depth: int) -> None:
             if off := [str(g.get("name") or n) for n, g in (doc.get_ocgs() or {}).items() if not g.get("on", True)]:
                 r.add("hidden_content", "medium", "layers", "a layer that is switched off when the file opens; the safe copy leaves it out", clip("; ".join(dict.fromkeys(off)), 200))
         for page in doc:
-            if time.time() < until and len(beside) < 8 and page.cropbox != page.mediabox and (words := off_the_page(page)):
+            if time.time() < until and len(beside) < 8 and page.cropbox != page.mediabox and (words := off_the_page(whole, page.number)):
                 beside.append(words)
                 r.add("hidden_content", "medium", f"page {page.number + 1}", "words outside the part of the page that is shown; the safe copy leaves them out", clip(words, 200))
             if time.time() < until and len(covered) < 8 and (words := under_a_box(page)):
@@ -1742,8 +1723,8 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
             r.errors.append(f"only the first {LONGEST_TEXT // 1_000_000} MB of its {len(data) // 1_000_000} MB of text were looked at")
             data = data[:LONGEST_TEXT]
         try:
-            if words:
-                acts_as_table(r, decoded(data), suffix)
+            if words or suffix in tables.TEXTS and m == "application/octet-stream":  # a zero byte between the letters, and it is no text to `file`; Excel reads on
+                acts_as_table(r, data[:LONGEST_TEXT], suffix)
             # What a file is comes before what it is called: Word and Excel open a web page named .doc or .xls as one.
             if m == "application/pdf":
                 inspect_pdf(r, p, work, depth)

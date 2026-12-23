@@ -1,0 +1,1553 @@
+{
+ "source": "thread1.zip",
+ "files": 107,
+ "copies": 104,
+ "copies_with_nothing_high_left": 104,
+ "refused": {
+  "224032.gz": "RuntimeError: 224032.gz prints to 2,009 pages, and a copy is only checked up to 1,000. Ask which part is needed, or, if it has no high finding, use --mode strip to keep it in its own format",
+  "523938.swf": "RuntimeError: 523938.swf is not something that can be shown as pages (application/x-shockwave-flash)",
+  "538860.swf": "RuntimeError: 538860.swf is not something that can be shown as pages (application/x-shockwave-flash)"
+ },
+ "written_to_an_ai": [],
+ "printer_dots": [],
+ "calls_out_by_itself": [
+  "007120.html",
+  "026664.html",
+  "029388.html"
+ ],
+ "not_fully_checked": {
+  "127661.ppt": [
+   "oleObject1.xlsx: BadZipFile: Bad magic number for central directory"
+  ]
+ },
+ "office_files": 44,
+ "office_that_name_someone": 43,
+ "office_that_name_a_person_employer_printer_or_folder": 41,
+ "office_with_a_high_one": 41,
+ "each": [
+  {
+   "file": "000233.gif",
+   "bytes": 120908,
+   "seconds": 0.4,
+   "copy": {
+    "seconds": 0.8,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 1
+   }
+  },
+  {
+   "file": "000641.txt",
+   "bytes": 2867,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 7.5,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "000870.jpg",
+   "bytes": 145826,
+   "seconds": 0.4,
+   "copy": {
+    "seconds": 1.0,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "002760.html",
+   "bytes": 14984,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 8.4,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 1,
+    "call_home/low": 13
+   }
+  },
+  {
+   "file": "006722.html",
+   "bytes": 329607,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 310.8,
+    "pages": 93,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/low": 1
+   }
+  },
+  {
+   "file": "007120.html",
+   "bytes": 42687,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 37.5,
+    "pages": 10,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/high": 1,
+    "call_home/medium": 1,
+    "hidden_content/medium": 1,
+    "call_home/low": 6
+   }
+  },
+  {
+   "file": "007892.jpg",
+   "bytes": 46076,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 0.8,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "008080.html",
+   "bytes": 6491,
+   "seconds": 0.8,
+   "copy": {
+    "seconds": 13.3,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 1,
+    "call_home/low": 3
+   }
+  },
+  {
+   "file": "009856.gz",
+   "bytes": 11290,
+   "seconds": 1.1,
+   "copy": {
+    "seconds": 127.5,
+    "pages": 27,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 3,
+    "identifies_source/low": 1,
+    "note/low": 1
+   }
+  },
+  {
+   "file": "011261.pdf",
+   "bytes": 129046,
+   "seconds": 2.7,
+   "copy": {
+    "seconds": 4.4,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 4,
+    "identifies_source/low": 8
+   }
+  },
+  {
+   "file": "011547.pdf",
+   "bytes": 400557,
+   "seconds": 42.2,
+   "copy": {
+    "seconds": 189.6,
+    "pages": 46,
+    "high_left": 0
+   },
+   "found": {
+    "hidden_content/high": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "012117.html",
+   "bytes": 1052102,
+   "seconds": 4.9,
+   "copy": {
+    "seconds": 571.1,
+    "pages": 280,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "012373.pdf",
+   "bytes": 445479,
+   "seconds": 211.5,
+   "copy": {
+    "seconds": 383.0,
+    "pages": 296,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "013097.pdf",
+   "bytes": 3616573,
+   "seconds": 62.3,
+   "copy": {
+    "seconds": 39.5,
+    "pages": 15,
+    "high_left": 0
+   },
+   "found": {
+    "hidden_content/medium": 8,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 6
+   }
+  },
+  {
+   "file": "013715.txt",
+   "bytes": 20017,
+   "seconds": 1.0,
+   "copy": {
+    "seconds": 26.6,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "014025.html",
+   "bytes": 14606,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 18.2,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/low": 42
+   }
+  },
+  {
+   "file": "016577.txt",
+   "bytes": 3417,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 9.2,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "016624.pdf",
+   "bytes": 1834408,
+   "seconds": 21.7,
+   "copy": {
+    "seconds": 77.2,
+    "pages": 34,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "019192.jpg",
+   "bytes": 62206,
+   "seconds": 0.9,
+   "copy": {
+    "seconds": 3.1,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "020958.txt",
+   "bytes": 34766,
+   "seconds": 0.7,
+   "copy": {
+    "seconds": 35.0,
+    "pages": 10,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "022926.txt",
+   "bytes": 2135,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 13.1,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "024024.txt",
+   "bytes": 15661,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 21.0,
+    "pages": 8,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "026322.html",
+   "bytes": 912,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 6.4,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/low": 1
+   }
+  },
+  {
+   "file": "026664.html",
+   "bytes": 2121,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 6.5,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/high": 2,
+    "call_home/low": 5
+   }
+  },
+  {
+   "file": "027184.html",
+   "bytes": 7975,
+   "seconds": 0.4,
+   "copy": {
+    "seconds": 11.6,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 1,
+    "call_home/low": 1
+   }
+  },
+  {
+   "file": "028620.pdf",
+   "bytes": 888697,
+   "seconds": 5.8,
+   "copy": {
+    "seconds": 22.6,
+    "pages": 15,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/low": 6
+   }
+  },
+  {
+   "file": "029388.html",
+   "bytes": 58903,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 26.5,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/high": 6,
+    "call_home/low": 46
+   }
+  },
+  {
+   "file": "029461.pdf",
+   "bytes": 106589,
+   "seconds": 3.5,
+   "copy": {
+    "seconds": 14.1,
+    "pages": 11,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "029928.pdf",
+   "bytes": 217199,
+   "seconds": 3.5,
+   "copy": {
+    "seconds": 19.1,
+    "pages": 18,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/medium": 4,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "030038.csv",
+   "bytes": 6671,
+   "seconds": 0.1,
+   "copy": {
+    "seconds": 8.4,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 1
+   }
+  },
+  {
+   "file": "030168.doc",
+   "bytes": 402944,
+   "seconds": 6.3,
+   "copy": {
+    "seconds": 183.8,
+    "pages": 81,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 6,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "031104.pdf",
+   "bytes": 124037,
+   "seconds": 2.2,
+   "copy": {
+    "seconds": 14.9,
+    "pages": 10,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 2,
+    "call_home/low": 1,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "031348.gif",
+   "bytes": 6842,
+   "seconds": 0.8,
+   "copy": {
+    "seconds": 1.0,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "031392.pdf",
+   "bytes": 143683,
+   "seconds": 2.4,
+   "copy": {
+    "seconds": 12.8,
+    "pages": 7,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 7
+   }
+  },
+  {
+   "file": "031661.pdf",
+   "bytes": 92449,
+   "seconds": 3.7,
+   "copy": {
+    "seconds": 12.3,
+    "pages": 8,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "032450.csv",
+   "bytes": 18923,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 18.5,
+    "pages": 10,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "033333.pdf",
+   "bytes": 223686,
+   "seconds": 2.8,
+   "copy": {
+    "seconds": 10.7,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "call_home/low": 3,
+    "identifies_source/low": 7
+   }
+  },
+  {
+   "file": "033336.pdf",
+   "bytes": 239849,
+   "seconds": 4.4,
+   "copy": {
+    "seconds": 29.3,
+    "pages": 22,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "036981.pdf",
+   "bytes": 894362,
+   "seconds": 36.3,
+   "copy": {
+    "seconds": 13.2,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/medium": 2,
+    "printer_dots/medium": 1,
+    "identifies_source/low": 6
+   }
+  },
+  {
+   "file": "037101.pdf",
+   "bytes": 212778,
+   "seconds": 15.0,
+   "copy": {
+    "seconds": 78.8,
+    "pages": 47,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 4,
+    "call_home/low": 12,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "039096.pdf",
+   "bytes": 472327,
+   "seconds": 10.3,
+   "copy": {
+    "seconds": 37.3,
+    "pages": 12,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "039485.xls",
+   "bytes": 28672,
+   "seconds": 2.4,
+   "copy": {
+    "seconds": 8.2,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 5,
+    "identifies_source/medium": 1,
+    "hidden_content/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "040192.pdf",
+   "bytes": 1874831,
+   "seconds": 19.0,
+   "copy": {
+    "seconds": 74.6,
+    "pages": 59,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "call_home/medium": 1,
+    "call_home/low": 1,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "040857.jpg",
+   "bytes": 42698,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 0.5,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "041200.pdf",
+   "bytes": 248844,
+   "seconds": 3.4,
+   "copy": {
+    "seconds": 14.5,
+    "pages": 8,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 6
+   }
+  },
+  {
+   "file": "042107.pdf",
+   "bytes": 15109,
+   "seconds": 0.9,
+   "copy": {
+    "seconds": 5.6,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "042755.pdf",
+   "bytes": 263121,
+   "seconds": 12.3,
+   "copy": {
+    "seconds": 50.2,
+    "pages": 38,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 4,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "044052.ppt",
+   "bytes": 495616,
+   "seconds": 4.2,
+   "copy": {
+    "seconds": 27.3,
+    "pages": 15,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "call_home/medium": 2,
+    "hidden_content/medium": 2,
+    "identifies_source/medium": 2,
+    "call_home/low": 2,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "044753.xls",
+   "bytes": 39936,
+   "seconds": 3.5,
+   "copy": {
+    "seconds": 20.8,
+    "pages": 9,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 1
+   }
+  },
+  {
+   "file": "045353.png",
+   "bytes": 1966,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 0.6,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "047259.ppt",
+   "bytes": 1291776,
+   "seconds": 11.5,
+   "copy": {
+    "seconds": 43.7,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "call_home/medium": 4,
+    "hidden_content/medium": 4,
+    "identifies_source/medium": 3,
+    "call_home/low": 3,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "047831.jpg",
+   "bytes": 82420,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 1.6,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "050314.xls",
+   "bytes": 160256,
+   "seconds": 5.5,
+   "copy": {
+    "seconds": 34.3,
+    "pages": 36,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 1
+   }
+  },
+  {
+   "file": "052119.gif",
+   "bytes": 13103,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 0.8,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "054617.doc",
+   "bytes": 6031872,
+   "seconds": 15.2,
+   "copy": {
+    "seconds": 98.3,
+    "pages": 71,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 5,
+    "call_home/medium": 39,
+    "hidden_content/medium": 2,
+    "identifies_source/medium": 43,
+    "call_home/low": 28,
+    "identifies_source/low": 8,
+    "note/low": 1
+   }
+  },
+  {
+   "file": "056126.rtf",
+   "bytes": 14517,
+   "seconds": 4.6,
+   "copy": {
+    "seconds": 3.7,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "061377.doc",
+   "bytes": 220160,
+   "seconds": 6.2,
+   "copy": {
+    "seconds": 25.7,
+    "pages": 11,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 10,
+    "call_home/medium": 2,
+    "hidden_content/medium": 5,
+    "identifies_source/medium": 3,
+    "call_home/low": 7,
+    "identifies_source/low": 5,
+    "note/low": 3
+   }
+  },
+  {
+   "file": "066638.ppt",
+   "bytes": 92160,
+   "seconds": 2.4,
+   "copy": {
+    "seconds": 43.0,
+    "pages": 30,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "072712.ppt",
+   "bytes": 3078144,
+   "seconds": 11.0,
+   "copy": {
+    "seconds": 73.4,
+    "pages": 50,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "078799.jpg",
+   "bytes": 24397,
+   "seconds": 0.5,
+   "copy": {
+    "seconds": 2.0,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "080543.jpg",
+   "bytes": 6681,
+   "seconds": 0.6,
+   "copy": {
+    "seconds": 0.8,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "082576.xls",
+   "bytes": 23040,
+   "seconds": 4.2,
+   "copy": {
+    "seconds": 6.5,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 1,
+    "hidden_content/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "085230.doc",
+   "bytes": 38400,
+   "seconds": 3.1,
+   "copy": {
+    "seconds": 32.7,
+    "pages": 6,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 6,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "085267.ppt",
+   "bytes": 1231360,
+   "seconds": 9.1,
+   "copy": {
+    "seconds": 47.1,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 2,
+    "identifies_source/medium": 4,
+    "identifies_source/low": 4
+   }
+  },
+  {
+   "file": "085787.doc",
+   "bytes": 2717696,
+   "seconds": 4.9,
+   "copy": {
+    "seconds": 27.4,
+    "pages": 26,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "090461.doc",
+   "bytes": 11447296,
+   "seconds": 124.7,
+   "copy": {
+    "seconds": 96.4,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "093340.doc",
+   "bytes": 3515904,
+   "seconds": 9.1,
+   "copy": {
+    "seconds": 39.0,
+    "pages": 29,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 8,
+    "call_home/medium": 3,
+    "identifies_source/medium": 7,
+    "call_home/low": 2,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "097835.doc",
+   "bytes": 86016,
+   "seconds": 1.9,
+   "copy": {
+    "seconds": 23.8,
+    "pages": 15,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "103816.doc",
+   "bytes": 396800,
+   "seconds": 2.4,
+   "copy": {
+    "seconds": 119.7,
+    "pages": 85,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "call_home/medium": 35,
+    "identifies_source/medium": 2,
+    "call_home/low": 16,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "104529.jpg",
+   "bytes": 861492,
+   "seconds": 0.8,
+   "copy": {
+    "seconds": 5.1,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 3
+   }
+  },
+  {
+   "file": "107079.xml",
+   "bytes": 9537,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 8.8,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "112223.ppt",
+   "bytes": 112640,
+   "seconds": 5.4,
+   "copy": {
+    "seconds": 22.8,
+    "pages": 9,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 4,
+    "note/low": 1
+   }
+  },
+  {
+   "file": "116647.csv",
+   "bytes": 8629,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 10.0,
+    "pages": 7,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "120637.ppt",
+   "bytes": 59392,
+   "seconds": 3.4,
+   "copy": {
+    "seconds": 27.8,
+    "pages": 22,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "call_home/medium": 1,
+    "identifies_source/medium": 3,
+    "call_home/low": 3,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "127661.ppt",
+   "bytes": 807936,
+   "seconds": 12.4,
+   "copy": {
+    "seconds": 36.1,
+    "pages": 22,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "call_home/medium": 3,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 5,
+    "call_home/low": 2,
+    "identifies_source/low": 2,
+    "note/low": 1
+   }
+  },
+  {
+   "file": "130953.doc",
+   "bytes": 215040,
+   "seconds": 4.9,
+   "copy": {
+    "seconds": 25.3,
+    "pages": 21,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 8,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "136443.doc",
+   "bytes": 25600,
+   "seconds": 3.8,
+   "copy": {
+    "seconds": 4.6,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 7,
+    "identifies_source/low": 5
+   }
+  },
+  {
+   "file": "138116.doc",
+   "bytes": 31232,
+   "seconds": 3.9,
+   "copy": {
+    "seconds": 4.6,
+    "pages": 3,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "141403.png",
+   "bytes": 2993,
+   "seconds": 0.1,
+   "copy": {
+    "seconds": 0.6,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "148181.doc",
+   "bytes": 247296,
+   "seconds": 4.0,
+   "copy": {
+    "seconds": 25.9,
+    "pages": 10,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 11,
+    "hidden_content/medium": 5,
+    "identifies_source/medium": 2,
+    "identifies_source/low": 9,
+    "note/low": 3
+   }
+  },
+  {
+   "file": "151524.xls",
+   "bytes": 251392,
+   "seconds": 2.8,
+   "copy": {
+    "seconds": 51.2,
+    "pages": 44,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "call_home/medium": 185,
+    "identifies_source/medium": 1,
+    "call_home/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "158146.doc",
+   "bytes": 72704,
+   "seconds": 2.2,
+   "copy": {
+    "seconds": 25.8,
+    "pages": 13,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 7,
+    "call_home/medium": 3,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "167270.xml",
+   "bytes": 18106,
+   "seconds": 0.4,
+   "copy": {
+    "seconds": 3.6,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/low": 7
+   }
+  },
+  {
+   "file": "169906.doc",
+   "bytes": 428544,
+   "seconds": 2.7,
+   "copy": {
+    "seconds": 31.5,
+    "pages": 16,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 5,
+    "hidden_content/medium": 3,
+    "identifies_source/medium": 4,
+    "call_home/low": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "172162.doc",
+   "bytes": 35840,
+   "seconds": 1.8,
+   "copy": {
+    "seconds": 9.4,
+    "pages": 5,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 1,
+    "call_home/low": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "178236.ps",
+   "bytes": 370581,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 108.8,
+    "pages": 99,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 1,
+    "identifies_source/low": 1
+   }
+  },
+  {
+   "file": "189167.xls",
+   "bytes": 29184,
+   "seconds": 3.9,
+   "copy": {
+    "seconds": 9.4,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 3,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 1,
+    "call_home/low": 3,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "192935.doc",
+   "bytes": 45568,
+   "seconds": 4.1,
+   "copy": {
+    "seconds": 14.9,
+    "pages": 11,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "call_home/medium": 3,
+    "call_home/low": 2,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "202710.doc",
+   "bytes": 2731008,
+   "seconds": 8.2,
+   "copy": {
+    "seconds": 16.6,
+    "pages": 8,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "203027.doc",
+   "bytes": 41472,
+   "seconds": 3.8,
+   "copy": {
+    "seconds": 7.9,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "call_home/medium": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "209610.xls",
+   "bytes": 22732800,
+   "seconds": 92.2,
+   "copy": {
+    "seconds": 215.5,
+    "pages": 254,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 5,
+    "call_home/medium": 2,
+    "identifies_source/medium": 2,
+    "call_home/low": 2,
+    "hidden_content/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "209843.doc",
+   "bytes": 59392,
+   "seconds": 2.0,
+   "copy": {
+    "seconds": 9.8,
+    "pages": 12,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 8,
+    "call_home/medium": 1,
+    "call_home/low": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "215602.ps",
+   "bytes": 62539,
+   "seconds": 0.1,
+   "copy": {
+    "seconds": 66.8,
+    "pages": 80,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/medium": 2,
+    "identifies_source/low": 1
+   }
+  },
+  {
+   "file": "220464.xls",
+   "bytes": 111181,
+   "seconds": 4.8,
+   "copy": {
+    "seconds": 28.5,
+    "pages": 17,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "call_home/medium": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "224032.gz",
+   "bytes": 328796,
+   "seconds": 6.5,
+   "copy": {
+    "seconds": 43.2,
+    "refused": "RuntimeError: 224032.gz prints to 2,009 pages, and a copy is only checked up to 1,000. Ask which part is needed, or, if it has no high finding, use --mode strip to keep it in its own format"
+   },
+   "found": {
+    "identifies_source/low": 2,
+    "note/low": 1
+   }
+  },
+  {
+   "file": "252119.xls",
+   "bytes": 21504,
+   "seconds": 1.7,
+   "copy": {
+    "seconds": 3.6,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "identifies_source/medium": 7,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "290042.xls",
+   "bytes": 28160,
+   "seconds": 2.1,
+   "copy": {
+    "seconds": 7.5,
+    "pages": 4,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 2,
+    "call_home/low": 1,
+    "identifies_source/low": 3
+   }
+  },
+  {
+   "file": "321132.xls",
+   "bytes": 72192,
+   "seconds": 1.6,
+   "copy": {
+    "seconds": 6.3,
+    "pages": 5,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 2,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "341895.xls",
+   "bytes": 140800,
+   "seconds": 2.7,
+   "copy": {
+    "seconds": 14.7,
+    "pages": 16,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "hidden_content/low": 2,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "379238.xls",
+   "bytes": 21504,
+   "seconds": 1.5,
+   "copy": {
+    "seconds": 2.5,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 3,
+    "identifies_source/medium": 1,
+    "hidden_content/low": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "459531.xls",
+   "bytes": 16384,
+   "seconds": 1.4,
+   "copy": {
+    "seconds": 3.2,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 4,
+    "hidden_content/medium": 1,
+    "identifies_source/medium": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "460043.xml",
+   "bytes": 39906,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 11.9,
+    "pages": 13,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "469341.xls",
+   "bytes": 38400,
+   "seconds": 1.6,
+   "copy": {
+    "seconds": 5.9,
+    "pages": 2,
+    "high_left": 0
+   },
+   "found": {
+    "identifies_source/high": 1,
+    "call_home/medium": 1,
+    "identifies_source/low": 2
+   }
+  },
+  {
+   "file": "523938.swf",
+   "bytes": 89816,
+   "seconds": 0.3,
+   "copy": {
+    "seconds": 0.0,
+    "refused": "RuntimeError: 523938.swf is not something that can be shown as pages (application/x-shockwave-flash)"
+   },
+   "found": {
+    "note/medium": 1
+   }
+  },
+  {
+   "file": "528354.xml",
+   "bytes": 23509,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 10.4,
+    "pages": 11,
+    "high_left": 0
+   },
+   "found": {}
+  },
+  {
+   "file": "538860.swf",
+   "bytes": 478928,
+   "seconds": 0.1,
+   "copy": {
+    "seconds": 0.0,
+    "refused": "RuntimeError: 538860.swf is not something that can be shown as pages (application/x-shockwave-flash)"
+   },
+   "found": {
+    "note/medium": 1
+   }
+  },
+  {
+   "file": "733542.png",
+   "bytes": 104883,
+   "seconds": 0.2,
+   "copy": {
+    "seconds": 0.6,
+    "pages": 1,
+    "high_left": 0
+   },
+   "found": {}
+  }
+ ]
+}
