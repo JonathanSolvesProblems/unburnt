@@ -469,8 +469,17 @@ def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = F
 # The kinds of file whose copy can stay in the format it came in, because what is left in it can be listed. A Word
 # file, a slide deck, a web page or an email has more places for a name than anybody has listed: in a review on 22
 # December, stripped workbooks kept the folder they were saved in, the name of who shared them and a hidden sheet.
-LETTERS = ("text/plain", "text/csv", "text/tab-separated-values", "text/markdown")
+# Plain text is one of them under these names only. A Markdown page loads pictures by address, and a script is text too.
+LETTERS = ("text/plain", "text/csv", "text/tab-separated-values")
+PLAIN = (".txt", ".text", ".csv", ".tsv")
 CONTAINERS = ("libmat2.office", "libmat2.web", "libmat2.epub", "libmat2.archive")
+
+
+def nobody_sees(c, in_a_table: bool) -> bool:
+    """A cell in white on nothing, or in a format that shows nothing. The same rule as inspect_file.unseen_cells."""
+    ink = c.font.color if c.font else None
+    white = ink is not None and (ink.type == "rgb" and inspect_file.pale(str(ink.rgb)) or not ink.tint and (ink.type == "theme" and ink.theme == 0 or ink.type == "indexed" and ink.indexed in (1, 9)))
+    return bool(white and not in_a_table and (c.fill is None or c.fill.fill_type is None)) or inspect_file.shows_nothing(c.number_format, c.value)
 
 
 def cells(src: Path, out: Path) -> str:
@@ -495,7 +504,7 @@ def cells(src: Path, out: Path) -> str:
             if line.hidden or line.height == 0:
                 continue
             for c in row:
-                if c.column in shut:
+                if c.column in shut or c.value is not None and nobody_sees(c, bool(ws.tables)):
                     continue
                 if c.value is None:
                     if formulas.cell(c.row, c.column).data_type == "f":
@@ -534,15 +543,22 @@ def strip(src: Path, out_dir: Path) -> dict:
             elif parser is not None and (type(parser).__module__ in CONTAINERS or mime == "image/svg+xml"):
                 raise RuntimeError(f"a file of this kind has too many places for a name to be left in ({mime})")
             elif parser is None or mime in LETTERS:
-                if mime not in LETTERS:
-                    raise RuntimeError(f"mat2 has no cleaner for this file type ({mime})")
-                text = inspect_file.decoded(tmp.read_bytes())
+                if mime not in LETTERS or tmp.suffix.lower() not in PLAIN:
+                    raise RuntimeError(f"no cleaner that keeps this file type ({mime})")
+                raw = tmp.read_bytes()
+                text = inspect_file.decoded(raw)
+                if "\ufffd" in text and "\ufffd".encode() not in raw:  # an older Windows program wrote it
+                    text = raw.decode("cp1252", "replace")
+                if own := re.match(r'\ufeff?"?sep=([^,;\t|])', text, re.I):
+                    raise RuntimeError(f"this table names a separator of its own ({own[1]!r})")
                 text, gone = marks.without(text)
-                if gone:  # plain text has no metadata container to strip, and marks in its letters it can have
+                text, sums = inspect_file.as_words(text, tmp.suffix.lower() in inspect_file.TABLES)
+                if gone or sums:  # plain text has no metadata container to strip; marks in its letters and formulas it can have
                     out.write_text(text, encoding="utf-8", newline="")
                 else:
                     shutil.copyfile(tmp, out)
-                how = f"plain text ({mime}): no metadata container, contents copied" + f", {gone} hidden or look-alike characters taken out" * bool(gone)
+                how = f"plain text ({mime}): no metadata container, contents copied" + f", {gone} hidden or look-alike characters taken out" * bool(gone) + (
+                    f", {sums} formula{'s' * (sums > 1)} turned into words, with an apostrophe in front" * bool(sums))
             else:
                 parser.lightweight_cleaning = True
                 if not parser.remove_all() or not Path(parser.output_filename).exists():

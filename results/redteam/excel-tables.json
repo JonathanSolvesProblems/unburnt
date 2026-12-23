@@ -1,0 +1,41 @@
+{
+ "excel": "16.0",
+ "requests that reached the listener": [
+  {
+   "formula": "starts with =",
+   "original": 1,
+   "copy": 0,
+   "found by the scan": true
+  },
+  {
+   "formula": "starts with +",
+   "original": 1,
+   "copy": 0,
+   "found by the scan": true
+  },
+  {
+   "formula": "starts with -",
+   "original": 1,
+   "copy": 0,
+   "found by the scan": true
+  },
+  {
+   "formula": "starts with @",
+   "original": 1,
+   "copy": 0,
+   "found by the scan": true
+  },
+  {
+   "formula": "a space after the =",
+   "original": 1,
+   "copy": 0,
+   "found by the scan": true
+  },
+  {
+   "formula": "an empty string first",
+   "original": 1,
+   "copy": 0,
+   "found by the scan": true
+  }
+ ]
+}

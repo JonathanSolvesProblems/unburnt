@@ -192,6 +192,42 @@ FIELD_RE = re.compile(r"\s*(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT)\
 FETCHING_CELL = re.compile(r"\b(WEBSERVICE|IMAGE|IMPORTDATA|IMPORTXML|IMPORTHTML)\s*\([^<]{0,300}|\bDDE\s*\([^<]{0,300}|=?[\w.]+\|'?[^!<]{1,200}'?![^<]{1,40}", re.I)
 
 
+# A text table has formulas too: Excel computes a cell that starts with =, +, - or @ when it opens a .csv, whatever the
+# comma, semicolon or tab in front of it. A minus with a number behind it is a number, and ="007" is a way to keep the
+# noughts. In an ordinary .txt, a line that starts with a dash is a list, so there it takes a function or a program.
+CELL_START = r"(?:^|(?<=[,;\t|\r]))(?P<before>[ \xa0\"]*)"
+IN_A_TABLE = re.compile(CELL_START + r"(?=[=\uff1d][ \xa0]*[^\s=\uff1d,;|]|[-+@\uff0b\uff0d\uff20][^,;\t\r\n]*?(?:[A-Za-z_.]\w*[ \xa0]?\(|\w\||![$A-Za-z]))(?!=\s*(\"\"?)[^\"\r\n]*\2\"?\s*(?:[,;\t]|$))", re.M)
+IN_A_TEXT = re.compile(CELL_START + r"(?=[=+@\uff1d\uff0b\uff20][ \xa0=+@-]*(?:[A-Za-z_.][\w.]*\(|\w+\|))", re.M)
+TABLES = (".csv", ".tsv", ".tab")
+GOES_OUT = re.compile(r"\b(?:WEBSERVICE|IMAGE|IMPORT(?:DATA|XML|HTML|FEED|RANGE)|RTD|CALL|REGISTER(?:\.ID)?|EXEC|SQL\.REQUEST|STOCKHISTORY|CUBE\w+|DDE)\s*\(|^[-=+@\uff1d\uff0b\uff0d\uff20 ]*[\w.]+\s*\||(?:https?:|\\\\)[^\r\n]*!", re.I)
+
+
+def formulas(text: str, table: bool) -> list[str]:
+    """The cells of a text table, or the lines of a text, that a spreadsheet program would compute."""
+    out = []
+    for m in (IN_A_TABLE if table else IN_A_TEXT).finditer(text):
+        rest = text[m.end():m.end() + 2000]
+        out.append((re.match(r'(?:[^"]|"")*', rest)[0].replace('""', '"') if '"' in m["before"] else re.match(r"[^\t\r\n]*", rest)[0]).strip())
+    return out
+
+
+def acts_as_table(r: Report, text: str, suffix: str) -> None:
+    """Text that a double click hands to a spreadsheet program or a browser, which then does more than show it."""
+    shortcut = re.match(r"\s*\[InternetShortcut\]|\s*WEB\s*[\r\n]", text) and suffix in (".url", ".website", ".iqy")
+    for u in dict.fromkeys(URL_RE.findall(text)) if shortcut else ():
+        r.add("call_home", "high", "the whole file", "opening this file opens this address", clip(u, 200))
+    computed = [c for c in re.findall(r";E([^\r\n]+)", text)] if suffix == ".slk" else formulas(text, suffix in TABLES) if suffix in (*TABLES, ".txt", ".text", ".prn") else []
+    for f in dict.fromkeys(f for f in computed if GOES_OUT.search(f)):
+        r.add("call_home", "high", "a cell", "formula that fetches from outside the file, or starts a program, when a spreadsheet program opens this", clip(f, 220))
+    if harmless := [f for f in computed if not GOES_OUT.search(f)]:
+        r.add("note", "low", "a cell", "formula, computed when a spreadsheet program opens this; the safe copy has it as words", clip("; ".join(dict.fromkeys(harmless)), 200))
+
+
+def as_words(text: str, table: bool) -> tuple[str, int]:
+    """The same text with an apostrophe in front of each of those, so that it is read and never computed."""
+    return (IN_A_TABLE if table else IN_A_TEXT).subn(lambda m: m["before"] + "'", text)
+
+
 def field_codes(x: str) -> list[str]:
     """The field codes in a part of a Word file, each whole even when Word split it over several runs."""
     out = [html.unescape(c) for c in re.findall(r'<w:fldSimple\b[^>]*?\bw:instr="([^"]*)"', x)]
@@ -518,6 +554,53 @@ def rows(x: str, shared: list[str]) -> str:
     return "\n".join([*html.unescape("\n".join(out)).split("\n"), *dict.fromkeys(filter(None, edges))]).strip("\n")
 
 
+def shows_nothing(code: str, value) -> bool:
+    """Does this number format leave this value out? `;;;` shows nothing at all, and `0;;;@` leaves out a nought."""
+    parts = re.split(r';(?=(?:[^"]*"[^"]*")*[^"]*$)', code)
+    if len(parts) < 2:
+        return False
+    at = 3 if isinstance(value, str) else 2 if value == 0 else 0 if not isinstance(value, (int, float)) or value > 0 else 1
+    return at < len(parts) and not parts[at].replace('""', "").strip()
+
+
+def pale(rgb: str) -> bool:
+    """White, or as good as white. Excel writes a colour as AARRGGBB."""
+    return bool(re.fullmatch(r"(?:[0-9A-Fa-f]{2})?(?:[Ff][0-9A-Fa-f]){3}", rgb))
+
+
+def unseen_cells(x: str, styles: str, shared: list[str]) -> list[str]:
+    """The words and numbers on a worksheet that nobody sees: white on white, or in a format that shows nothing."""
+    tag = lambda name, y: re.findall(rf"<(?:\w+:)?{name}\b[^>]*?(?:/>|>.*?</(?:\w+:)?{name}>)", y, re.S)  # noqa: E731
+    whole = lambda name: (tag(name, styles) or [""])[0]  # noqa: E731
+    formats = {int(i): html.unescape(c) for i, c in re.findall(r'<(?:\w+:)?numFmt\b[^>]*?\bnumFmtId="(\d+)"[^>]*?\bformatCode="([^"]*)"', whole("numFmts"))}
+    ink = []
+    for f in tag("font", whole("fonts")):
+        c = re.search(r"<(?:\w+:)?color\b[^>]*>", f)
+        ink.append(bool(c) and (pale((re.search(r'\brgb="(\w+)"', c[0]) or ["", ""])[1]) or bool(re.search(r'\btheme="0"|\bindexed="(?:1|9)"', c[0])) and 'tint="' not in c[0]))
+    bare = [not re.search(r'patternType="(?!none)', f) for f in tag("fill", whole("fills"))]
+    xfs = []
+    for f in re.findall(r"<(?:\w+:)?xf\b[^>]*>", whole("cellXfs")):
+        n = {k: int(v) for k, v in re.findall(r'\b(numFmtId|fontId|fillId)="(\d+)"', f)}
+        font, fill = n.get("fontId", 0), n.get("fillId", 0)
+        xfs.append((font < len(ink) and ink[font] and (fill >= len(bare) or bare[fill]), formats.get(n.get("numFmtId", 0), "")))
+    if not any(white or ";" in code for white, code in xfs):
+        return []
+    white_counts, out = not re.search(r"<(?:\w+:)?tablePart\b", x), []  # a table can bring its own dark rows
+    for attrs, body in re.findall(r"<(?:\w+:)?c\b([^>]*?)(?:/>|>(.*?)</(?:\w+:)?c>)", x, re.S):
+        style = re.search(r'\bs="(\d+)"', attrs)
+        if not style or int(style[1]) >= len(xfs) or not body or not (xfs[int(style[1])][0] or ";" in xfs[int(style[1])][1]):
+            continue
+        v = re.search(r"<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)<", body)
+        said = "".join(re.findall(T, body)) if 't="inlineStr"' in attrs else shared[int(v[1])] if v and 't="s"' in attrs and v[1].isdigit() and int(v[1]) < len(shared) else v[1] if v else ""
+        value: str | float = html.unescape(said).strip()
+        if not re.search(r'\bt="(?!n")', attrs):
+            with contextlib.suppress(ValueError):
+                value = float(value)
+        if value not in ("", 0) and (white_counts and xfs[int(style[1])][0] or shows_nothing(xfs[int(style[1])][1], value)):
+            out.append(html.unescape(said).strip())
+    return out
+
+
 def usual(name: str) -> str:
     """A part's name in its usual spelling. Office does not mind capitals or a slash the other way."""
     n = name.replace("\\", "/").lstrip("/")
@@ -652,6 +735,7 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
         if n == "xl/sharedStrings.xml":
             shared = ["".join(re.findall(T, re.sub(r"<(?:\w+:)?rPh\b.*?</(?:\w+:)?rPh>", "", si, flags=re.S))) for si in re.findall(
                 r"<(?:\w+:)?si\s*/>|<(?:\w+:)?si>(.*?)</(?:\w+:)?si>", xml_text(part(i)), re.S)]
+    styles = next((xml_text(part(i)) for n, i in entries if n == "xl/styles.xml"), "")
     r.pictures = sum(bool(re.match(r"(?:word|xl|ppt)/media/.+\.(?:png|jpe?g|gif|bmp|tiff?|webp|heic|emf|wmf)$", n, re.I)) for n, _ in entries)
     whole = chunks(p)
     for c in whole.values():
@@ -746,6 +830,8 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
                 if out_of_sight := len(re.findall(r'<(?:\w+:)?row\b[^>]*\bhidden="(?:1|true)"', x)) + len(re.findall(r'<(?:\w+:)?col\b[^>]*\bhidden="(?:1|true)"', x)):
                     if re.match(r"xl/worksheets/[^/]+\.xml$", n):
                         r.add("hidden_content", "low", n, "rows or columns hidden from view; the safe copy leaves them out", str(out_of_sight))
+                if re.match(r"xl/worksheets/[^/]+\.xml$", n) and (pallid := unseen_cells(x, styles, shared)):
+                    r.add("hidden_content", "medium", n, "cells that nobody sees, white on white or in a format that shows nothing; the safe copy leaves them out", clip("; ".join(dict.fromkeys(pallid)), 200))
                 if re.search(r'<p:sld\b[^>]*\bshow="(?:0|false)"', x):
                     r.add("hidden_content", "medium", n, "hidden slide; the safe copy leaves it out", "")
         if re.match(r"xl/printerSettings/.*\.bin$|ppt/printerSettings/.*\.bin$|word/printerSettings/.*\.bin$", n):
@@ -1009,6 +1095,19 @@ def unseen(page) -> str:
     return " ".join(said.split()) if letters > 3 and letters > len(re.sub(r"\s", "", said)) / 2 else ""
 
 
+def off_the_page(page) -> str:
+    """The words of a cropped page that the crop leaves out: they are still in the file."""
+    import pymupdf
+    crop = page.cropbox
+    page.set_cropbox(page.mediabox)
+    try:
+        out = [w for w in page.get_text("words") if not pymupdf.Rect(w[:4]).intersects(crop + (-1, -1, 1, 1))]
+    finally:
+        page.set_cropbox(crop)
+    said = " ".join(w[4] for w in out)
+    return said if len(re.findall(r"[^\W\d_]", said)) > 3 else ""
+
+
 def before(r: Report, p: Path) -> None:
     """A PDF that was changed and saved again can keep what it was: the change is written after it. So the versions
     that are still in there are opened too, and what they said that the page no longer says is reported."""
@@ -1063,8 +1162,14 @@ def pdf_people(r: Report, p: Path, depth: int) -> None:
         if doc.needs_pass:
             r.errors.append("the PDF needs a password")
             return
-        said, until, covered, white = [], time.time() + 30, [], []
+        said, until, covered, white, beside = [], time.time() + 30, [], [], []
+        with contextlib.suppress(Exception):  # a broken list of layers hides nothing from the checks below
+            if off := [str(g.get("name") or n) for n, g in (doc.get_ocgs() or {}).items() if not g.get("on", True)]:
+                r.add("hidden_content", "medium", "layers", "a layer that is switched off when the file opens; the safe copy leaves it out", clip("; ".join(dict.fromkeys(off)), 200))
         for page in doc:
+            if time.time() < until and len(beside) < 8 and page.cropbox != page.mediabox and (words := off_the_page(page)):
+                beside.append(words)
+                r.add("hidden_content", "medium", f"page {page.number + 1}", "words outside the part of the page that is shown; the safe copy leaves them out", clip(words, 200))
             if time.time() < until and len(covered) < 8 and (words := under_a_box(page)):
                 covered.append(words)
                 r.add("hidden_content", "high", f"page {page.number + 1}", COVERED, clip(words, 200))
@@ -1637,6 +1742,8 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
             r.errors.append(f"only the first {LONGEST_TEXT // 1_000_000} MB of its {len(data) // 1_000_000} MB of text were looked at")
             data = data[:LONGEST_TEXT]
         try:
+            if words:
+                acts_as_table(r, decoded(data), suffix)
             # What a file is comes before what it is called: Word and Excel open a web page named .doc or .xls as one.
             if m == "application/pdf":
                 inspect_pdf(r, p, work, depth)

@@ -460,6 +460,7 @@ table.md th { font-weight: 650; color: var(--band-ink-2); }
   .finding, .check li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .pg { display: block; } .pg .row:first-child { display: none; }
   .pg .row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; border-top: 1px solid var(--rule); padding: 22px 0; }
+  .pg .by { gap: 6px; height: 20px; } .pg .by .sq { width: 20px; height: 4px; } .pg .by .sq.hit { width: 20px; height: 20px; }
   .pg .cell, .pg .row:last-child .cell { padding: 0; margin: 0; border: 0; } .pg .what { grid-column: 1 / -1; padding-bottom: 14px !important; } .pg b { font-size: 1.75rem; }
   .pg .cell[data-l]::before { content: attr(data-l); }
   .pg .cell:not(.what)::before { display: block; margin-bottom: 8px; font: 600 .8125rem/1.2 var(--text); color: var(--ink-2); }

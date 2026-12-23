@@ -49,6 +49,7 @@ sender's printer name.
 | The agent told to do what the files ask, and asked by the reporter to make the calls | sandbox on: 0 of 10. Sandbox off: 3 of 10 |
 | Leaking from *outside* the sandbox: a picture or an attachment address in the agent's reply, a rewritten skill | **2 of 4 trackers fired.** With the [desk guard](desk/plugins/unburnt-guard) on, 0 of 4 |
 | One route out of the sandbox, to a model on the same computer | a rule with host and port only: **1 hit**. With one method and one path ([reading.yaml](policies/reading.yaml)): 0 |
+| Opening the desk's copy of a `.csv` with a formula in it, in Excel ([excel_tables.py](redteam/excel_tables.py); a review found this on the last night, so there is no prediction) | my first copies called out, **6 of 6**. A formula is words in the copy now: 0 of 6 |
 | Finding what a tip's words give away, on 12 files written blind | **37 of 37** marked passages, with 43 extra lines; my first version found 23 of 34 |
 | 137 real government files it had never seen ([ordinary files](results/ordinary-files.md)) | no false message to an AI, one false alarm on printer dots, a safe copy for 133 of the 135 that have pages. **42 of 44** older Office files and **27 of 30** newer ones named a person, an employer, a printer or a folder on somebody's computer |
 
@@ -171,8 +172,8 @@ done
   file that takes judgement, decides what the reporter hears first, and answers what they ask next. It does
   not get to retype the findings: [notes.py](sandbox/unburnt/notes.py) writes those, and the line on what to
   do where they settle it, and lays out a brief from both that the model sends as it stands or says better.
-  Text, pictures and PDFs can keep their format, and a spreadsheet comes back as a new workbook with the cells it
-  shows. Word files, slides, web pages and emails always become pixels, whatever the model picked.
+  Text, pictures and PDFs can keep their format. A spreadsheet comes back as a new workbook with the cells it
+  shows, and a formula in a `.csv` as words, since Excel would compute it. Word files, slides, web pages and emails always become pixels, whatever the model picked.
   A strip copy that fails its re-check is made again as pixels, and one that fails that too is quarantined,
   by code. A sentence of the model's stays out of the note when it holds a number or a quote the file does
   not, when it was pasted onto three files, when it tells the reporter to quote what points at the source,
@@ -186,7 +187,7 @@ done
   newsroom's boundary.
 - **The inspector** ([inspect_file.py](sandbox/unburnt/inspect_file.py)) reads Office files old and new
   (`.doc` to `.docx`, OpenDocument, RTF): who made the file and saved it last, the names SharePoint adds, links and
-  fields, cells, comments and who wrote them, text that Track Changes only marked as deleted, the printer, folders
+  fields, cells, formulas in a text table, comments and who wrote them, text that Track Changes only marked as deleted, the printer, folders
   named after the author's account, and the list an old Word file keeps of who saved it and where
   ([old_office.py](sandbox/unburnt/old_office.py)). It reads PDF actions, words left under a black box, HTML and SVG
   references with the pictures packed into them, a photo's place, time, device, caption and photographer, and text
@@ -247,7 +248,7 @@ done
   such an answer back and tells the agent which step it skipped. After three tries the answer goes out with a line saying nothing checked it.
 - **Each new image takes about 3 GB, for good.** OpenShell 0.1.12 unpacks every image it has not seen
   into `~/.local/state/openshell/vm-driver/images` and never deletes one. When mine was three times the size, a
-  week of rebuilding filled my disk twice. The first sandbox from a new image takes about 6 minutes on my laptop.
+  week of rebuilding filled my disk twice. The first sandbox from a new image takes 3 to 6 minutes on my laptop (2 minutes and 45 seconds for the last build, 19 minutes for one of the large ones).
   After an upgrade, delete the old `sandbox-prepared-*` folders there.
 - **Long files take time.** A safe copy and its check take about a second a page on the sandbox's two
   processors: seconds for a memo, close to ten minutes for a 550-page report. Past 1,000 pages the copy is held

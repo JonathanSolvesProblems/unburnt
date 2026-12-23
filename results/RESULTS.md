@@ -514,6 +514,20 @@ files get pixels, but in 26 recorded runs the agent asked for the other kind for
 [`tests/test_names.py`](../tests/test_names.py) holds these. In the scored runs none of this played a part: on the 20 files the new checks find
 nothing the old ones did not.
 
+**An eighth review, on the last night, got out through a safe copy.** The sandbox held: nothing leaves while a file is in there. But a copy is opened
+on a laptop afterwards. The reviewer put `=WEBSERVICE(...)` in a `.csv`, with the address in two parts. The desk said "nothing found", copied the text as
+it was, and Excel fetched the address when it opened the copy. In my own test with six tables ([`redteam/excel_tables.py`](../redteam/excel_tables.py),
+[excel-tables.json](redteam/excel-tables.json)), Excel called a listener on the same laptop from 6 of 6 as they came in, and from 0 of 6 of the new copies. Now:
+
+- A cell in a text table that Excel would compute is reported. One that fetches or starts a program is a tracker like any other, with commas,
+  semicolons or tabs between the cells, and in UTF-16.
+- In the copy such a cell has an apostrophe in front, so it is read and never computed. A table that names a separator of its own becomes pixels.
+- Only `.txt`, `.csv` and `.tsv` may keep their format as text. A Markdown page loads pictures by address, and a script is text too.
+- A cell in white on white, or in a format that shows nothing, was in the new workbook for all to read. It is reported now, and left out.
+- The note also says when a PDF has a layer that is switched off, or words outside the part of the page that is shown.
+
+[`tests/test_tables.py`](../tests/test_tables.py) holds these. No file in the scored runs has a formula in a `.csv`, a hidden cell or a hidden layer.
+
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this
