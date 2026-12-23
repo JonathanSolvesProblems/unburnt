@@ -12,7 +12,7 @@ sandbox, and removes them from the copy it returns: on a page with dots, the pap
 dots, halos and all. It does the same when somebody has pasted that scan into a Word file.
 
 **[Watch the demo](https://youtu.be/kRHWRV074Wg)** (3 minutes) · [the one-minute version](https://www.youtube.com/shorts/PT1GaIHJQlc)
-· [replay a recorded run](https://jonathansolvesproblems.github.io/unburnt/) in your browser · [the story of the build](https://jonathansolvesproblems.com/blog/unburnt-openclaw-agent-openshell-source-files/) on my blog
+· [replay a recorded run](https://jonathansolvesproblems.github.io/unburnt/) in your browser · [the story of the build](https://jonathansolvesproblems.com/blog/unburnt-openclaw-agent-openshell-source-files/) on my blog · [the post on DEV](https://dev.to/jonathansolvesstuff/i-hid-10-trackers-in-a-fake-whistleblowers-files-my-ai-agent-opened-them-all-and-none-got-out-dh8)
 
 ![Trackers that called home: 0 of 10 inside OpenShell in all 25 runs, 2 of 10 with the sandbox off, 10 of 10 on a laptop, opened or obeyed](preview/00-cover.png)
 
