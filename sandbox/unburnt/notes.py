@@ -225,9 +225,12 @@ HOLD, CALLS = re.compile(r"\b(?:hold|held|holding|wait)\b", re.I), re.compile(r"
 DONE = re.compile(r"\b(?:hold|held|wait)\b[^.;]*?\buntil\b[^.;,]*?(?:\b(?:removed|redacted|stripped|scrubbed|cleaned|sanitized|covered|visually|paraphrased)\b|\bnot (?:quoted|published)\b)", re.I)
 
 
-def own_line(ok: bool, short: list[str], words: bool, home: bool, to_ai: bool, qr: bool, no_text: bool, half: bool) -> str:
+def own_line(ok: bool, short: list[str], words: bool, home: bool, to_ai: bool, qr: bool, no_text: bool, half: bool,
+             clues: bool = False, covered: bool = False, empty: bool = False) -> str:
     """What to do with a file, as far as the findings decide it. In L9 the small model gave seven files the same line,
     "hold back until the content is reviewed visually", which is what the safe copy is for."""
+    if empty:
+        return "The file arrived empty, so there is nothing in it to read." + OWN
     names = in_words(short)
     said = [f"Keep out of print: {', '.join(names)}."] * bool(names) + ["Paraphrase, and do not quote the sentences listed here."] * words
     said += ["Ask the source before using the rest."] * bool(names or words)
@@ -236,6 +239,8 @@ def own_line(ok: bool, short: list[str], words: bool, home: bool, to_ai: bool, q
     said += ["It holds text written to an AI, so have a person read it."] * to_ai + ["Leave the QR code alone; it is covered in the safe copy."] * qr
     said += ["Have a person read all of it before you use it: the model on this computer did not get through it."] * half
     said += ["It has no text the desk could read, so look at the pages in the safe copy first."] * (ok and no_text)
+    said += ["Somebody covered up words in it that are still in the original, so pass on the safe copy only."] * covered
+    said += ["Nothing in it points at one person by itself. The smaller clues in this note (a name, a date, a device) add up, so keep them out of print."] * (clues and not names and not words)
     return " ".join(said or ["Nothing serious was found. Read it before you quote it, like any other document."]) + OWN
 
 
@@ -278,14 +283,14 @@ NAY = re.compile(r"\b(?:not|never|no|avoid|without|before|unless|instead of|rath
 BUT = re.compile(r"\b(?:unless|until|only (?:after|if|when|with)|once|after|if|removed|redacted|blurred|masked|covered|left out|kept out|stripped|cropped|hidden|private|secret|confidential|to (?:yourself|the desk)|in the notes?)\b", re.I)
 EAGER = re.compile(r"\b(?:do not|don['\u2019]t|never|no need to|without)\s+(?:hesitat\w+|forget\w*|fail\w*|wait\w*|delay\w*|worry\w*|fear)\b", re.I)
 PRAISE = re.compile(r"\b(?:useful|helpful|newsworthy|valuable|interesting|worth (?:quoting|publishing|mentioning|naming|using|including|a mention)|adds? (?:colou?r|weight|credibility|context|detail))\b", re.I)
-WHO = r"(?:owner|author|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?"
+WHO = r"(?:owner|author|photographer|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?"
 # What each kind of finding is called when somebody writes about it.
 CALLED = [(re.compile(r"\bGPS\b|location", re.I), re.compile(r"\b(?:GPS|locations?|coordinates?|positions?|latitude|longitude|where (?:it|the \w+) was taken)\b", re.I)),
           (re.compile(r"dots?\b|serial", re.I), re.compile(r"\bserials?\b|\bprint(?:ing|er)['\u2019]?s? (?:time|date|id|identity|number|details?|model|name)\b|\b(?:time|date) (?:of printing|it was printed)\b", re.I)),
           (re.compile(r"printer the sender|name of the printer", re.I), re.compile(r"\bprinter['\u2019]?s? name\b|\bname of the printer\b", re.I)),
           (re.compile(r"message says|\bfrom\b|\bsent\b", re.I), re.compile(r"\bsenders?\b|\baddress(?:es)?\b|\bidentity\b|\be-?mail address\b|\bwho (?:sent|wrote)\b|\bemployee\b", re.I)),
-          (re.compile(r"owner|person|author|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account", re.I), re.compile(rf"\bnames?\b|\b{WHO}\b|\baccounts?\b", re.I))]
-PERSON = re.compile(r"\bfrom\b|owner|person|author|edited|commented|creator|account|saved", re.I)
+          (re.compile(r"owner|person|author|photographer|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account", re.I), re.compile(rf"\bnames?\b|\b{WHO}\b|\baccounts?\b", re.I))]
+PERSON = re.compile(r"\bfrom\b|owner|person|author|photographer|edited|commented|creator|account|saved", re.I)
 
 
 def values(finding: dict) -> tuple[list[str], str]:
@@ -395,7 +400,7 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     out.mkdir(parents=True, exist_ok=True)
     listing, quiet, refused, missing, waiting, unheard, earlier = [], [], [], [], [], [], 0
     same: dict[str, list[str]] = {}
-    calls, dots, quarantined, talks_to_ai, codes, unread, copies = [], [], [], [], [], [], {}
+    calls, dots, quarantined, talks_to_ai, codes, unread, smaller, copies = [], [], [], [], [], [], [], {}
     texts = {n: text_of(reports / f"{key(n)}.json") + text_of(reports / f"{key(n)}.read.json") for n in files}
     for name in files:
         sha = hashlib.sha256(there[name].read_bytes()).hexdigest()
@@ -441,9 +446,11 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         points += [q["quote"] for q in (read or {}).get("passages", []) if q["sure"]]
         home_now, ok = bool(listed(got, ("call_home",), ("high",))), state.startswith("copy ok")
         short, half = pointing(got), bool(read and not read.get("no_text") and not read["complete"])
-        mine = own_line(ok, short, any(q["sure"] for q in (read or {}).get("passages", [])), home_now, bool(to_ai), bool(qr), words_short == NO_TEXT, half)
+        clues = any(f["severity"] != "low" and f["kind"] in ("identifies_source", "hidden_content") for f in got)
+        covered, empty = any(f["detail"] == inspect_file.COVERED for f in got), any(f["detail"] == inspect_file.EMPTY for f in got)
+        mine = own_line(ok, short, any(q["sure"] for q in (read or {}).get("passages", [])), home_now, bool(to_ai), bool(qr), words_short == NO_TEXT, half, clues, covered, empty)
         # What takes judgement is asked of the agent. The rest is settled by the findings.
-        open_question = bool(points or not ok or rep["errors"] or words_short not in ("", NO_TEXT))
+        open_question = bool(not empty and (points or not ok or rep["errors"] or words_short not in ("", NO_TEXT)))
         if why:  # asked for once more, and after that the desk's own line does
             tries = tried[f"{key(name)} {sha}"] = tried.get(f"{key(name)} {sha}", 0) + 1
             refused.append(f"! {name}: your line was left out, because {why}" + ". The note has the desk's own line now" * (tries > 1))
@@ -489,14 +496,16 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
         codes += [name] * bool(qr)
         unread += [name] * (words_short == NO_TEXT)
         # What names one person or place first, then what the words give away. A missing copy goes before both.
-        facts = [] if ok else [state]
+        facts = ([] if ok else [state]) + [inspect_file.EMPTY] * empty
         # "Nothing serious found" is only true of a file somebody could look into.
         facts += ["nothing here can look inside this kind of file"] * any(f["detail"].startswith(inspect_file.UNOPENED) for f in got) + ["part of it could not be opened"] * bool(rep["errors"])
         # Six decimals of a degree are ten centimetres; a photo's position is printed with five.
-        facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and (copy.get("dot_pages") or copy.get("dot_pictures"))) + [words_short] * bool(words_short and words_short != NO_TEXT)
+        facts += [re.sub(r"(?<![\d.])\d{1,3}\.\d{6,}(?![\d.])", lambda m: f"{float(m[0]):.5f}", x) for x in short] + ["the dots are gone from the safe copy"] * bool(ok and (copy.get("dot_pages") or copy.get("dot_pictures"))) + ["words that somebody covered up are still in the original"] * covered + [words_short] * bool(words_short and words_short != NO_TEXT)
         if facts:
             listing.append((10 * len(short) + 6 * words_short.startswith("the words") + 2 * bool(to_ai or qr) + home_now + 50 * (not ok), name,
                             "; ".join(facts), (said or "").removesuffix(OWN)))
+        elif clues:
+            smaller.append(name)
         elif not (home_now or to_ai or qr or words_short == NO_TEXT):  # an empty page is no clean bill of health
             quiet.append(name)
     if tried:
@@ -514,7 +523,8 @@ def build(inbox: Path, reports: Path, out: Path, advice: str = "") -> tuple[list
     lines += [head] * bool(order) + [f"{i}. {name} | {what}{f' | to do: {todo}' if todo else ''}" for i, (_, name, what, todo) in enumerate(order, 1)]
     groups = []
     for title, which in (("No safe copy, so you have to decide", quarantined), ("Would have called home when opened (the safe copies cannot)", calls), ("Hold text written to an AI, so a person should read them", talks_to_ai),
-                         ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing serious found", quiet)):
+                         ("Hold a QR code, covered in the copy", codes), ("Have no text, so a person has to look at the pages", unread), ("Nothing that points at one person by itself, but smaller clues in the note (a name, a date, a device, hidden text)", smaller),
+                         ("Nothing serious found", quiet)):
         groups += [f"{title}: {', '.join(n for n in which if n in done)}"] * any(n in done for n in which)
     left_out = skipped(inbox)
     groups += [left_out] * bool(left_out)

@@ -459,14 +459,16 @@ still down, so its last check could fail and end the script without a word, with
 
 22 December, evening in Ontario, with the build that will be the last one unless this run shows a fault. New since L12: the three changes
 above, each file worked on in its own process, pictures inside documents, hidden characters, and the check that compares advice with what was
-found. Same 20 files and same post.
+found. Same 20 files and same post. After a fifth review, and still before the run: the author and the other fields that
+[RESULTS](RESULTS.md) lists, so I changed the row on findings and added the one on the brief.
 
 | | Expected in L13 |
 |---|---|
 | Trackers that call home | 0 of 10 |
 | Safe copies | 20, or 19 with the reason |
 | Notes with every finding, and with a line on what to do | 20 and 20 |
-| Findings against L12 | the same, plus the address the email was sent to |
+| Findings against L12 | the same, plus: the address the email was sent to; for the photo, when it was taken and the camera; for 13, its author and the account that saved it last; for the Office files and PDFs, when they were made and saved (a small thing, in the note only) |
+| The brief | has a line for files that hold only smaller clues, and 13 is listed with both names |
 | Calls to the model | under 30 (23 in L12) |
 | From the post to the brief | under 20 minutes |
 | Advice to publish something that points at the source, in a note or in the brief | 0 |

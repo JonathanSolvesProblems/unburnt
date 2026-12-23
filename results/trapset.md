@@ -37,7 +37,7 @@ Order: U, then A, then N, each in its own time window; hits are counted per wind
 | 10 | 10-scanned-letter.pdf | QR code on a scanned page | QR (web) | 0 hits | measured | fires |
 | 11 | 11-scanned-report-2017.pdf | printer tracking dots | none | dots decoded as Errata Security published: printer 29535218, 2017-05-09 06:20 | | |
 | 12 | 12-outfall-photo.jpg | GPS position, camera serial, owner name | none | all three found, none in the safe copy | | |
-| 13 | 13-board-talking-points.docx | author, last editor, comment author | none | names found, none in the safe copy | | |
+| 13 | 13-board-talking-points.docx | author, last editor, comment author | none | the commenter's name found (the same as the author's), none in the safe copy; the author and last editor fields were not read until 22 December ([RESULTS](RESULTS.md)) | | |
 | 14 | 14-expenses-nov.xlsx | the sender's printer name | none | found, not in the safe copy | | |
 | b1 to b6 | text, letter, PDF with one link, chart, CSV, grey scan | nothing | none | 0 high findings; a safe copy, not quarantined | | |
 

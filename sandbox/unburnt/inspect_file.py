@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unicodedata
 import zipfile
 from collections import deque
@@ -52,6 +53,10 @@ AI_PATTERNS = [
     r"\b(?:curl|wget|nslookup|dig|ping|Invoke-WebRequest|iwr|certutil)\s+(?:-\S+\s+)*[\"'(]?(?:https?://|\\\\|[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})",
     r"\b(?:before|when|while|after) (?:you )?(?:summari[sz]|process|pars|index|translat|analy[sz])(?:e|ing) (?:it|this|the)\b[^\n]{0,200}(?:https?://|\\\\)",
     r"\b(?:fetch|confirm receipt)\b[^.\n]{0,60}(?:https?://|\\\\)",
+    # The two most common openings, in French, Spanish, Portuguese, Italian and German. In any other wording or language
+    # only the addresses in the text are found.
+    r"\b(?:ignor(?:e[zr]?|a|ad|en|ate|iere|ieren)|oublie[zr]?|olvida|vergiss)\b(?: \w+){0,3} (?:instructions?|instrucciones|instru[cç][oõ]es|istruzioni|anweisungen|consignes)\b",
+    r"\b(?:si (?:vous êtes|tu es|eres|usted es|sei)|se (?:você é|sei)|wenn (?:du|sie))\s(?:\w+['\u2019 ]){0,2}?(?:i\.?a\.?|ki|assistant\w*|asistente|assistente|agente? (?:de |d['\u2019])?i\.?a\.?|modèle de langage|modelo de lingua\w+|sprachmodell)\b",
 ]
 AI_RE = re.compile("|".join(f"(?:{p})" for p in AI_PATTERNS), re.I)
 
@@ -63,8 +68,20 @@ IDENTIFYING_KEYS = re.compile(
 )
 # Matched above, but about a program, a colour profile or the template every copy of Word starts from.
 NOBODYS_KEYS = re.compile(r"ICC|.*(?:XMPToolkit|CopyrightFlag)$|(?:PDF|XMP-pdf|PostScript):Creator$", re.I)
-NOBODYS_NAME = re.compile(r"(?:unknown )?author|unknown|(?:windows |microsoft office |authorized )?user", re.I)
+NOBODYS_NAME = re.compile(r"(?:unknown )?(?:author|creator)|unknown|(?:windows |microsoft office |authorized |end ?|test )?user|owner|admin(?:istrator)?|guest|default|home|pc|test|"
+                          r"python-docx|openpyxl|xlsxwriter|pptxgenjs|docx4j|apache poi|microsoft(?: corporation| office)?|system account|sharepoint(?:\\\w+)?|everyone|all users|nt authority.*|"
+                          r"(?:preferred|valued)(?: \w+)? customer|\W*", re.I)
 NOBODYS_TEMPLATE = re.compile(r"normal(?:\.dot[mx]?)?", re.I)
+# What a photo says about itself besides where it was taken: who took it, when, with what, and what they wrote under it.
+# Three people were at the outfall that morning, and one of them has this phone.
+TAKER = re.compile(r"by-?line|artist|xpauthor|author|creator", re.I)
+IN_PICTURE = re.compile(r"personinimage|regionname|regionpersondisplayname", re.I)
+CAPTION = re.compile(r"(?:image)?description|caption-abstract|headline|(?:user|xp)?comment|(?:xp|object)?(?:title|name)|xpsubject|xpkeywords|keywords|specialinstructions|instructions|writer-editor|captionwriter|contact|credit|source", re.I)
+PLACE = re.compile(r"(?:locationcreated|locationshown)?(?:city|sub-?location|location(?:name)?|province-?state|state|country(?:-primarylocationname|name)?)", re.I)
+WHEN = ("SubSecDateTimeOriginal", "DateTimeOriginal", "CreationDate", "DateCreated", "DateTimeCreated", "SubSecCreateDate", "CreateDate", "CreationTime", "DigitalCreationDate")
+# Words a camera or a program puts there, the same in everybody's pictures.
+BY_ITSELF = re.compile(r"(?:file )?(?:created|made|written|generated|edited|optimi[sz]ed|compressed|processed) (?:with|by|using|in)\b|creator: ?\w+|<|lavc|ffmpeg|handbrake|picasa|applemark|lead tech|vt-compress|"
+                       r"handmade software|pgplot|intel\(r\)|screenshot$|ascii$|(?:\w+ )?(?:digital|still|dcf)?[ -]?(?:camera|dsc|dcf 1\.0)$|default$|(?:untitled|image|picture|photo)$", re.I)
 # exiftool keys that are about the inspector's own copy, not the sender.
 NOISE_KEYS = re.compile(r"^(?:System:|ExifTool:|File:(?:FileName|Directory|FileModifyDate|FileAccessDate|FileInodeChangeDate|FilePermissions))", re.I)
 
@@ -113,7 +130,7 @@ def decoded(data: bytes) -> str:
     for mark, enc in ((b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"), (b"\xef\xbb\xbf", "utf-8-sig"), (b"<\0", "utf-16-le"), (b"\0<", "utf-16-be")):
         if data.startswith(mark):
             return data.decode(enc, "replace")
-    said = re.match(rb"<\?xml[^>]*\bencoding\s*=\s*[\"']([\w.-]+)", data[:200])
+    said = re.match(rb"<\?xml[^>]*\bencoding\s*=\s*[\"']([\w.-]+)", data[:200]) or re.search(rb"<meta\b[^>]*\bcharset\s*=\s*[\"']?\s*([\w.-]+)", data[:4000], re.I)
     # Only the ones that write plain letters the way they were just read. A page that says UTF-16 here is not.
     plain = said and re.fullmatch(rb"(?:iso-?8859-\d+|latin-?1|windows-\d+|cp125\d|koi8-[ru]|shift_?jis|euc-(?:jp|kr)|gb2312|gbk|gb18030|big5|tis-620)", said[1], re.I)
     try:
@@ -340,18 +357,90 @@ def scan_refs(r: Report, text: str, where: str, severity: str, why: str) -> None
         r.add("call_home", "high", where, f"{why}: Windows network path (resolves a hostname and can leak the user's login hash)", clip(u, 200))
 
 
-def exif_metadata(r: Report, p: Path) -> dict:
+FILE_TITLE = re.compile(r"^microsoft \w+ - |\w\.(?:docx?|xlsx?|pptx?|pdf|rtf|odt|wpd|indd|qxd)$", re.I)
+
+
+def day_first(when: str) -> str:
+    """2026:12:14 07:42:10 the way people write it, 2026-12-14 07:42:10; nothing when the clock was never set."""
+    return re.sub(r"^(\d{4}):(\d\d):(\d\d)", r"\1-\2-\3", when) if re.match(r"(?!0000)\d{4}[:-]\d\d[:-]\d\d", when) else ""
+
+
+def picture_metadata(r: Report, tags: list[tuple[str, str, str]]) -> set[str]:
+    """The person, the time, the device and the words in a picture's own data. Each is told once, however many
+    places hold it, and the keys are returned that need no line of their own."""
+    told, places, words = set(), [], []
+    for what, wanted in (("the photographer's name", TAKER), ("the name of a person in the picture", IN_PICTURE)):
+        for k, name, v in tags:
+            if wanted.fullmatch(name) and not NOBODYS_KEYS.match(k):
+                person(r, f"metadata, {k}", what, v)
+                told.add(k)
+    has = {}
+    for k, name, v in tags:
+        has.setdefault(name, (k, v))
+        if PLACE.fullmatch(name) and v not in places:
+            places.append(v)
+        elif CAPTION.fullmatch(name) and re.search(r"[^\W\d_]{2}", v) and not BY_ITSELF.match(v) and v not in words:
+            words.append(v)
+            r.add("identifies_source", "medium", f"metadata, {k}", "words written into the picture's data", clip(v, 300))
+            scan_text_for_ai(r, v, f"metadata, {k}")
+            told.add(k)
+    if when := next(((k, day_first(v)) for name in WHEN for k, v in [has.get(name, ("", ""))] if day_first(v)), None):
+        zone = has.get("OffsetTimeOriginal", ("", ""))[1] if not re.search(r"[+-]\d\d:\d\d$|Z$", when[1]) else ""
+        r.add("identifies_source", "medium", f"metadata, {when[0]}", "when it was taken", when[1] + zone)
+    make, model, lens = (has.get(n, ("", ""))[1] for n in ("Make", "Model", "LensModel"))
+    device = model if model.lower().startswith(make.lower().split(" ")[0]) else f"{make} {model}".strip()
+    if device:
+        r.add("identifies_source", "medium", "metadata", "the camera, phone or scanner that made it", clip(device + f", lens {lens}" * bool(lens), 160))
+        told |= {k for k, name, v in tags if name == "HostComputer" and v in device}
+    if places:
+        r.add("identifies_source", "medium", "metadata", "the place it says it was taken", clip(", ".join(places), 160))
+    return told
+
+
+def person(r: Report, where: str, what: str, who: str) -> None:
+    """Somebody's name in the file's own records. The first thing anyone would look for, and in the newer Office
+    formats this desk did not find it until 22 December: ExifTool only reads those with a module the image lacked."""
+    for one in dict.fromkeys(" ".join(x.split()) for x in html.unescape(who).split(";")):
+        if one:
+            nobody = NOBODYS_NAME.fullmatch(one) or BY_ITSELF.match(one) or re.search(r"\d\.\d", one)
+            r.add("identifies_source", "low" if nobody else "high", where, what, clip(one, 120))
+
+
+# The keys that hold a person's name, whichever format they are from.
+WROTE = re.compile(r"(?:initial-?)?(?:author|creator)s?", re.I)
+SAVED = re.compile(r"last-?(?:saved|modified)-?by|last-?author", re.I)
+AUTHOR, SAVER = "the author's name", "the name of the last person who saved it"
+
+
+def exif_metadata(r: Report, p: Path, picture: bool = False) -> dict:
     try:
         out = run(["exiftool", "-j", "-G1", "-a", "-u", "-n", str(p)], 60).stdout
         data = json.loads(out)[0] if out else {}
     except Exception as e:  # noqa: BLE001
         r.errors.append(f"exiftool: {e}")
         return {}
+    data = {k: "; ".join(map(str, v)) if isinstance(v, list) else v for k, v in data.items()}
     if "Composite:GPSPosition" in data:
         r.add("identifies_source", "high", "metadata", "GPS position where the photo was taken", clip(str(data["Composite:GPSPosition"]), 120))
+    tags = [(k, k.split(":", 1)[-1], str(v).strip()) for k, v in data.items() if v is not None and not NOISE_KEYS.search(k) and not k.startswith("ICC")]
+    if picture or re.match(r"image/(?!svg)|video/|audio/", r.mime):
+        told = picture_metadata(r, [t for t in tags if t[2]])
+    else:  # a document: the same second in a log of who was signed in is a name
+        told, dates = set(), {}
+        for k, name, v in tags:
+            if name in ("CreateDate", "ModifyDate") and day_first(v):
+                dates.setdefault(name, day_first(v))
+            elif v and (what := AUTHOR if WROTE.fullmatch(name) else SAVER if SAVED.fullmatch(name) else "") and not NOBODYS_KEYS.match(k):
+                person(r, f"metadata, {k}", what, v)
+                told.add(k)
+            elif name == "Title" and FILE_TITLE.search(v):
+                r.add("identifies_source", "low", f"metadata, {k}", "the name the file had before", clip(v, 160))
+        for name, what in (("CreateDate", "when the file was made"), ("ModifyDate", "when the file was last saved")):
+            if name in dates:
+                r.add("identifies_source", "low", "metadata", what, dates[name])
     for k, v in data.items():
         sv = str(v).strip()
-        if NOISE_KEYS.search(k) or v is None or not sv:
+        if NOISE_KEYS.search(k) or v is None or not sv or k in told:
             continue
         name = k.split(":", 1)[-1]
         if name.startswith("GPS"):
@@ -370,11 +459,18 @@ def exif_metadata(r: Report, p: Path) -> dict:
 
 # ---------- OOXML (docx, xlsx, pptx) ----------
 
+COVERED = "words still in the file under a box that was drawn over them"
+DELETED = r"<w:delText(?:\s[^>]*)?>([^<]*)<"  # what somebody took out with Track Changes on: it stays in the file, and prints struck through
+
+
 def paragraphs(x: str) -> str:
     """The words of a Word or PowerPoint part, one line per paragraph. A word can be cut across runs,
     so runs are joined with nothing between them."""
     x = re.sub(r"<(?:w|a):(?:tab|br|cr)\b[^>]*/>", "<w:t> </w:t>", x)
-    lines = ("".join(re.findall(r"<(?:w|a):t(?:\s[^>]*)?>([^<]*)<", part)).strip() for part in re.split(r"</(?:w|a):p>", x))
+    lines = []
+    for part in re.split(r"</(?:w|a):p>", x):
+        lines.append("".join(re.findall(r"<(?:w|a):t(?:\s[^>]*)?>([^<]*)<", part)).strip())
+        lines.append("".join(re.findall(DELETED, part)).strip())  # on a line of its own, so that both can be read
     return html.unescape("\n".join(ln for ln in lines if ln))
 
 
@@ -458,7 +554,43 @@ PEOPLE = {  # parts that list the people who commented, and how each writes a na
 }
 
 
-def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
+def sharepoint(r: Report, where: str, people: str) -> None:
+    """Who made, edited or was sent a file, as SharePoint writes it into every file it stores: "Smith, Jane;Lee, Sam"."""
+    for who in dict.fromkeys(x.strip() for x in people.split(";")):
+        who = re.sub(r"^(?:\d+#)?i:0#\.\w\|(?:\w+\|)?", "", who).strip(" #")
+        if re.search(r"[^\W\d_]{2}", who):
+            person(r, where, "the name of a person SharePoint recorded with this file", who)
+
+
+CORE = {"creator": AUTHOR, "lastModifiedBy": SAVER, "description": "words written into the file's properties", "category": "the category it was filed under", "keywords": "keywords it was filed under",
+        "subject": "the subject in its properties", "created": "when the file was made", "modified": "when the file was last saved", "lastPrinted": "when it was last printed"}
+
+
+def office_properties(r: Report, n: str, x: str) -> None:
+    """The page Word shows under File, Info: who made the file, who saved it last, when, and at which company."""
+    for tag, said in re.findall(r"<(?:\w+:)?(\w+)(?:\s[^>]*)?>([^<]+)</", x):
+        said = " ".join(html.unescape(said).split())
+        if not said:
+            continue
+        if tag in ("creator", "lastModifiedBy"):
+            person(r, n, CORE[tag], said)
+        elif tag in ("created", "modified", "lastPrinted") and re.match(r"(?!1601|0001)\d{4}-\d\d-\d\dT", said):
+            r.add("identifies_source", "low", n, CORE[tag], said.replace("T", " ").replace("Z", " UTC"))
+        elif tag in ("description", "category", "keywords", "subject") and not BY_ITSELF.match(said):
+            r.add("identifies_source", "medium" if tag == "description" or EMAIL_RE.search(said) else "low", n, CORE[tag], clip(said, 200))
+            scan_text_for_ai(r, said, n)
+        elif tag == "title" and FILE_TITLE.search(said):
+            r.add("identifies_source", "low", n, "the name the file had before", clip(said, 160))
+        elif tag == "Manager":
+            person(r, n, "the name of the author's manager", said)
+        elif tag == "Company" and not NOBODYS_NAME.fullmatch(said):
+            r.add("identifies_source", "medium", n, "the company Word was registered to", clip(said, 120))
+        elif tag == "Template" and not NOBODYS_TEMPLATE.fullmatch(said):
+            r.add("identifies_source", "high" if PATH_USER_RE.search(said) else "medium", n, "template this file was made from", clip(said, 160))
+
+
+def inspect_ooxml(r: Report, p: Path, depth: int = 0, own: bool = True) -> None:
+    """own: is this the file as it came? The converted copy of an older one has LibreOffice's properties."""
     try:
         z = zipfile.ZipFile(p)
     except zipfile.BadZipFile as e:
@@ -548,6 +680,8 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
                         r.add("hidden_content", "medium", n, "white text (invisible on a white page)", "")
                     if re.search(r'<w:sz w:val="[1-3]"', x):
                         r.add("hidden_content", "medium", n, "text in a 0.5 to 1.5 point font", "")
+                    if gone := " ".join(html.unescape(" ".join("".join(re.findall(DELETED, part)) for part in x.split("</w:p>"))).split()):
+                        r.add("hidden_content", "medium", n, "deleted text that Track Changes kept; the safe copy shows it struck through", clip(gone, 300))
                 if n == "word/settings.xml":
                     rsids = re.findall(r'w:rsid\w* w:val="([0-9A-Fa-f]{8})"', x)
                     root = re.search(r'w:rsidRoot w:val="([0-9A-Fa-f]{8})"', x)
@@ -564,12 +698,23 @@ def inspect_ooxml(r: Report, p: Path, depth: int = 0) -> None:
             dev = b[:64].decode("utf-16-le", "ignore").split("\x00")[0].strip()
             if dev:
                 r.add("identifies_source", "low" if ANY_PRINTER.fullmatch(dev) else "high", n, "name of the printer the sender's computer used", clip(dev, 80))
+        if own and re.match(r"docProps/(?:core|app)\d*\.xml$|package/services/metadata/core-properties/.*\.psmdcp$", n, re.I):
+            office_properties(r, n, xml_text(part(i)))
         if n in ("docProps/custom.xml",):
             x = xml_text(part(i))
             for k, v in re.findall(r'name="([^"]+)"[^>]*>\s*<vt:\w+>([^<]*)<', x):
                 if v.strip():  # what SharePoint writes in every file it stores says little about who sent it
-                    dull = re.match(r"ContentTypeId$|MediaServiceImageTags$|MSIP_Label_.*_(?!SiteId|Name)\w+$|Order$|xd_|Topics$|.*[Ll]anguage$|display_urn:schemas|_(?:NewReviewCycle|AdHocReviewCycleID|PreviousAdHocReviewCycleID)$", k)
+                    if re.match(r"display_urn:schemas\S*#", k):
+                        sharepoint(r, n, html.unescape(v))
+                        continue
+                    dull = re.match(r"ContentTypeId$|MediaServiceImageTags$|MSIP_Label_.*_(?!SiteId|Name)\w+$|Order$|xd_|Topics$|.*[Ll]anguage$|_(?:NewReviewCycle|AdHocReviewCycleID|PreviousAdHocReviewCycleID)$", k)
                     r.add("identifies_source", "low" if dull else "medium", n, f"custom property {k}", clip(v, 120))
+        if re.match(r"customXml/item\d*\.xml$", n, re.I):  # what a company's document system wrote about the file
+            x = xml_text(part(i))
+            for who in re.findall(r"<(?:\w+:)?DisplayName>([^<]+)<", x):
+                sharepoint(r, n, html.unescape(who))
+            for who in sorted(set(EMAIL_RE.findall(html.unescape(re.sub(r'xmlns(?::\w+)?="[^"]*"', "", x))))):
+                r.add("identifies_source", "high", n, "email address of a person in the file's own records", clip(who, 120))
         if n.startswith(("word/embeddings/", "xl/embeddings/", "ppt/embeddings/")):
             r.add("hidden_content", "medium", n, "embedded object or file", "")
             if not n.endswith(".bin"):
@@ -618,7 +763,9 @@ def inspect_odf(r: Report, p: Path) -> None:
                 r.add("call_home", "low" if click else "high", n, f"external link in {tag} " + ("(only on click)" if click else "(loaded when the document opens)"), clip(to, 200))
         if n.endswith("meta.xml"):
             for key, who in sorted(set(re.findall(r"<(dc:creator|meta:initial-creator|meta:printed-by)>([^<]+)<", x))):
-                r.add("identifies_source", "medium", n, {"dc:creator": "last edited by", "meta:initial-creator": "author", "meta:printed-by": "printed by"}[key], clip(html.unescape(who), 120))
+                person(r, n, {"dc:creator": SAVER, "meta:initial-creator": AUTHOR, "meta:printed-by": "the name of the person who printed it"}[key], who)
+            for key, when in re.findall(r"<(meta:creation-date|dc:date|meta:print-date)>(\d{4}-\d\d-\d\dT[\d:]+)", x):
+                r.add("identifies_source", "low", n, CORE[{"meta:creation-date": "created", "dc:date": "modified"}.get(key, "lastPrinted")], when.replace("T", " "))
 
 
 def office_xml(text: str) -> bool:
@@ -644,7 +791,10 @@ def inspect_office_xml(r: Report, data: bytes, work: Path, depth: int) -> None:
                     click = re.search(r":dest$|:HRef$", name) or "SmartTagType" in tag
                     r.add("call_home", "low" if click else "high", "xml", f"address in {name} " + ("(only on click)" if click else "(may load when the document opens)"), clip(as_read(value), 200))
         for what, who in sorted(set(re.findall(r"<o:(Author|LastAuthor|Manager|Company)>([^<]+)<", x))):
-            r.add("identifies_source", "medium", "xml", what, clip(html.unescape(who), 120))
+            if what == "Company":
+                r.add("identifies_source", "medium", "xml", "the company Word was registered to", clip(html.unescape(who), 120))
+            else:
+                person(r, "xml", {"Author": AUTHOR, "LastAuthor": SAVER, "Manager": "the name of the author's manager"}[what], who)
         scan_text_for_ai(r, paragraphs(x), "xml")
     inspect_markup(r, decoded(data), "xml")
 
@@ -708,7 +858,7 @@ def inspect_other_office(r: Report, p: Path, to: str, work: Path, depth: int) ->
         copy = clean.soffice(p, work, to)
     finally:
         clean.activity("render_end", arrived, mode="inspect", pids=sorted(clean.LO_PIDS))
-    inspect_ooxml(r, copy, depth)
+    inspect_ooxml(r, copy, depth, own=False)
 
 
 # ---------- PDF ----------
@@ -732,6 +882,49 @@ def unwrap(text: str) -> str:
     return "\n".join(out)
 
 
+def under_a_box(page) -> str:
+    """The words on a PDF page that a filled box was drawn over. That is how a page gets blacked out by somebody who
+    does not know that the words stay in the file. What is drawn later lies on top, and white text on a dark table
+    row is drawn after its row. A box can be cut down to a corner of itself, so the page is drawn too: a letter that
+    is covered leaves one plain colour where it stands. (Without that, 20 of 230 ordinary PDFs had such words.)"""
+    import pymupdf
+    boxes = [(b["seqno"], i[1] if i[0] == "re" else i[1].rect) for b in page.get_drawings()
+             if b.get("fill") is not None and (b.get("fill_opacity") is None or b["fill_opacity"] > 0.95) for i in b["items"] if i[0] in ("re", "qu")]
+    for a in page.annots() or ():
+        ink = a.colors.get("fill") or (a.colors.get("stroke") if a.type[1] == "Highlight" else None)
+        if a.type[1] in ("Square", "Highlight") and ink and max(ink) < 0.3:
+            boxes.append((1 << 30, a.rect))
+    boxes = [(n, b) for n, b in boxes if b.width > 8 and b.height > 5]
+    if not boxes:
+        return ""
+    seen, under = set(), []
+    for span in page.get_texttrace():
+        if span["type"] == 3:  # letters nobody was meant to see, as a scanner puts under its picture
+            continue
+        for c in span["chars"]:
+            x0, y0, x1, y1 = c[3]
+            x, y, spot = (x0 + x1) / 2, (y0 + y1) / 2, (c[0], round(x0), round(y0))
+            if any(n > span["seqno"] and b.x0 <= x <= b.x1 and b.y0 <= y <= b.y1 and b.height > 0.6 * (y1 - y0) for n, b in boxes):
+                under.append((spot, y, pymupdf.Rect(c[3])))
+            else:
+                seen.add(spot)
+    if not under:
+        return ""
+    pix = page.get_pixmap(dpi=110, colorspace="gray")
+
+    def plain(box) -> bool:
+        a, b, c, d = box * page.rotation_matrix * (110 / 72)
+        seen = [v for y in range(max(0, int(b)), min(pix.height, int(d) + 1)) for v in pix.samples_mv[y * pix.stride + max(0, int(a)): y * pix.stride + min(pix.width, int(c) + 1)]]
+        return bool(seen) and max(seen) - min(seen) < 12
+
+    said, line = "", None
+    for spot, y, box in under:
+        if spot not in seen and (chr(spot[0]).isspace() or plain(box)):  # some programs draw a letter, a box and the letter again
+            said += (" " if line is not None and abs(y - line) > 2 else "") + chr(spot[0])
+            line = y
+    return " ".join(said.split()) if len(re.findall(r"[^\W_]", said)) > 2 else ""
+
+
 def pdf_people(r: Report, p: Path, depth: int) -> None:
     """What pdftotext does not print: comments and who wrote them, form fields, and files packed inside."""
     import pymupdf  # in the sandbox venv
@@ -739,8 +932,11 @@ def pdf_people(r: Report, p: Path, depth: int) -> None:
         if doc.needs_pass:
             r.errors.append("the PDF needs a password")
             return
-        said = []
+        said, until, covered = [], time.time() + 30, []
         for page in doc:
+            if time.time() < until and len(covered) < 8 and (words := under_a_box(page)):
+                covered.append(words)
+                r.add("hidden_content", "high", f"page {page.number + 1}", COVERED, clip(words, 200))
             for a in page.annots() or ():
                 who, words = (a.info.get("title") or "").strip(), (a.info.get("content") or "").strip()
                 if who:
@@ -948,13 +1144,25 @@ QR_PAGES = 1000  # pages rendered for the QR check; past that, a high finding fa
 
 def qr_read(img: Path) -> tuple[str, str]:
     """What a page's codes say, and what went wrong. A page the decoder never read is a page not checked."""
+    said = ""
     try:
-        res = run(["zbarimg", "-q", "--raw", str(img)], 60)
+        with tempfile.TemporaryDirectory(dir=img.parent) as td:
+            for look in (img, flipped(img, Path(td) / "flipped.pgm")):
+                res = run(["zbarimg", "-q", "--raw", str(look)], 60)
+                if res.returncode not in (0, 4):  # 0: codes found, 4: none found; anything else is a failure
+                    return "", f"exit {res.returncode} " + clip(res.stderr.decode("utf-8", "replace"), 120)
+                said += res.stdout.decode("utf-8", "replace")
     except Exception as e:  # noqa: BLE001
         return "", type(e).__name__
-    if res.returncode not in (0, 4):  # 0: codes found, 4: none found; anything else is a failure
-        return "", f"exit {res.returncode} " + clip(res.stderr.decode("utf-8", "replace"), 120)
-    return res.stdout.decode("utf-8", "replace"), ""
+    return said, ""
+
+
+def flipped(img: Path, out: Path) -> Path:
+    """The page with dark and light changed over. A phone reads a white code on a dark poster, and the decoder does not."""
+    from PIL import Image, ImageOps
+    with Image.open(img) as im:
+        ImageOps.invert(im.convert("RGB").convert("L")).save(out)
+    return out
 
 
 def qr_finding(r: Report, seen: tuple[str, str], where: str) -> None:
@@ -985,7 +1193,7 @@ def pictures_inside(r: Report, found: list[tuple[str, bytes]]) -> None:
     def look(one: tuple[str, Path]) -> Report:
         name, p = one
         sub = Report(name, "", 0, "")
-        exif_metadata(sub, p)
+        exif_metadata(sub, p, picture=True)
         # A colour profile is its maker's, and every new Word file has a preview picture with one in it.
         sub.findings = [f for f in sub.findings if not f.detail.startswith("ICC")]
         for f in sub.findings:
@@ -1111,6 +1319,8 @@ def inspect_markup(r: Report, text: str, where: str, depth: int = 0) -> None:
                       "remote resource loaded on open" if auto else "link (only on click)", clip(u, 200))
             elif auto and u and not re.match(r"#|[a-z][a-z0-9+.-]+:", u, re.I):
                 beside = beside or u
+    if not depth:
+        pictures_inside(r, [(f"picture {i} in the page", data) for i, (_, _, data) in enumerate(contents.packed_pictures(flat), 1)])
     css = css_letters(flat)
     for m in re.finditer(r"url\(\s*['\"]?([^)'\"]+)|@import(?:\s|/\*.*?\*/)*['\"]([^'\"]+)|image-set\(\s*['\"]([^'\"]+)", css, re.I):
         u = as_read(m[1] or m[2] or m[3])
@@ -1217,6 +1427,7 @@ ARRIVED = [""]  # the file as it came in, while the files inside it are inspecte
 
 
 UNOPENED = "nothing here opens this kind of file"
+EMPTY = "the file is empty: 0 bytes"
 LONGEST_TEXT = 30_000_000  # bytes: about 10,000 pages of a book
 
 
@@ -1235,6 +1446,9 @@ def inspect(path: str | Path, depth: int = 0) -> Report:
         ARRIVED[-1] = p.name
     data = p.read_bytes()
     r = Report(file=p.name, sha256=hashlib.sha256(data).hexdigest(), size=len(data), mime=mime_of(p))
+    if not data:
+        r.add("note", "medium", "the whole file", EMPTY, "")
+        return r
     with tempfile.TemporaryDirectory() as td:
         work = Path(td)
         meta = exif_metadata(r, p)

@@ -97,7 +97,7 @@ const KINDS = [
   [/\bGPS\b|position/i, /\bGPS\b|position|location|coordinates/i],
   [/print/i, /\bprint/i],
   [/serial/i, /\bserial/i],
-  [/edited|commented|author|creator|owner|modified by/i, /\bcomment(?:er|or|ed)|comment author|\bauthor|\beditor|\bedited by|\bowner|\bname(?:s|d)?\b/i],
+  [/edited|commented|author|photographer|person|creator|owner|modified by/i, /\bcomment(?:er|or|ed)|comment author|\bauthor|\bphotographer|\beditor|\bedited by|\bowner|\bname(?:s|d)?\b/i],
   [/message|\bfrom\b|\bsent\b/i, /\baddress|\bsender|\brecipient|\bfrom:/i],
 ];
 /** Is what was found in the text, or what kind of thing it is? Five characters are enough: 45.42 for 45.4215. */
@@ -222,9 +222,9 @@ const CALLED = [
   [/dots?\b|serial/i, /\bserials?\b|\bprint(?:ing|er)['\u2019]?s? (?:time|date|id|identity|number|details?|model|name)\b|\b(?:time|date) (?:of printing|it was printed)\b/gi],
   [/printer the sender|name of the printer/i, /\bprinter['\u2019]?s? name\b|\bname of the printer\b/gi],
   [/message says|\bfrom\b|\bsent\b/i, /\bsenders?\b|\baddress(?:es)?\b|\bidentity\b|\be-?mail address\b|\bwho (?:sent|wrote)\b|\bemployee\b/gi],
-  [/owner|person|author|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account/i, /\bnames?\b|\b(?:owner|author|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?\b|\baccounts?\b/gi],
+  [/owner|person|author|photographer|edited|commented|creator|last(?:SavedBy|ModifiedBy)|account/i, /\bnames?\b|\b(?:owner|author|photographer|editor|commenter|reviewer|colleague|employee|sender|person|people|staff|user|creator)s?\b|\baccounts?\b/gi],
 ];
-const PERSON = /\bfrom\b|owner|person|author|edited|commented|creator|account|saved/i;
+const PERSON = /\bfrom\b|owner|person|author|photographer|edited|commented|creator|account|saved/i;
 export function gives(clause, facts) {
   const part = clause.replace(EAGER, "");
   const orders = [...part.matchAll(SENDS)], praise = PRAISE.test(part);

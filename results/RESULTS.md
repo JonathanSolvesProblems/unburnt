@@ -442,6 +442,29 @@ data and QR codes, and the dots are taken out before the page is drawn. The past
 
 [`tests/test_marks.py`](../tests/test_marks.py) and [`tests/advice_cases.json`](../tests/advice_cases.json) hold these cases.
 
+**A fifth review, and the plainest gap of them all.** The reviewer gave the desk a phone photo with no position in it: the time, the
+phone and "Taken by Jane Smith" in its caption, and the note said that nothing in it could identify the source. While I fixed that I
+looked at what the notes said about a Word file's author, and they had never said anything. ExifTool reads the newer Office formats
+only with a Perl module that the sandbox image did not have. It said so in a warning, and the inspector did not pass the warning on.
+**So in every run on this page, up to L12, the author, the last editor and the company in a `.docx`, `.xlsx` or `.pptx` went
+unreported.** Trap 13 has an author and a last editor, and its notes only name the person who commented, who happens to be the author.
+The safe copies were not affected: none of them holds those fields. The inspector now reads them itself, and a name in them counts as
+something that points at one person. The other findings:
+
+- A photo now says when it was taken, with what, by whom, where its data says it was, and what was written into it.
+- A sentence deleted with Track Changes on is still in the file, and it prints struck through in the safe copy. It is reported now, and
+  the reader reads it.
+- SharePoint writes the names of editors, and of people a file was shared with, into the file. They were missed, or listed as unimportant.
+- A scan or a photo packed into a web page, a drawing or an email as text (`data:image/...`) was not looked at, and a trace of its printer
+  dots stayed in the copy. It is treated like any picture now, and one that was in an email follows the message in the copy.
+- Words under a black box in a PDF are found. I tried the rule on 230 ordinary public PDFs: the first version flagged 20 of them, nearly
+  all wrongly. It now checks against the page as drawn and flags 4, where a box does cover words.
+- White QR codes on a dark ground are read and covered, an empty file is called empty, and text written to an AI is recognised by its most
+  common openings in five more languages.
+- "Nothing serious found" was said of files whose note held a name or a date. The brief has a line of its own for those.
+
+[`tests/test_clues.py`](../tests/test_clues.py) holds these cases.
+
 ## Limits
 
 - The replay page, the video and the published agent session show run C24, of 18 December. The guard, the reader on this

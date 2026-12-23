@@ -55,7 +55,7 @@ def one(p: Path) -> dict:
         return {"file": p.name, "size": p.stat().st_size, **(json.loads(last[0]) if last else {}), **({} if last and '"copy"' in last[0] else {"stopped": err[-400:]})}
 
 
-NAMES = re.compile(r"Author|LastModifiedBy|last edited|printed by|person who|printer the sender|folder named|path on the computer|Company|email", re.I)
+NAMES = re.compile(r"Author|LastModifiedBy|last edited|printed by|person who|person SharePoint|printer the sender|folder named|path on the computer|Company|email", re.I)
 
 
 def count(run: dict) -> dict:

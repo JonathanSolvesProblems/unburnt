@@ -35,7 +35,7 @@ With the sandbox off, making the safe copies is what opened them: LibreOffice fe
 token's linked picture and the web page's remote stylesheet. Inside OpenShell the same two fetches were
 refused, and OpenShell's log names the program, its process ID and the address. The other ten files
 carry no tracker, but things that identify a source: the desk decoded the printer dots on the 2017 scan
-and found a photo's GPS position, camera serial and owner, a document's author and reviewer, and the
+and found a photo's GPS position, camera serial and owner, who had commented on a document, and the
 sender's printer name.
 
 **The sandbox is not the whole desk, so I tested the rest too** (each prediction committed first):
@@ -136,7 +136,7 @@ pip install idna numpy opencv-python pillow pymupdf
 for t in defang dots reader ordinary inbox_watch; do python tests/test_$t.py; done
 node --test tests/test_guard.mjs                 # the guard and the brief check
 python3 tests/test_blocklog.py                   # Linux or WSL
-for t in notes contents outlook evasions marks; do  # files inside files, Outlook mail, hidden addresses and marks,
+for t in notes contents outlook evasions marks clues; do  # files inside files, hidden addresses and marks, names and dates,
   docker run --rm --network none -v "$PWD:/repo" -w /repo --entrypoint /opt/unburnt/bin/python3 \
     unburnt-sandbox:dev tests/test_$t.py         # with the sandbox's own tools
 done
@@ -180,10 +180,12 @@ done
   OpenShell's policy prover before the desk starts, and leaves it stopped if the policy is not inside the
   newsroom's boundary.
 - **The inspector** ([inspect_file.py](sandbox/unburnt/inspect_file.py)) reads Office files old and new
-  (`.doc` to `.docx`, OpenDocument, RTF): links and fields, cells, comments and who wrote them, the printer, folders
+  (`.doc` to `.docx`, OpenDocument, RTF): who made the file and saved it last, the names SharePoint adds, links and
+  fields, cells, comments and who wrote them, text that Track Changes only marked as deleted, the printer, folders
   named after the author's account, and the list an old Word file keeps of who saved it and where
-  ([old_office.py](sandbox/unburnt/old_office.py)). It reads PDF actions, HTML and SVG references, EXIF and
-  XMP, and text written to an AI. An email, Outlook's `.msg` included ([outlook.py](sandbox/unburnt/outlook.py)),
+  ([old_office.py](sandbox/unburnt/old_office.py)). It reads PDF actions, words left under a black box, HTML and SVG
+  references with the pictures packed into them, a photo's place, time, device, caption and photographer, and text
+  written to an AI. An email, Outlook's `.msg` included ([outlook.py](sandbox/unburnt/outlook.py)),
   also says whose mailbox the copy came from, and the note does too. Files inside files
   ([contents.py](sandbox/unburnt/contents.py)), an email's attachments, an archive (zip, tar, gzip; not 7-Zip or
   RAR) or a page that Word shows as part of a document, are inspected and
@@ -246,6 +248,8 @@ done
   back, because the check for QR codes stops there.
 - **What content gives away is a judgement.** On the blind set the reader missed nothing that was marked,
   and also flagged 43 sentences that were not. A reporter should still read the note before publishing.
+- **Text written to an AI is found by its wording.** The patterns are for English, plus the most common openings in
+  French, Spanish, Portuguese, Italian and German. In other words or another language only its addresses are listed.
 - **Platform.** Tested on Windows 11 with WSL 2 (Ubuntu 24.04) and OpenShell 0.1.12; 0.1.13 ships
   no Debian package.
 

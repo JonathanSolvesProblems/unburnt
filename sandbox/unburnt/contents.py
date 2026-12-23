@@ -6,12 +6,15 @@ outside a temporary folder, and no path from inside an archive is ever used as a
 """
 from __future__ import annotations
 
+import base64
 import bz2
 import email
 import email.message
 import email.policy
 import gzip
 import hashlib
+import html
+import io
 import lzma
 import os
 import re
@@ -19,6 +22,8 @@ import tarfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+
+from urllib.parse import unquote_to_bytes
 
 from . import outlook
 
@@ -189,6 +194,16 @@ def of_email(msg: email.message.EmailMessage) -> tuple[list[tuple[str, str]], li
     return bodies, attached
 
 
+def _seen(data: bytes) -> bool:
+    """Is it a picture somebody could see? The one-dot pictures that push a layout into place are not."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return min(im.size) >= 24
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return True
+
+
 def of_zip(p: Path) -> list[Piece]:
     out, total = [], 0
     with zipfile.ZipFile(p) as z:
@@ -228,12 +243,32 @@ def opened(p: Path, mime: str) -> list[Piece] | None:
         words += "\n\n" + other
     head = [f"Subject: {msg.get('Subject', '(none)')}", f"Date: {msg.get('Date', '(none)')}", "Sender, recipients and delivery details: left out of this copy, see the note"]
     head += [f"Attached: {', '.join(a.name for a in attached)}"] * bool(attached)
+    shown_in_it = dict.fromkeys(data for _, b in bodies for _, _, data in packed_pictures(html.unescape(b)) if _seen(data))
+    attached = [*(Piece(f"picture {i} in the message.png", data) for i, data in enumerate(shown_in_it, 1)), *attached]
     return [Piece("message.txt", ("\n".join(head) + "\n\n" + (words or "(no text)") + "\n").encode("utf-8-sig")), *attached]
+
+
+def packed_pictures(markup: str) -> list[tuple[int, int, bytes]]:
+    """The pictures a page carries in its own text (data:image/png;base64,...): where each address starts and ends,
+    and the picture. It is a scan or a photo like any other."""
+    out = []
+    for m in re.finditer(r"data:image/(?!svg)[\w.+-]+((?:;[^,\"'()<>\s]*)?),", markup, re.I):
+        before = markup[:m.start()].rstrip()[-1:]
+        close = {'"': '"', "'": "'", "(": r"[)\"']"}.get(before, r"[\s>\"')]")
+        end = re.compile(close).search(markup, m.end())
+        end = end.start() if end else len(markup)
+        try:
+            raw = unquote_to_bytes(markup[m.end():end])
+            data = base64.b64decode(re.sub(rb"[^A-Za-z0-9+/]", b"", raw.translate(bytes.maketrans(b"-_", b"+/"))) + b"==") if "base64" in m[1].lower() else raw
+        except ValueError:
+            continue
+        if data:
+            out.append((m.start(), end, data))
+    return out[:MOST]
 
 
 def _words(markup: str) -> str:
     """What a web page says, as plain text. A link shows where it leads."""
-    import html
     x = re.sub(r"<(script|style|head)\b.*?</\1\s*>|<!--.*?-->", " ", markup, flags=re.S | re.I)
     x = re.sub(r"\s+", " ", x)
     x = re.sub(r"<br\s*/?>|</(?:p|div|tr|li|h\d)\s*>", "\n", x, flags=re.I)

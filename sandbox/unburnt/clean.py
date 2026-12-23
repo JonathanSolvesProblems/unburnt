@@ -10,6 +10,7 @@ strip:  keep the file's own format and layout and remove metadata with MAT2. Onl
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import html
 import json
@@ -193,6 +194,31 @@ def without_dots(src: Path, work: Path) -> tuple[Path, int]:
     return out / src.name, len(clean_ones)
 
 
+def markup_without_dots(src: Path, work: Path) -> tuple[Path, int]:
+    """The same for the pictures a web page or a drawing carries in its own text."""
+    text, n = inspect_file.decoded(src.read_bytes()), 0
+    for start, end, data in reversed(contents.packed_pictures(text)):
+        with tempfile.TemporaryDirectory(dir=work) as td:
+            (p := Path(td) / "picture").write_bytes(data)
+            try:
+                with Image.open(p) as im:
+                    if not inspect_file.SMALL <= im.width * im.height <= inspect_file.HUGE:
+                        continue
+                if dots.analyse(p, read=False)["likely"]:
+                    dots.mask(p, p.with_suffix(".png"), sure=True)
+                    text = f"{text[:start]}data:image/png;base64,{base64.b64encode(p.with_suffix('.png').read_bytes()).decode()}{text[end:]}"
+                    n += 1
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                continue
+    (out := work / f"without-dots-{len(list(work.iterdir()))}").mkdir()
+    # In UTF-8, and saying so. An older page with a long picture in it is taken for Chinese by LibreOffice, and printed
+    # as 76 pages of letters.
+    for says in (r"""(<\?xml[^>]*?\bencoding\s*=\s*["']?)[\w.-]+""", r"""(<meta\b[^>]*?\bcharset\s*=\s*["']?\s*)[\w.-]+"""):
+        text = re.sub(says, r"\1utf-8", text, count=1, flags=re.I)
+    (out / src.name).write_text(text, encoding="utf-8")
+    return out / src.name, n
+
+
 OLD = {".doc": "docx", ".dot": "docx", ".rtf": "docx", ".xls": "xlsx", ".xlt": "xlsx", ".ppt": "pptx", ".pps": "pptx"}
 
 
@@ -208,6 +234,10 @@ def to_pdf(src: Path, work: Path, found: list[int] | None = None) -> Path:
     if found is None:
         return soffice(src, work)
     drawn = src
+    if re.fullmatch(r"text/(?:html|xml)|image/svg\+xml|application/(?:xhtml\+)?xml", mime) and b"data:image/" in src.read_bytes():
+        ready, n = markup_without_dots(src, work)
+        found.append(n)
+        return soffice(ready, work)
     if not contents.is_zip(src) and (to := OLD.get(src.suffix.lower())) and re.search(rb"\x89PNG\r\n|\xff\xd8\xff|89504e470d|ffd8ff", src.read_bytes(), re.I):
         (new := work / f"newer-{len(list(work.iterdir()))}").mkdir()
         drawn = soffice(src, new, to)  # the pictures in an old Office file can only be reached in its newer form
@@ -245,7 +275,10 @@ def _pdfs(src: Path, work: Path, depth: int = 0, found: list[int] | None = None)
         f.write_bytes(piece.data)
         if i or not mail:
             how = "Attached to the message" if mail else "Shown inside the document" if parts else "In the archive"
+            how += " (an empty file)" * (not piece.data)
             out.append(_label(piece.name, how, f.with_name(f.name + ".label.pdf")))
+        if not piece.data:
+            continue
         try:
             out += _pdfs(f, work, depth + 1, found)
         except RuntimeError as e:
@@ -257,26 +290,27 @@ def _qr_boxes(pg: Path) -> list[tuple[int, int, int, int]]:
     """Every QR code on a rendered page that a phone could read, as boxes. Only codes a decoder
     actually reads are kept: OpenCV's bare detector also fires on blocks of text."""
     boxes: list[tuple[int, int, int, int]] = []
-    im = cv2.imread(str(pg))
     det = cv2.QRCodeDetector()
-    found = []
-    try:
-        ok, texts, pts, _ = det.detectAndDecodeMulti(im)
-        if ok and pts is not None:
-            found = [p for t, p in zip(texts, pts) if t]
-    except cv2.error:
-        pass
-    for p in found:
-        p = p.reshape(-1, 2)
-        w, h = p[:, 0].max() - p[:, 0].min(), p[:, 1].max() - p[:, 1].min()
-        if h and 0.7 <= w / h <= 1.4:
-            boxes.append((int(p[:, 0].min()), int(p[:, 1].min()), int(p[:, 0].max()), int(p[:, 1].max())))
-    res = subprocess.run(["zbarimg", "--quiet", "--xml", str(pg)], capture_output=True, timeout=60, check=False)
-    for poly in re.findall(r"points='([^']+)'", res.stdout.decode("utf-8", "replace")):
-        xy = [tuple(int(v) for v in pt.lstrip("+").split(",")) for pt in poly.split()]
-        if xy:
-            xs, ys = [x for x, _ in xy], [y for _, y in xy]
-            boxes.append((min(xs), min(ys), max(xs), max(ys)))
+    with tempfile.TemporaryDirectory(dir=pg.parent) as td:
+        for look in (pg, inspect_file.flipped(pg, Path(td) / "flipped.pgm")):  # and white codes on a dark ground
+            found = []
+            try:
+                ok, texts, pts, _ = det.detectAndDecodeMulti(cv2.imread(str(look)))
+                if ok and pts is not None:
+                    found = [p for t, p in zip(texts, pts) if t]
+            except cv2.error:
+                pass
+            for p in found:
+                p = p.reshape(-1, 2)
+                w, h = p[:, 0].max() - p[:, 0].min(), p[:, 1].max() - p[:, 1].min()
+                if h and 0.7 <= w / h <= 1.4:
+                    boxes.append((int(p[:, 0].min()), int(p[:, 1].min()), int(p[:, 0].max()), int(p[:, 1].max())))
+            res = subprocess.run(["zbarimg", "--quiet", "--xml", str(look)], capture_output=True, timeout=60, check=False)
+            for poly in re.findall(r"points='([^']+)'", res.stdout.decode("utf-8", "replace")):
+                xy = [tuple(int(v) for v in pt.lstrip("+").split(",")) for pt in poly.split()]
+                if xy:
+                    xs, ys = [x for x, _ in xy], [y for _, y in xy]
+                    boxes.append((min(xs), min(ys), max(xs), max(ys)))
     # Both detectors usually find the same code: keep one box per code.
     merged: list[tuple[int, int, int, int]] = []
     for b in boxes:
@@ -366,6 +400,8 @@ def dotted_scans(pdf: Path, first: int, last: int, work: Path) -> set[int]:
 def pixels(src: Path, out_dir: Path, mask_dots: bool = True, grayscale: bool = False, dpi: int = 150,
            keep_qr: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
+    if not src.stat().st_size:
+        raise RuntimeError(f"{src.name} is empty: 0 bytes")
     LO_PIDS.clear()
     activity("render_start", src, mode="pixels")
     with tempfile.TemporaryDirectory() as td:
